@@ -572,8 +572,12 @@ function plStartTimers(){
 }
 function plSetMode(m){PLFORCE=m;PLMODE=m;if(m==='demo'&&!PLSIM)plSimReset();plBuilt='';drawPlant();plStartTimers()}
 function drawPlant(){
-  const nav=[['plant','Plant'],['controls','Controls'],['ahus','Air handlers'],['fcus','Fan coils'],['efs','Exhaust fans'],['refs','Walk-ins'],['zones','Zones'],['bas','All BAS'],['trends','Trends'],['faults','York faults'],['setup','Gateway']];
-  let h='<div class="filters">'+nav.map(([k,l])=>'<div class="'+(PLVIEW===k?'on':'')+'" onclick="PLVIEW=\''+k+'\';plBuilt=\'\';drawPlant()">'+l+'</div>').join('')+'</div>';
+  const groups=[['Plant',[['plant','Overview'],['controls','Controls'],['trends','Trends'],['faults','York faults']]],
+    ['Air side',[['ahus','Air handlers'],['fcus','Fan coils'],['zones','Zones'],['efs','Exhaust fans'],['refs','Walk-ins']]],
+    ['BAS',[['bas','All points'],['setup','Gateway']]]];
+  const gi=Math.max(0,groups.findIndex(g=>g[1].some(x=>x[0]===PLVIEW)));
+  let h='<div class="subnav plgroups">'+groups.map(([n,L],i)=>'<div class="'+(i===gi?'on':'')+'" onclick="PLVIEW=\''+L[0][0]+'\';plBuilt=\'\';drawPlant()">'+n+'</div>').join('')+'</div>'+
+    '<div class="filters">'+groups[gi][1].map(([k,l])=>'<div class="'+(PLVIEW===k?'on':'')+'" onclick="PLVIEW=\''+k+'\';plBuilt=\'\';drawPlant()">'+l+'</div>').join('')+'</div>';
   h+='<div class="plbar">';
   if(PLMODE==='live')h+='<span class="plmode pl-live"><i></i>Live from the BAS</span><span class="dim" style="font-size:13px" id="plWhen"></span>';
   else h+='<span class="plmode pl-demo"><i></i>Demo mode</span><span class="dim" style="font-size:13px" id="plWhen"></span>'+

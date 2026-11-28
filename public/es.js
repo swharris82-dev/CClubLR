@@ -1632,4 +1632,17 @@ Object.assign(window.ES_DICT, {
 "Ranking likely causes": "Ordenando las causas probables", "Writing the first move and truck list": "Escribiendo el primer paso y la lista para el camión",
 "Still not sure?": "¿Todavía no está seguro?", "Show it on camera. The live assistant picks up from this description.": "Muéstrelo en cámara. El asistente en vivo sigue desde esta descripción.",
 "Live video diagnosis": "Diagnóstico por video en vivo"
+,
+// ---- Navigation v2
+"Today": "Hoy", "Menu": "Menú", "Good morning": "Buenos días", "Good afternoon": "Buenas tardes", "Good evening": "Buenas noches",
+"Needs attention": "Requiere atención", "All alerts": "Todos los avisos", "Central plant": "Planta central", "Open": "Abrir",
+"My work": "Mi trabajo", "All work": "Todo el trabajo", "Preventive maintenance": "Mantenimiento preventivo", "Schedule": "Calendario",
+"This month": "Este mes", "Dashboard": "Panel", "Scan a tag": "Escanear etiqueta", "Find equipment": "Buscar equipo",
+"New work order": "Nueva orden de trabajo", "overdue": "vencidos", "due this week": "vencen esta semana", "on time, 90 days": "a tiempo, 90 días",
+"Nothing assigned to you. Check new requests in Work.": "No tiene nada asignado. Revise las solicitudes nuevas en Trabajo.",
+"Live from the BAS": "En vivo del BAS", "Gateway not reporting": "La pasarela no reporta", "No active alarms": "Sin alarmas activas",
+"Chilled water": "Agua helada", "Hot water": "Agua caliente", "Tower fan": "Ventilador de torre", "Outside": "Exterior",
+"Open repairs": "Reparaciones abiertas", "New requests": "Solicitudes nuevas", "Overdue": "Vencidas", "Closed, 30 days": "Cerradas, 30 días",
+"Club": "Club", "Supplies": "Suministros", "Planning": "Planificación", "Admin": "Administración", "Other": "Otros",
+"Overview": "Resumen", "Air side": "Lado de aire", "All points": "Todos los puntos", "Plant": "Planta"
 });
