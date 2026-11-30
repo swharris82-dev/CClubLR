@@ -78,3 +78,36 @@ Install (on the CCLR-HVAC PC)
 2. Double-click install_bas_control.bat and click Yes.
 3. Results: C:\ClubhouseIQ\update\results\bas_control_test.txt
    Log:     C:\ClubhouseIQ\Gateway\bas_control.log
+
+
+Plant gateway BACnet port (47809 -> 47816)
+==========================================
+
+Why
+- 47809 is Compass's default BACnet/IP port for its built-in Niagara
+  station (Alerton Compass Dealer Security Guide, Table 1.1). It's off on
+  this PC today, but if anyone turns it on, Compass and the gateway would
+  fight over the port and one would quietly stop reading. The gateway
+  moves to 47816. Nothing else changes.
+
+Ports on this PC after the move
+- 47808  Compass (BACtalk)
+- 47811  BAS scanner (47812 test)
+- 47813  BAS control (47814 test, 47815 probe)
+- 47816  plant gateway (47817 kept free for a gateway test)
+
+Do it (on the CCLR-HVAC PC)
+1. Copy move_gateway_port.bat, move_gateway_port.ps1 and
+   undo_gateway_port.bat into C:\ClubhouseIQ\update
+2. Double-click move_gateway_port.bat and click Yes. It takes about a
+   minute: backs up config.json, changes only the port on the gateway's
+   BACnet address, updates the gateway's firewall rule, restarts the
+   "Clubhouse IQ Gateway" task and checks it came back on 47816.
+3. Results: C:\ClubhouseIQ\update\results\gateway_port.txt
+4. In the app, the plant readings should keep updating within 2 minutes.
+   The BAS scanner and BAS control programs don't need anything; they use
+   their own ports.
+Undo: double-click undo_gateway_port.bat (restores config.json from
+C:\ClubhouseIQ\Gateway\config.json.port-backup.json and restarts).
+If the result says a copy of the gateway is still on 47809, that's the
+one started by hand from the Desktop. Close it if it isn't needed.

@@ -83,8 +83,8 @@ DEFAULTS = {
     "server_url": "",
     "plant_key": "",
     # This program's own BACnet port and device instance. The plant gateway
-    # uses 47809 and its tests 47810, so the scanner takes 47811 (47812 for
-    # a test while the scheduled task is running).
+    # uses 47816 (47809 before 11/29; that is Compass's Niagara default), so
+    # the scanner takes 47811 (47812 for a test while the task is running).
     "port": 47811,
     "device_instance": 3999911,
     # Plant controllers the gateway already reads point by point. The VLX
