@@ -190,7 +190,7 @@ async function status() {
 // Short-lived, single-use pass that lets one phone open one live video
 // session straight to Gemini. The real key never leaves the server. The
 // session's instructions are built here, from the equipment record.
-async function liveToken({ systemText, voice, spanish }) {
+async function liveToken({ systemText, voice, spanish, languageCode }) {
   if (!GEMINI_KEY()) throw new AiError('Live video needs a Google Gemini key. A manager needs to add GEMINI_API_KEY in the hosting settings.', 'nokey', 'gemini');
   const model = 'models/' + GEMINI_LIVE_MODEL();
   const now = Date.now();
@@ -206,7 +206,8 @@ async function liveToken({ systemText, voice, spanish }) {
     sessionResumption: {},
     contextWindowCompression: { slidingWindow: {} }
   };
-  if (spanish) setup.generationConfig.speechConfig.languageCode = 'es-US';
+  if (languageCode) setup.generationConfig.speechConfig.languageCode = languageCode;
+  else if (spanish) setup.generationConfig.speechConfig.languageCode = 'es-US';
   let r;
   try {
     r = await post(`${GEMINI_BASE}/v1beta/auth_tokens`, { 'x-goog-api-key': GEMINI_KEY() }, {

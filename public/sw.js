@@ -1,7 +1,7 @@
 /* Clubhouse IQ service worker: keeps the app and the last-loaded data on the
    phone so it opens and reads in mechanical rooms with no signal. Writes are
    queued by the page itself (see round2-ui.js) and sent when back online. */
-const SHELL = 'ciq-shell-v18';
+const SHELL = 'ciq-shell-v19';
 const DATA = 'ciq-data-v1';
 const SHELL_FILES = ['/', '/index.html', '/app.css', '/live-ui.js', '/ops-ui.js', '/round2-ui.js', '/map3d.js', '/pm-ui.js', '/ls-ui.js', '/plant-ui.js', '/ahu-ui.js', '/equip-ui.js', '/splash.js', '/plant-x.js', '/plant-fx.js', '/ctl-ui.js', '/eqdx.js', '/motion.js', '/nav2.js', '/es.js', '/i18n.js', '/vendor/jsQR.js', '/crest.png', '/request.html'];
 

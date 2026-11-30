@@ -14,6 +14,7 @@ const app = express();
 app.use(express.json({ limit: '12mb' }));
 
 // Language: the app sends X-Lang: es when a user picks Spanish.
+const langs = require('./langs');
 const wantsSpanish = req => String(req.get('x-lang') || '').toLowerCase().startsWith('es');
 const SPANISH_NOTE = `\n\nLANGUAGE: The technician reading this has the app set to Spanish. Write every piece of human-readable text in clear, plain Latin American Spanish that a maintenance crew would use. Keep JSON keys, enum values (like priority), asset tags, model and serial numbers, fault codes, part numbers, and units exactly as they are. Common trade terms the crew says in English on the job (breaker, contactor, capacitor, chiller) may stay in English in parentheses after the Spanish word.`;
 app.use(express.static(path.join(__dirname, 'public')));
@@ -120,6 +121,7 @@ require('./workorders')(app, auth);
 require('./pm2').mount(app, auth);
 require('./lifesafety').mount(app, auth);
 require('./plant').mount(app, auth);
+langs.mount(app, auth);
 
 // Air handling units from the club's AHU sheet. Adds any that are missing,
 // never overwrites ones already edited in the app.
@@ -427,7 +429,7 @@ Respond with ONLY a JSON object, no preamble and no markdown fences, in this exa
   "tenant_reply": "2-3 sentence plain message the tech can send the department head or staff member who reported it (kitchen, tennis, pool, front desk), saying what is happening and when it will be handled"
 }
 
-Rank 3-5 causes, highest odds first. Every cause must be plausible for THIS equipment type and THIS manufacturer. Do not offer diagnostics that do not apply to this equipment. If the history shows this is a repeat of a prior failure, say so plainly in history_flags. If the central plant status shows other plant equipment failing, weigh a plant-wide cause heavily and say so in systemic_flag.` + (wantsSpanish(req) ? SPANISH_NOTE : '');
+Rank 3-5 causes, highest odds first. Every cause must be plausible for THIS equipment type and THIS manufacturer. Do not offer diagnostics that do not apply to this equipment. If the history shows this is a repeat of a prior failure, say so plainly in history_flags. If the central plant status shows other plant equipment failing, weigh a plant-wide cause heavily and say so in systemic_flag.` + langs.aiNote(req);
 
   try {
     const parsed = await ai.askJson({ prompt, maxTokens: 4000 });
@@ -488,7 +490,9 @@ app.post('/api/live/token', auth, async (req, res) => {
     const unit = apt ? unitFull(getOrCreateUnit(apt).id) : null;
     let systemText = liveInstructions(unit, wantsSpanish(req), req.user.name);
     if (note && String(note).trim()) systemText += `\n\nWhat was reported before the call: "${String(note).trim().slice(0, 600)}"`;
-    const pass = await ai.liveToken({ systemText, spanish: wantsSpanish(req) });
+    const lg = langs.langOf(req), L = langs.LANGS[lg];
+    if (L && lg !== 'es') systemText += `\n\nSpeak in clear, plain ${L.ai} that a maintenance crew would use. Trade terms the crew says in English (breaker, contactor, capacitor, chiller) can stay in English.`;
+    const pass = await ai.liveToken({ systemText, spanish: wantsSpanish(req), languageCode: L ? L.live : '' });
     res.json(Object.assign(pass, { apt: unit ? unit.apt : null }));
   } catch (e) {
     res.status(e.kind === 'nokey' ? 503 : 502).json({ error: e.message });
@@ -514,7 +518,7 @@ Write a service history entry from it. Only use what was actually said. Do not i
   "parts": "parts named as needed, or empty",
   "follow_up": "anything left to do, or empty",
   "priority": "emergency" | "same-day" | "normal" | "low"
-}` + (wantsSpanish(req) ? SPANISH_NOTE : '');
+}` + langs.aiNote(req);
   try { res.json({ summary: await ai.askJson({ prompt, maxTokens: 2000 }) }); }
   catch (e) { res.status(502).json({ error: e.message }); }
 });
@@ -584,7 +588,7 @@ function briefStamp(unit) {
 
 app.get('/api/unit/:apt/brief', auth, async (req, res) => {
   const unit = unitFull(getOrCreateUnit(req.params.apt).id);
-  const stamp = briefStamp(unit) + (wantsSpanish(req) ? ':es' : '');
+  const stamp = briefStamp(unit) + (langs.langOf(req) !== 'en' ? ':' + langs.langOf(req) : '');
   const force = req.query.force === '1';
 
   if (!force && unit.ai_brief && unit.ai_brief_stamp === stamp) {
@@ -609,7 +613,7 @@ app.get('/api/unit/:apt/brief', auth, async (req, res) => {
 ${ctx}
 ${mfr ? '\nBrand context: ' + mfr.guidance.slice(0, 700) : ''}
 
-Write 2-4 short sentences, plain spoken, no preamble, no bullet points, no headings, no em dashes. Lead with the single most important thing about this equipment. Call out repeat failures, open safety device problems, in-warranty components, inspection or certificate dates, anything happening on the central plant that affects it, and anything that has bitten someone here before. If it is clean and unremarkable, say so briefly rather than padding. Do not restate the asset tag.` + (wantsSpanish(req) ? SPANISH_NOTE : '');
+Write 2-4 short sentences, plain spoken, no preamble, no bullet points, no headings, no em dashes. Lead with the single most important thing about this equipment. Call out repeat failures, open safety device problems, in-warranty components, inspection or certificate dates, anything happening on the central plant that affects it, and anything that has bitten someone here before. If it is clean and unremarkable, say so briefly rather than padding. Do not restate the asset tag.` + langs.aiNote(req);
 
   try {
     const text = (await ai.ask({ prompt, maxTokens: 1200 })).replace(/\s+/g, ' ').trim();

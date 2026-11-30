@@ -116,7 +116,7 @@ function plantVal(P,k){const p=(P.points||[]).find(x=>(x.key||x[0])===k);return 
 async function loadToday(){
   const b=$('todayBody');if(!b||!ME)return;
   const role=roleOf(),shop=canWork(),mgr=isMgr()||role==='viewer',plantOk=allowedTabs().includes('plant');
-  const d=new Date().toLocaleDateString(window.LANG==='es'?'es-US':'en-US',{weekday:'long',month:'long',day:'numeric'});
+  const d=new Date().toLocaleDateString(window.LANG||'en-US',{weekday:'long',month:'long',day:'numeric'});
   const first=(ME.name||'').trim().split(/\s+/)[0];
   if(!b.dataset.built||b.dataset.role!==role){
     b.innerHTML='<div class="td-hi"><div class="d" data-noi18n>'+esc(d)+'</div><h2><span>'+hello()+'</span><span data-noi18n>'+(first?', '+esc(first):'')+'</span></h2></div>'+

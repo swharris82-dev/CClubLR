@@ -374,7 +374,7 @@ window.drawRecord=(orig=>function(){
   if(!SR)mic.style.display='none';
   mic.onclick=()=>{
     if(rec){rec.stop();return}
-    rec=new SR();rec.lang=window.LANG==='es'?'es-US':'en-US';rec.interimResults=false;rec.continuous=true;
+    rec=new SR();rec.lang=({es:'es-US',vi:'vi-VN',zh:'zh-CN',ko:'ko-KR',pt:'pt-BR',fr:'fr-FR',ht:'ht-HT',tl:'fil-PH'})[window.LANG]||'en-US';rec.interimResults=false;rec.continuous=true;
     rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal){const v=report.value.trim();report.value=(v?v+' ':'')+e.results[i][0].transcript.trim()}};
     rec.onend=()=>{rec=null;mic.classList.remove('on')};rec.onerror=()=>{rec=null;mic.classList.remove('on')};
     mic.classList.add('on');try{rec.start()}catch(e){rec=null;mic.classList.remove('on')}

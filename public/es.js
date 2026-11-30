@@ -1650,4 +1650,6 @@ Object.assign(window.ES_DICT, {
 "Heat flow": "Flujo de calor", "Pulled from the building": "Extraído del edificio", "Sent out the tower": "Expulsado por la torre",
 "Compressor work": "Trabajo del compresor", "Boilers to the building": "Calderas al edificio", "Free cooling": "Enfriamiento gratuito",
 "Heat flow · estimates from flow and temperatures": "Flujo de calor · estimado con caudal y temperaturas"
+,
+"about": "aprox.", "tons": "toneladas", "PHX-1 on": "PHX-1 encendido", "Language": "Idioma"
 });

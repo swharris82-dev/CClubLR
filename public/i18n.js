@@ -1,23 +1,47 @@
-/* Clubhouse IQ language support (English / Español).
-   The app is written in English. When Spanish is picked, this file swaps
-   the words on screen as the page draws them, using the table in es.js.
-   Names, tags, notes and anything staff typed stay as they were typed.
-   The choice is kept on the phone, and the server is told with X-Lang so
-   AI diagnosis and briefs come back in Spanish too. */
+/* Clubhouse IQ language support.
+   The app is written in English. Spanish is translated by hand (es.js).
+   Vietnamese, Chinese, Korean, Portuguese, French, Haitian Creole and Tagalog
+   are made by the server from the same word list the first time someone picks
+   them (langs.js), then kept on the phone. This file swaps the words on screen
+   as the page draws them. Names, tags, notes and anything staff typed stay as
+   they were typed. The choice is kept on the phone, and the server is told
+   with X-Lang so AI diagnosis and briefs come back in that language too. */
 (function () {
   var KEY = 'chiq_lang';
+  var NAMES = { en: 'English', es: 'Español', vi: 'Tiếng Việt', zh: '中文', ko: '한국어', pt: 'Português', fr: 'Français', ht: 'Kreyòl ayisyen', tl: 'Tagalog' };
   var LANG = 'en';
   try { LANG = localStorage.getItem(KEY) || ''; } catch (e) {}
-  if (!LANG) LANG = /^es\b/i.test(navigator.language || '') ? 'es' : 'en';
-  if (LANG !== 'es') LANG = 'en';
+  if (!LANG) { var nl = String(navigator.language || '').slice(0, 2).toLowerCase(); LANG = NAMES[nl] ? nl : 'en'; }
+  if (!NAMES[LANG]) LANG = 'en';
   window.LANG = LANG;
+  window.LANG_NAMES = NAMES;
   document.documentElement.lang = LANG;
 
   window.setLang = function (l) {
-    try { localStorage.setItem(KEY, l); } catch (e) {}
+    try { localStorage.setItem(KEY, l); sessionStorage.removeItem('chiq_dict_reload'); } catch (e) {}
     location.reload();
   };
-  window.toggleLang = function () { window.setLang(LANG === 'es' ? 'en' : 'es'); };
+  // Pick a language from a list
+  window.langPicker = function () {
+    var old = document.getElementById('langPick'); if (old) old.remove();
+    var d = document.createElement('div');
+    d.id = 'langPick'; d.setAttribute('data-noi18n', '');
+    d.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(8,18,36,.55);display:flex;align-items:flex-end;justify-content:center';
+    var box = '<div style="background:#fff;color:#14294a;width:100%;max-width:460px;border-radius:20px 20px 0 0;padding:16px 16px 22px;box-shadow:0 -8px 30px rgba(0,0,0,.25);font-family:inherit">' +
+      '<div style="font-weight:800;font-size:17px;margin:2px 4px 12px">Language · Idioma · Ngôn ngữ · 语言</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">';
+    Object.keys(NAMES).forEach(function (k) {
+      box += '<button data-l="' + k + '" style="padding:14px 10px;border-radius:12px;border:2px solid ' + (k === LANG ? '#14294a' : '#dfe5ee') + ';background:' + (k === LANG ? '#14294a' : '#f5f7fa') + ';color:' + (k === LANG ? '#fff' : '#14294a') + ';font:inherit;font-size:15px;font-weight:700;cursor:pointer">' + NAMES[k] + '</button>';
+    });
+    box += '</div><div style="font-size:12.5px;color:#5d6b7d;margin:12px 4px 0">Languages other than English and Spanish are translated by the club\'s AI the first time someone picks them.</div></div>';
+    d.innerHTML = box;
+    d.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button[data-l]');
+      if (b) { if (b.getAttribute('data-l') !== LANG) window.setLang(b.getAttribute('data-l')); else d.remove(); }
+      else if (e.target === d) d.remove();
+    });
+    document.body.appendChild(d);
+  };
+  window.toggleLang = window.langPicker;
 
   // Send the language with every same-origin API call.
   var _fetch = window.fetch.bind(window);
@@ -35,10 +59,46 @@
   };
 
   window.T = function (s) { return s; };
-  if (LANG !== 'es') return;
+  if (LANG === 'en') return;
 
-  var D = window.ES_DICT || {};
-  var PAT = window.ES_PATTERNS || [];
+  var MADE = LANG !== 'es';
+  var CK = 'chiq_dict_' + LANG;
+  var cached = null;
+  if (MADE) { try { cached = JSON.parse(localStorage.getItem(CK) || 'null'); } catch (e) {} }
+
+  // Made languages: fetch the word list, keep it, and reload once it is new.
+  if (MADE) {
+    var haveN = cached && cached.dict ? Object.keys(cached.dict).length : 0;
+    var banner = null;
+    var showBanner = function (txt) {
+      if (!document.body) return;
+      if (!banner) {
+        banner = document.createElement('div'); banner.setAttribute('data-noi18n', '');
+        banner.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:9998;background:#14294a;color:#fff;padding:9px 16px;border-radius:99px;font-size:13.5px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.3);max-width:92vw;text-align:center';
+        document.body.appendChild(banner);
+      }
+      banner.textContent = txt;
+    };
+    var poll = function () {
+      _fetch('/api/i18n/' + LANG, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+        if (!d || !d.dict) return;
+        var n = Object.keys(d.dict).length;
+        if (n > haveN) { try { localStorage.setItem(CK, JSON.stringify({ dict: d.dict, at: d.updated_at })); } catch (e) {} }
+        if (d.done) {
+          if (n > haveN && !sessionStorage.getItem('chiq_dict_reload')) { try { sessionStorage.setItem('chiq_dict_reload', '1'); } catch (e) {} location.reload(); }
+          else if (banner) banner.remove();
+          return;
+        }
+        if (d.error) { showBanner(NAMES[LANG] + ': ' + d.error); return; }
+        showBanner('Translating the app into ' + NAMES[LANG] + ' · ' + Math.round(100 * d.have / Math.max(1, d.total)) + '%');
+        setTimeout(poll, 6000);
+      }).catch(function () {});
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', poll); else poll();
+  }
+
+  var D = MADE ? ((cached && cached.dict) || {}) : (window.ES_DICT || {});
+  var PAT = MADE ? [] : (window.ES_PATTERNS || []);
   var MON = { Jan: 'ene', Feb: 'feb', Mar: 'mar', Apr: 'abr', May: 'may', Jun: 'jun', Jul: 'jul', Aug: 'ago', Sep: 'sep', Oct: 'oct', Nov: 'nov', Dec: 'dic' };
 
   // Lowercase index so "OPEN WORK" and "Open work" both hit.
@@ -67,7 +127,10 @@
       if (m) return PAT[i][1].apply(null, m);
     }
     var dm = t.match(/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})(, (\d{4}))?$/);
-    if (dm) return dm[2] + ' ' + MON[dm[1]] + (dm[4] ? ' ' + dm[4] : '');
+    if (dm) {
+      if (!MADE) return dm[2] + ' ' + MON[dm[1]] + (dm[4] ? ' ' + dm[4] : '');
+      try { var mi = 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(dm[1]) / 3; return new Date(+(dm[4] || 2000), mi, +dm[2]).toLocaleDateString(LANG, dm[4] ? { month: 'short', day: 'numeric', year: 'numeric' } : { month: 'short', day: 'numeric' }); } catch (e) { return null; }
+    }
     return null;
   }
   var SEP = /^[\s:·.,()\-–#|/]$/;

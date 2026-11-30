@@ -15,7 +15,7 @@
     torch:'<svg viewBox="0 0 24 24"><path d="M8 3h8v3l-2 3v11a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V9L8 6zM8 6h8M12 12v2.500"/></svg>',
     end:'<svg viewBox="0 0 24 24"><path d="M3.500 14.500c5-4.700 12-4.700 17 0l-2.300 2.300-3-1.300v-2.700a9 9 0 0 0-6.400 0v2.700l-3 1.300z"/></svg>'
   };
-  const T = s => (window.LANG==='es' && window.ES_DICT && window.ES_DICT[s]) || s;
+  const T = s => (window.LANG!=='en' && typeof window.T==='function') ? window.T(s) : s;
 
   function b64FromBytes(u8){ let s=''; const n=0x8000; for(let i=0;i<u8.length;i+=n) s+=String.fromCharCode.apply(null,u8.subarray(i,i+n)); return btoa(s); }
   function bytesFromB64(b){ const s=atob(b), u=new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return u; }
@@ -226,7 +226,7 @@
         clearInterval(L.tickT);
         send({realtimeInput:{text: window.LANG==='es'
           ? 'La llamada acaba de empezar. Saluda en una frase corta y pregunta qué está viendo el técnico.'
-          : 'The call just started. Greet in one short sentence and ask what the tech is looking at.'}});
+          : 'The call just started. Greet in one short sentence and ask what the tech is looking at.'+(window.LANG!=='en'?' Speak '+((window.LANG_NAMES||{})[window.LANG]||'')+'.':'')}});
       }
       return;
     }

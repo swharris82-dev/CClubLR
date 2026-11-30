@@ -184,7 +184,7 @@ function placeLabels(){
   const vb=svg.viewBox.baseVal,b=box(svg,fig),sx=b.w/vb.width,sy=b.h/vb.height;
   LBL.forEach(([k,x,y])=>{const e=$('fxL-'+k);if(e){e.style.left=(b.l+(x-vb.x)*sx)+'px';e.style.top=(b.t+(y-vb.y)*sy)+'px'}});
 }
-const ABT=()=>window.LANG==='es'?'aprox. ':'about ';
+const TT=w=>typeof window.T==='function'?window.T(w):w,ABT=()=>TT('about')+' ',TONS=()=>' '+TT('tons');
 function setLbl(k,show,val){const e=$('fxL-'+k);if(!e)return;e.classList.toggle('show',!!show);if(show)e.querySelector('b').textContent=val;}
 
 function plantUpdate(){
@@ -221,11 +221,11 @@ function plantUpdate(){
   PE.glow('phx',{a:V.phx?.4:0,pulse:.4});PE.glow('walk',{a:V.walk!=null&&V.walk<40?.25:0});
   const h=V.hour==null?12:V.hour;PE.glow('bld',{a:h<7||h>18.5?.28:0});
   // heat labels
-  setLbl('load',HEAT&&tons!=null,ABT()+Math.round(tons)+(window.LANG==='es'?' toneladas':' tons'));
-  setLbl('rej',HEAT&&rej!=null&&cw,ABT()+Math.round(rej)+(window.LANG==='es'?' toneladas':' tons'));
+  setLbl('load',HEAT&&tons!=null,ABT()+Math.round(tons)+TONS());
+  setLbl('rej',HEAT&&rej!=null&&cw,ABT()+Math.round(rej)+TONS());
   setLbl('comp',HEAT&&V.run,(V.fla==null?'--':Math.round(V.fla))+'% FLA');
   setLbl('hw',HEAT&&mbh!=null&&mbh>0,ABT()+(mbh>=1000?(mbh/1000).toFixed(1)+' MMBH':Math.round(mbh)+' MBH'));
-  setLbl('free',HEAT&&V.phx,window.LANG==='es'?'PHX-1 encendido':'PHX-1 on');
+  setLbl('free',HEAT&&V.phx,TT('PHX-1 on'));
   placeLabels();
 }
 
