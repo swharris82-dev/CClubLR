@@ -95,8 +95,8 @@ if (Test-Path $cfgPath) {
         $pname = (Get-Process -Id $owner -ErrorAction SilentlyContinue).ProcessName
         Write-Host ''
         Write-Host "Port 47808 is already used by $pname on this PC (likely the BAS software)." -ForegroundColor Yellow
-        Write-Host 'The gateway will use port 47809 instead. Fill in the device addresses in config.json (see README).' -ForegroundColor Yellow
-        $port = 47809
+        Write-Host 'The gateway will use port 47816 instead. Fill in the device addresses in config.json (see README).' -ForegroundColor Yellow
+        $port = 47816
     }
 
     Write-Host ''

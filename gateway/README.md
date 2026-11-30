@@ -39,7 +39,7 @@ Saving and closing Notepad restarts the gateway. Then use **1 Test** to check.
 
 ## If it runs on the Compass PC
 
-Only one program on a PC can use the standard BACnet port (UDP 47808), and Compass already has it. The installer notices this and uses **47809**. Compass is not affected.
+Only one program on a PC can use the standard BACnet port (UDP 47808), and Compass already has it. The installer notices this and uses **47816**. Compass is not affected. (Not 47809: that is Compass's default port for its Niagara BACnet/IP, per the Alerton Compass Dealer Security Guide. A PC already on 47809 can be moved with gateway/move_gateway_port.bat on main.)
 
 On that port, the gateway can't count on broadcast replies, so give each device its address in `config.json` under `devices`:
 
