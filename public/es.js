@@ -1645,4 +1645,9 @@ Object.assign(window.ES_DICT, {
 "Open repairs": "Reparaciones abiertas", "New requests": "Solicitudes nuevas", "Overdue": "Vencidas", "Closed, 30 days": "Cerradas, 30 días",
 "Club": "Club", "Supplies": "Suministros", "Planning": "Planificación", "Admin": "Administración", "Other": "Otros",
 "Overview": "Resumen", "Air side": "Lado de aire", "All points": "Todos los puntos", "Plant": "Planta"
+,
+// ---- Plant effects
+"Heat flow": "Flujo de calor", "Pulled from the building": "Extraído del edificio", "Sent out the tower": "Expulsado por la torre",
+"Compressor work": "Trabajo del compresor", "Boilers to the building": "Calderas al edificio", "Free cooling": "Enfriamiento gratuito",
+"Heat flow · estimates from flow and temperatures": "Flujo de calor · estimado con caudal y temperaturas"
 });
