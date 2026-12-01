@@ -46,14 +46,15 @@ const POINTS = [
   ['phx_chw_in', 'PHX-1 CHW in', 120, '', '°F'],
   ['phx_chw_out', 'PHX-1 CHW out', 120, '', '°F'],
   ['walkin_temp', 'Walk-in cooler', 120, '', '°F'],
-  ['hws', 'Heating hot water supply', 120, '', '°F'],
-  ['hwr', 'Heating hot water return', 120, '', '°F'],
-  ['hw_gpm', 'Heating hot water flow', 120, '', 'gpm'],
-  ['hw_pump', 'Hot water pump', 120, '', ''],
-  ['boiler1_on', 'Boiler B-1 enabled', 120, '', ''],
+  ['hws', 'Heating hot water supply', 201110, 'by name', '°F'],
+  ['hwr', 'Heating hot water return', 201110, 'by name', '°F'],
+  ['hw_gpm', 'Heating hot water flow', 201110, 'by name', 'gpm'],
+  ['hw_pump', 'Hot water pump', 201110, 'by name', ''],
+  ['boiler1_on', 'Boiler B-1 (Raypak) on', 202001, 'by name', ''],
   ['boiler2_on', 'Boiler B-2 enabled', 120, '', ''],
-  ['boiler1_fire', 'Boiler B-1 firing rate', 120, '', '%'],
-  ['boiler2_fire', 'Boiler B-2 firing rate', 120, '', '%']
+  ['boiler1_fire', 'Boiler B-1 (Raypak) firing rate', 202001, 'by name', '%'],
+  ['boiler2_fire', 'Boiler B-2 firing rate', 120, '', '%'],
+  ['boiler1_err', 'Boiler B-1 (Raypak) error code', 202001, 'by name', '']
 ].map(([key, label, device, object, units]) => ({ key, label, device, object, units }));
 const KEYS = new Set(POINTS.map(p => p.key));
 const STALE_MIN = 10;
@@ -90,7 +91,7 @@ const validKey = k => KEYS.has(k) || AHU_KEYS.has(k) || bas.validKey(k);
 
 // Same rules run in the browser demo (public/plant-ui.js plAhuRules).
 function ahuHits(a, x, plant) {
-  const out = [], on = x.fan_status === 1, sp = x.cd_sp, dk = a.mz ? 'cold deck' : 'supply air';
+  const out = [], on = x.fan_status != null ? x.fan_status >= 1 : x.fan_cmd != null && x.fan_cmd >= 1, sp = x.cd_sp, dk = a.mz ? 'cold deck' : 'supply air';
   if (x.fan_cmd === 1 && x.fan_status === 0)
     out.push({ r: 'fan', level: 'critical', title: `${a.tag} supply fan commanded on but not running`, detail: `${a.name}. Fan status off with the command on.` });
   if (on && x.chw_vlv >= 40 && x.hw_vlv >= 40)
@@ -241,6 +242,7 @@ function status() {
     ahu_points: AHU_PTS,
     equip: bas.equipment(v),
     equip_roles: bas.ROLES,
+    hw_map: (() => { try { return bas.hwMap(bas.pointsByDev(bas.HW_DEVS)); } catch (e) { return {}; } })(),
     ahus: AHUS.map(a => { const { x, ts } = ahuValues(v, a); return Object.assign({}, a, { values: x, ts: ts || null }); }),
     starts_1h: startsSince(iso(new Date(Date.now() - 3600e3))),
     starts_2h: startsSince(iso(new Date(Date.now() - 2 * 3600e3))),

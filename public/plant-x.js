@@ -207,7 +207,7 @@ if(typeof ahuDetRefresh==='function'){
   const _det=ahuDetRefresh;
   ahuDetRefresh=function(A){
     _det(A);
-    const a=ahuVals().find(x=>x.dev===AHSEL);if(!a)return;const x=a.v,on=x.fan_status===1;
+    const a=ahuVals().find(x=>x.dev===AHSEL);if(!a)return;const x=a.v,on=ahuOn(x);
     const fc=$('ab-fc'),fh=$('ab-fh'),fr=$('ab-fr');
     if(fc)fc.style.stroke=x.cd==null?'':plTc(x.cd);
     if(fh)fh.style.stroke=x.hd==null?'':plTc(Math.min(95,x.hd-20));

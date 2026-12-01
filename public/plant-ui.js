@@ -227,7 +227,7 @@ function plView(){
   const n=k=>v[k]&&v[k].value!=null?+v[k].value:null, b=k=>n(k)===1;
   return {run:b('comp_running'),fault:v.fault_text&&v.fault_text.text?v.fault_text.text:'',lchw:n('lchwt'),chwr:n('chwr')!=null?n('chwr'):n('echwt'),chws:n('chws'),flow:n('chw_gpm'),
     ecwt:n('ecwt'),lcwt:n('lcwt'),evap:n('evap_psi'),cond:n('cond_psi'),fla:n('fla_pct'),sig:n('tower_signal'),hz:n('tower_hz'),oaDb:n('oa_db'),oaWb:n('oa_wb'),
-    cwp:b('cw_pump'),chwp:b('chw_pump'),phx:b('phx_on'),hws:n('hws'),hwr:n('hwr'),hwp:b('hw_pump'),hwFlow:n('hw_gpm'),b1:n('boiler1_fire')!=null?n('boiler1_fire'):(b('boiler1_on')?60:null),b2:n('boiler2_fire')!=null?n('boiler2_fire'):(b('boiler2_on')?60:null),bLock:false,hour:new Date().getHours()+new Date().getMinutes()/60,phxIn:n('phx_chw_in'),phxOut:n('phx_chw_out'),walk:n('walkin_temp'),
+    cwp:b('cw_pump'),chwp:b('chw_pump'),phx:b('phx_on'),hws:n('hws'),hwr:n('hwr'),hwp:n('hw_pump')!=null?n('hw_pump')>=1:(n('hw_gpm')>5?true:null),hwFlow:n('hw_gpm'),b1:n('boiler1_fire')!=null?n('boiler1_fire'):(b('boiler1_on')?60:null),b2:n('boiler2_fire')!=null?n('boiler2_fire'):(b('boiler2_on')?60:null),bLock:n('boiler1_err')>0&&!(n('boiler1_fire')>2),bErr:n('boiler1_err'),hour:new Date().getHours()+new Date().getMinutes()/60,phxIn:n('phx_chw_in'),phxOut:n('phx_chw_out'),walk:n('walkin_temp'),
     starts1h:PL.starts_1h,starts2h:PL.starts_2h,clock:PL.last_ts?'Updated '+plAgo(PL.last_ts):'No data yet'};
 }
 
@@ -513,19 +513,19 @@ function plUpdateSvg(V,alarms){
   plSetSpin('plHwpImp',hwOn&&!V.bLock,.5);$('plHwpLamp').setAttribute('fill',hwOn?'#4ee08f':'#5d6b7d');
   let anyFire=false;
   [['plB1',V.b1],['plB2',V.b2]].forEach(([id,f])=>{
-    const on=f!=null&&f>2;anyFire=anyFire||on;
+    const on=f!=null&&f>2,lk=V.bLock&&(PLMODE==='demo'||id==='plB1');anyFire=anyFire||on;
     $(id+'Fire').style.opacity=on?(.45+.55*plClamp(f/100,0,1)).toFixed(2):'0';
     $(id+'Glow').setAttribute('opacity',on?(.3+.6*f/100).toFixed(2):'0');
     $(id+'Smoke').style.opacity=on?'1':'0';
     $(id+'Bar').setAttribute('width',on?(50*plClamp(f/100,0,1)).toFixed(1):'0');
-    $(id+'Led').setAttribute('fill',V.bLock?'#ff5a47':on?'#ffb347':'#5d6b7d');
-    $(id+'Pct').textContent=V.bLock?'LOCK':f==null?'--':on?Math.round(f)+'%':'IDLE';
-    $(id+'Pct').setAttribute('fill',V.bLock?'#ff8a7a':on?'#ffcf8a':'#7f97b5');
+    $(id+'Led').setAttribute('fill',lk?'#ff5a47':on?'#ffb347':'#5d6b7d');
+    $(id+'Pct').textContent=lk?'LOCK':f==null?'--':on?Math.round(f)+'%':'IDLE';
+    $(id+'Pct').setAttribute('fill',lk?'#ff8a7a':on?'#ffcf8a':'#7f97b5');
   });
   $('plChim').style.opacity=anyFire?'1':'0';
   plSetBadge('plBHws',(V.hws==null?'--':plF(V.hws,0)+'°F')+(V.hwFlow==null?'':' · '+Math.round(V.hwFlow)+' gpm'),V.hws!=null&&V.hws<120&&hwOn);
   plSetBadge('plBHwr',V.hwr==null?'--':plF(V.hwr,0)+'°F',false);
-  plSetBadge('plBBoil',V.bLock?'No-flow lockout':'B-1 '+(V.b1==null?'--':Math.round(V.b1)+'%')+' · B-2 '+(V.b2==null?'--':Math.round(V.b2)+'%'),!!V.bLock);
+  plSetBadge('plBBoil',V.bLock?(V.bErr?'B-1 error '+Math.round(V.bErr):'No-flow lockout'):'B-1 '+(V.b1==null?'--':Math.round(V.b1)+'%')+' · B-2 '+(V.b2==null?'--':Math.round(V.b2)+'%'),!!V.bLock);
   // time of day
   const h=V.hour==null?12:V.hour, night=h<6||h>=19.5?1:h<7.5?(7.5-h)/1.5:h>18?(h-18)/1.5:0;
   $('plNight').setAttribute('opacity',(night*.45).toFixed(2));$('plStars').style.opacity=night.toFixed(2);
@@ -568,8 +568,23 @@ function plantStop(){clearInterval(plTick);clearInterval(plPoll);plTick=plPoll=n
 function plStartTimers(){
   plantStop();
   if(PLMODE==='demo')plTick=setInterval(()=>{if(TAB!=='plant'){plantStop();return}if(PLPAUSE)return;for(let i=0;i<PLSPEED;i++)plStep();plRefresh()},1000);
-  else plPoll=setInterval(async()=>{if(TAB!=='plant'){plantStop();return}try{PL=await api('/plant');plRefresh()}catch(e){}},60000);
+  plPoll=setInterval(plPollOnce,PLMODE==='demo'?60000:30000);
 }
+/* Poll the server in both modes. Live: new readings every 30 s. Demo because
+   the gateway was quiet: check each minute and switch to live by itself once
+   it reports again, and back to the demo note if it goes quiet. */
+let plPolling=false;
+async function plPollOnce(){
+  if(TAB!=='plant'){plantStop();return}
+  if(plPolling)return;plPolling=true;
+  try{
+    const P=await api('/plant');PL=P;
+    const want=PLFORCE||(P.live?'live':'demo');
+    if(want!==PLMODE){PLMODE=want;if(PLMODE==='demo'&&!PLSIM)plSimReset();plBuilt='';drawPlant();plStartTimers();}
+    else if(PLMODE==='live')plRefresh();
+  }catch(e){}finally{plPolling=false}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&TAB==='plant'&&plPoll)plPollOnce()});
 function plSetMode(m){PLFORCE=m;PLMODE=m;if(m==='demo'&&!PLSIM)plSimReset();plBuilt='';drawPlant();plStartTimers()}
 function drawPlant(){
   const groups=[['Plant',[['plant','Overview'],['controls','Controls'],['trends','Trends'],['faults','York faults']]],
@@ -621,7 +636,7 @@ function plScenario(k){
 function plRefresh(){
   if(!$('plantBody')||TAB!=='plant')return;
   const V=plView(),A=plAlarms();
-  if($('plWhen'))$('plWhen').textContent=PLMODE==='demo'?'Plant time '+V.clock:V.clock;
+  if($('plWhen')){const w=$('plWhen'),stale=PLMODE==='live'&&PL&&!PL.live;w.textContent=PLMODE==='demo'?'Plant time '+V.clock:V.clock+(stale?' · gateway not reporting':'');w.style.color=stale?'var(--rose)':'';w.style.fontWeight=stale?'700':''}
   if(PLVIEW==='plant'){plUpdateSvg(V,A);plAlarmCards(A);plTiles(V);plLog();if(typeof ahuStrip==='function')ahuStrip(A)}
   if(PLVIEW==='ahus')ahuRefresh(V,A);
   if(typeof eqRefresh==='function'&&['fcus','efs','refs','zones'].includes(PLVIEW))eqRefresh(PLVIEW,A);

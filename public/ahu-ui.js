@@ -87,11 +87,14 @@ function ahuVals(){
     return Object.assign({},a,{v:a.values||{}});
   });
 }
+/* Is the supply fan running? Many Alerton AHU controllers have a fan command
+   (SF Enable) but no proof point. With no proof, trust the command. */
+function ahuOn(x){x=x||{};if(x.fan_status!=null)return x.fan_status>=1;return x.fan_cmd!=null&&x.fan_cmd>=1}
 /* Same rules as plant.js ahuHits. */
 function plAhuRules(V){
   const out=[];
   ahuVals().forEach(a=>{
-    const x=a.v, on=x.fan_status===1, dk=a.mz?'cold deck':'supply air';
+    const x=a.v, on=ahuOn(x), dk=a.mz?'cold deck':'supply air';
     const add=(r,level,title,detail)=>out.push({rule:'ahu.'+a.dev+'.'+r,level,equipment:a.tag,title,detail});
     if(x.fan_cmd===1&&x.fan_status===0) add('fan','critical',a.tag+' supply fan commanded on but not running',a.name+'. Fan status off with the command on.');
     if(on&&x.chw_vlv>=40&&x.hw_vlv>=40) add('fight','warn',a.tag+' heating and cooling at the same time','CHW valve '+Math.round(x.chw_vlv)+'%, HW valve '+Math.round(x.hw_vlv)+'%. Look for an override on one of the valve outputs.');
@@ -105,8 +108,8 @@ function ahuState(a,A){
   const mine=A.filter(x=>String(x.rule||'').startsWith('ahu.'+a.dev+'.'));
   if(mine.some(x=>x.level==='critical')) return 'bad';
   if(mine.length) return 'warn';
-  if(a.v.fan_status===1) return 'run';
-  if(a.v.fan_status==null&&a.v.cd==null) return 'none';
+  if(ahuOn(a.v)) return 'run';
+  if(a.v.fan_status==null&&a.v.fan_cmd==null&&a.v.cd==null) return 'none';
   return 'off';
 }
 
@@ -192,12 +195,12 @@ function ahuRefresh(V,A){
   const list=ahuVals(); let run=0,alm=0,off=0,nd=0;
   list.forEach(a=>{
     const st=ahuState(a,A), x=a.v, c=$('ac-'+a.dev); if(!c) return;
-    if(st==='run')run++; else if(st==='bad'||st==='warn'){alm++; if(x.fan_status===1)run++;} else if(st==='off')off++; else nd++;
+    if(st==='run')run++; else if(st==='bad'||st==='warn'){alm++; if(ahuOn(x))run++;} else if(st==='off')off++; else nd++;
     c.className='ahc st-'+st;
-    const show=AHFILT==='all'||(AHFILT==='alarm'&&(st==='bad'||st==='warn'))||(AHFILT==='run'&&x.fan_status===1)||(AHFILT==='off'&&x.fan_status!==1);
+    const show=AHFILT==='all'||(AHFILT==='alarm'&&(st==='bad'||st==='warn'))||(AHFILT==='run'&&ahuOn(x))||(AHFILT==='off'&&!ahuOn(x));
     c.style.display=show?'':'none';
     $('ac-'+a.dev+'-st').textContent=AH_ST_LBL[st];
-    const on=x.fan_status===1, fan=$('am-'+a.dev+'-fan'); if(fan) fan.classList.toggle('stop',!on);
+    const on=ahuOn(x), fan=$('am-'+a.dev+'-fan'); if(fan) fan.classList.toggle('stop',!on);
     ['fc','fh'].forEach(k=>{ const f=$('am-'+a.dev+'-'+k); if(f) f.classList.toggle('on',on); });
     const ang=x.oa_dmp==null?0:(90-x.oa_dmp*.9); for(let i=0;i<4;i++){ const l=$('am-'+a.dev+'-dmp'+i); if(l) l.style.transform='rotate('+ang+'deg)'; }
     const cc=$('am-'+a.dev+'-cc'); if(cc) cc.setAttribute('opacity',x.chw_vlv==null?.35:.35+.65*x.chw_vlv/100);
@@ -275,7 +278,7 @@ function ahuBig(a){
 }
 function ahuDetRefresh(A){
   const a=ahuVals().find(x=>x.dev===AHSEL); if(!a||!$('ahDetTiles')) return;
-  const x=a.v, on=x.fan_status===1, set=(id,t)=>{ const e=$(id); if(e) e.textContent=t; };
+  const x=a.v, on=ahuOn(x), set=(id,t)=>{ const e=$(id); if(e) e.textContent=t; };
   const fan=$('ab-fan'); if(fan) fan.classList.toggle('stop',!on);
   ['ab-fc','ab-fh'].forEach(k=>{ const f=$(k); if(f) f.classList.toggle('on',on); });
   const ang=x.oa_dmp==null?0:(90-x.oa_dmp*.9); for(let i=0;i<6;i++){ const l=$('ab-dmp'+i); if(l) l.style.transform='rotate('+ang+'deg)'; }
@@ -283,7 +286,7 @@ function ahuDetRefresh(A){
   if($('ab-hc')) $('ab-hc').setAttribute('opacity',x.hw_vlv==null?.3:.3+.7*x.hw_vlv/100);
   const V=plView();
   set('ab-oaT',V.oaDb==null?'--':plF(V.oaDb,0)+'°F'); set('ab-spT',x.space==null?'--':plF(x.space,1)+'°F'); set('ab-matT',x.mat==null?'--':plF(x.mat,1)+'°F');
-  set('ab-dpT',x.filter_dp==null?'--':plF(x.filter_dp,2)+'"'); set('ab-fanT',x.fan_cmd==null?'--':(on?'RUNNING':x.fan_cmd===1?'NO STATUS':'OFF'));
+  set('ab-dpT',x.filter_dp==null?'--':plF(x.filter_dp,2)+'"'); set('ab-fanT',on?(x.fan_status==null?'ON (CMD)':'RUNNING'):x.fan_cmd===1&&x.fan_status===0?'NO PROOF':x.fan_cmd==null&&x.fan_status==null?'--':'OFF');
   set('ab-cdT',x.cd==null?'--':plF(x.cd,1)+'°F'); set('ab-hdT',x.hd==null?'--':plF(x.hd,1)+'°F');
   set('ab-csp',x.cd_sp==null?'':'setpoint '+plF(x.cd_sp,1)+'°F'); set('ab-hsp',x.hd_sp==null?'':'setpoint '+plF(x.hd_sp,1)+'°F');
   if($('ab-cdT')) $('ab-cdT').setAttribute('fill',x.cd!=null&&x.cd_sp!=null&&x.cd-x.cd_sp>8?'#ffb3a8':'#fff');
@@ -295,7 +298,7 @@ function ahuDetRefresh(A){
   const hrs=x.sf_hours;
   $('ahDetTiles').innerHTML=[
     plTile('Mode',x.occ==null?'?':x.occ?'OCC':'UNOCC',''),
-    plTile('Supply fan',x.fan_cmd==null?'?':on?'ON':x.fan_cmd?'FAIL':'OFF','',x.fan_cmd===1&&!on?'bad':''),
+    plTile('Supply fan',on?'ON':x.fan_cmd===1&&x.fan_status===0?'FAIL':x.fan_cmd==null&&x.fan_status==null?'?':'OFF','',x.fan_cmd===1&&x.fan_status===0?'bad':''),
     plTile(a.mz?'Cold deck':'Supply air',plF(x.cd),'°F',x.cd!=null&&x.cd_sp!=null&&x.cd-x.cd_sp>8&&on?'warn':''),
     a.mz?plTile('Hot deck',plF(x.hd),'°F',x.hd!=null&&x.hd_sp!=null&&x.hd-x.hd_sp>10&&on?'warn':''):'',
     plTile('Mixed air',plF(x.mat),'°F'),

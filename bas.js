@@ -134,8 +134,8 @@ const AHU_DEVS = new Set([101101, 101102, 101103, 101104, 101105, 101106, 101107
 /* AHU point names on the Alerton AZ60 pages -> plant.js ahu.<dev>.<key> */
 const AHU_PAT = [
   ['occ', /^(?!.*(set\s*point|stpt|offset)).*(\bocc(upied)?\b|system mode)/i, ['BV', 'BI', 'MSV']],
-  ['fan_cmd', /supply fan.*(cmd|command|start|enable)|\bsf\b.*(cmd|enable)/i, ['BO', 'BV']],
-  ['fan_status', /supply fan.*(status|proof)|\bsf\b.*(sts|status)/i, ['BI', 'BV']],
+  ['fan_cmd', /^(?!.*(alarm|fail|delay|hours|runtime)).*(supply fan.*(cmd|command|start|enable|s\/s)|\bsf\b.*(cmd|enable|s\/s)|^\s*(supply fan|sf)\s*$)/i, ['BO', 'BV']],
+  ['fan_status', /^(?!.*(alarm|fail|delay|hours|runtime|exh|return|\bef\b|\brf\b)).*(supply fan.*(status|sts|proof|proven)|\bsf\b.*(sts|status|proof)|\bsfs\b|^\s*fan (status|proof))/i, ['BI', 'BV']],
   ['cd_sp', /cold deck.*(set\s*point|stpt|sp)|supply.*(set\s*point|stpt)|clg.*sat.*sp|current supply temp.*\bsp\b/i, ['AV']],
   ['hd_sp', /hot deck.*(set\s*point|stpt|sp)/i, ['AV']],
   ['cd', /cold deck|supply air t|discharge air t|\bsat\b|\bdat\b/i, ['AI', 'AV'], true],
@@ -240,8 +240,48 @@ function ingest(body) {
       touched.add(dev);
     }
   })();
-  const mapped = writeReadings(touched);
+  const mapped = writeReadings(touched) + writeHotWater(touched);
   return { devices: touched.size, points: n, readings: mapped };
+}
+
+/* Heating hot water and boiler for the Plant screen. The plant gateway has no
+   boiler points mapped, so the scanner's reads of the hot water system
+   controller (201110, Commons Mech 101) and the Raypak VERSA (202001) feed
+   the plant keys instead. Gateway readings win when they are fresh. */
+const NOT_SP = /set\s*point|\bstpt\b|\bsp\b|setpt|target|limit|offset|alarm|history|runtime|hours|cycles/i;
+const HW_ROLES = [
+  ['hws', [[201110, /(to (bldg|building)|bldg (hws|supply)|building supply|loop supply|system supply)/i], [201110, /\bhws\b|hw supply|hot water supply|supply (water )?temp/i], [202001, /system supply/i]], ['AI', 'AV'], true],
+  ['hwr', [[201110, /(from (bldg|building)|bldg (hwr|return)|building return|loop return|system return)/i], [201110, /\bhwr\b|hw return|hot water return|return (water )?temp/i], [202001, /system return/i]], ['AI', 'AV'], true],
+  ['hw_gpm', [[201110, /flow(?!.*(switch|sw\b|status))/i], [202001, /flow sensor|flow(?!.*(switch|sw\b|status|error))/i]], ['AI', 'AV'], true],
+  ['hw_pump', [[201110, /hwp|(bldg|building|system|loop|circ(ulating)?) pump/i], [202001, /system pump/i]], ['BI', 'BO', 'BV', 'MSV', 'AV'], false],
+  ['boiler1_fire', [[202001, /mod(ulation)?\s*rate|firing rate|fire rate|burner (rate|input)/i]], ['AI', 'AV'], true],
+  ['boiler1_on', [[202001, /ignition|flame|burner (on|status)|boiler (status|on)/i], [201110, /boiler (status|on|enable)/i]], ['BI', 'BV', 'BO', 'AV', 'MSV'], false],
+  ['boiler1_err', [[202001, /(active )?error code|lockout code/i], [201110, /boiler alarm/i]], ['AI', 'AV', 'MSV'], false]
+];
+const HW_DEVS = new Set([201110, 202001]);
+function hwMap(byDev) {
+  const out = {};
+  for (const [key, srcs, types, isVal] of HW_ROLES) {
+    for (const [dev, re] of srcs) {
+      const hit = (byDev[dev] || []).find(p => types.includes(p.obj.split(' ')[0]) && re.test(p.name) && !(isVal && NOT_SP.test(p.name)) && !(key === 'boiler1_err' && /history|\d\s*$/i.test(p.name)) && p.value != null);
+      if (hit) { out[key] = { dev, obj: hit.obj, name: hit.name, value: hit.value, ts: hit.ts }; break; }
+    }
+  }
+  return out;
+}
+function writeHotWater(touched) {
+  if (![...touched].some(d => HW_DEVS.has(d))) return 0;
+  const m = hwMap(pointsByDev(HW_DEVS));
+  const last = db.prepare('SELECT ts, text FROM plant_readings WHERE key=? ORDER BY ts DESC LIMIT 1');
+  const ins = db.prepare('INSERT INTO plant_readings (ts, key, value, text) VALUES (?,?,?,?)');
+  const fresh = Date.now() - 15 * 60000;
+  let n = 0;
+  for (const [key, r] of Object.entries(m)) {
+    const prev = last.get(key);
+    if (prev && prev.text !== 'bas' && Date.parse(prev.ts) > fresh) continue; // gateway owns it
+    ins.run(r.ts || iso(), key, r.value, 'bas'); n++;
+  }
+  return n;
 }
 function pointsByDev(devs) {
   const out = {};
@@ -268,8 +308,9 @@ function writeReadings(touched) {
     for (const dev of touched) {
       if (!AHU_DEVS.has(dev)) continue;
       const pts = byDev[dev] || [], am = mapAhu(dev, pts), o = ov['ahu.' + dev] || {};
-      for (const [key, obj] of Object.entries(am)) {
-        const use = o[key] ? o[key].obj : obj;
+      for (const key of new Set([...Object.keys(am), ...Object.keys(o)])) {
+        if (o[key] === null) continue;
+        const use = o[key] ? o[key].obj : am[key];
         const p = pts.find(x => x.obj === use); if (!p || p.value == null) continue;
         ins.run(p.ts || iso(), `ahu.${dev}.${key}`, p.value, null); n++;
       }
@@ -371,4 +412,4 @@ function mount(app, auth, { keyOk, evaluate, prune }) {
   });
 }
 
-module.exports = { mount, equipment, hits, validKey, ROLES, EQUIP, ingest };
+module.exports = { mount, equipment, hits, validKey, ROLES, EQUIP, ingest, hwMap, pointsByDev, HW_DEVS };

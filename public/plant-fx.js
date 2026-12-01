@@ -20,14 +20,14 @@ const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const css=document.createElement('style');
 css.textContent=
 '.fxc{position:absolute;pointer-events:none;z-index:1}'+
-'.fx-on .pl-flow,.fx-on .ah-flow{visibility:hidden}'+
+'.fx-on .pl-flow.on{opacity:.55}.fx-on .ah-flow.on{opacity:.45}'+
 '.fx-on .pl-steam,.fx-on .pl-smoke{visibility:hidden}'+
 '.plfig.fx-on{transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.8,.2,1),box-shadow .5s}'+
 '.plfig .fxlight{position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;transition:opacity .4s;mix-blend-mode:screen;'+
   'background:radial-gradient(520px circle at var(--lx,50%) var(--ly,30%),rgba(160,200,255,.13),transparent 60%)}'+
 '.plfig.fx-tilt .fxlight{opacity:1}'+
 '.plfig svg{transition:filter .7s ease}'+
-'.plfig.fx-heat svg{filter:saturate(.25) brightness(.55) contrast(1.05)}'+
+'.plfig.fx-heat svg{filter:saturate(.55) brightness(.82)}'+
 '.fxlbl{position:absolute;z-index:3;pointer-events:none;transform:translate(-50%,-50%);text-align:center;opacity:0;transition:opacity .6s,transform .6s;'+
   'background:rgba(8,18,36,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,190,120,.35);border-radius:14px;padding:7px 12px;color:#fff;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.35)}'+
 '.fxlbl b{display:block;font-size:18px;line-height:1.1;color:#ffd08a}.fxlbl span{font-size:11.5px;color:#c9d6e8;font-weight:600}'+
@@ -141,7 +141,7 @@ window.FXEngine=Engine;
 /* ================= central plant ================= */
 const PIPES={chw:['plChs','plChs2','plChr'],cw:['plCws','plCws2','plCwr','plWalkP'],phx:['plPxc','plPxh'],hw:['plHws','plHws2','plHwr','plHwx']};
 const SUPPLY={plChs:1,plChs2:1,plCws:1,plCws2:1,plHws:1,plHws2:1,plPxh:1,plWalkP:1};
-let PE=null,HEAT=false;try{HEAT=localStorage.getItem('ciq_heat')==='1'}catch(e){}
+let PE=null,HEAT=false;try{localStorage.removeItem('ciq_heat')}catch(e){}
 
 function plantFx(){
   const fig=$('plFig'),svg=fig&&fig.querySelector('svg');
@@ -149,7 +149,7 @@ function plantFx(){
   if(!svg||RM.matches)return;
   if(!PE){
     PE=new Engine(svg,fig);
-    Object.values(PIPES).flat().forEach(id=>{const el=$(id);if(el)PE.stream(id,{el,size:7,rate:9})});
+    Object.values(PIPES).flat().forEach(id=>{const el=$(id);if(el)PE.stream(id,{el,size:9,rate:10})});
     PE.vapor('tower',{x:160,y:46,w:100,rise:46,drift:14,size:20,life:3.2,rgb:'232,240,250'});
     PE.vapor('b1',{x:696,y:612,w:8,rise:30,drift:10,size:8,life:2.6,rgb:'150,160,175'});
     PE.vapor('b2',{x:816,y:612,w:8,rise:30,drift:10,size:8,life:2.6,rgb:'150,160,175'});
@@ -170,7 +170,7 @@ function heatBtn(){
   const bar=document.querySelector('#plantBody .plbar');if(!bar||$('fxHeatB')||PLVIEW!=='plant')return;
   bar.insertAdjacentHTML('beforeend','<button class="btn-2 fxbtn'+(HEAT?' on':'')+'" id="fxHeatB" onclick="fxHeat()" title="Show where the heat goes, in tons">Heat flow</button>');
 }
-window.fxHeat=function(){HEAT=!HEAT;try{localStorage.setItem('ciq_heat',HEAT?'1':'0')}catch(e){}
+window.fxHeat=function(){HEAT=!HEAT;
   const f=$('plFig');if(f)f.classList.toggle('fx-heat',HEAT);const b=$('fxHeatB');if(b)b.classList.toggle('on',HEAT);plantUpdate();};
 
 const LBL=[['load',1065,262,'Pulled from the building',1],['rej',160,300,'Sent out the tower'],['comp',668,196,'Compressor work'],['hw',1060,612,'Boilers to the building'],['free',570,640,'Free cooling',1]];
@@ -199,7 +199,7 @@ function plantUpdate(){
   const k=(x,ref)=>x==null?1:clamp(x/ref,.25,2.6);
   Object.entries(PIPES).forEach(([loop,ids])=>ids.forEach(id=>{
     const s=PE.streams.get(id);if(!s)return;
-    let rgb=col(id),rate=9,speed=loop==='chw'?chwSp:loop==='hw'?hwSp:110,alpha=1,size=7;
+    let rgb=mix(col(id),'255,255,255',.35),rate=10,speed=loop==='chw'?chwSp:loop==='hw'?hwSp:110,alpha=1,size=9;
     if(HEAT){
       // heat rides the warm side of each loop
       const carries=loop==='chw'?!SUPPLY[id]:loop==='hw'?!!SUPPLY[id]:loop==='cw'?id==='plCwr':id==='plPxc';
@@ -270,9 +270,9 @@ function tilt(fig){
 
 /* hook the plant screen */
 const _draw=drawPlant;
-drawPlant=function(){_draw.apply(this,arguments);zoomed=false;if(PLVIEW==='plant')plantFx();else if(PE){PE.dispose();PE=null}};
+drawPlant=function(){_draw.apply(this,arguments);zoomed=false;try{if(PLVIEW==='plant')plantFx();else if(PE){PE.dispose();PE=null}}catch(e){console.warn('fx',e)}};
 const _ref=plRefresh;
-plRefresh=function(){_ref.apply(this,arguments);if(PE&&PLVIEW==='plant')plantUpdate();ahuCardsFx();};
+plRefresh=function(){_ref.apply(this,arguments);try{if(PE&&PLVIEW==='plant')plantUpdate();ahuCardsFx()}catch(e){console.warn('fx',e)}};
 addEventListener('resize',()=>{if(PE)placeLabels()});
 
 /* ================= air handlers ================= */
@@ -303,7 +303,7 @@ function airStreams(E,a,big){
   }
 }
 function airUpdate(E,a,big){
-  const x=a.v,on=x.fan_status===1;let V={};try{V=plView()}catch(e){}
+  const x=a.v,on=ahuOn(x);let V={};try{V=plView()}catch(e){}
   const tc=t=>toRgb(plTc(t==null?65:t));
   const mat=tc(x.mat),cd=tc(x.cd),hd=x.hd==null?'226,96,58':toRgb(plTc(Math.min(95,x.hd-20))),oa=tc(V.oaDb),ra=tc(x.space);
   const coilX=big?(a.mz?370:330):(a.mz?156:126),hcX=big?370:156;
