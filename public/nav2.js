@@ -7,14 +7,15 @@
 (function(){
 const SVG={};
 document.querySelectorAll('[data-tab]').forEach(e=>{const s=e.querySelector('svg');if(s&&!SVG[e.dataset.tab])SVG[e.dataset.tab]=s.outerHTML;});
+SVG.filters='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 9h16M4 14h16M9 4v16M14 4v16"/></svg>';
 SVG.today='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M5.5 9.5V20h13V9.5M10 20v-5.5h4V20"/></svg>';
 const MENU_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
 
 const LABEL={today:'Today',work:'Work',diagnose:'Diagnose',record:'Equipment',plant:'Plant',dash:'Dashboard',kitchen:'Kitchen',
-  map:'Map',lifesafety:'Life safety',parts:'Parts',vendors:'Vendors',capital:'Capital',reports:'Reports',team:'Team'};
+  map:'Map',filters:'Filters',lifesafety:'Life safety',parts:'Parts',vendors:'Vendors',capital:'Capital',reports:'Reports',team:'Team'};
 const SHOP=['today','work','diagnose','record','plant'];
 const BAR={admin:SHOP,manager:SHOP,tech:SHOP,viewer:['today','work','plant','dash'],staff:['work','kitchen']};
-const GROUPS=[['Club',['dash','map','lifesafety','kitchen','plant']],['Supplies',['parts','vendors']],['Planning',['capital','reports']],['Admin',['team']]];
+const GROUPS=[['Club',['dash','filters','map','lifesafety','kitchen','plant']],['Supplies',['parts','vendors']],['Planning',['capital','reports']],['Admin',['team']]];
 
 // Today is a screen for everyone but request-only staff.
 Object.keys(ROLE_TABS).forEach(r=>{if(r!=='staff'&&!ROLE_TABS[r].includes('today'))ROLE_TABS[r].unshift('today')});
@@ -103,7 +104,7 @@ const QA=[
   ['Scan a tag','scanTag()','<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8h3v3H8zM13 13h3v3h-3zM13 8h3M8 13v3"/>'],
   ['Find equipment',"showTab('record');setTimeout(()=>{$('dir').open=true;$('aptIn').focus()},60)",'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'],
   ['New work order',"WORKVIEW='wo';showTab('work');setTimeout(newWoForm,80)",'<path d="M12 5v14M5 12h14"/>'],
-  ['Diagnose',"showTab('diagnose')",'<path d="M3 12h3.5l2.2-6 4.2 12 2.4-6H21"/>']
+  ['Filters',"showTab('filters')",'<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 9h16M4 14h16M9 4v16M14 4v16"/>'],
 ];
 function woRow(a,t){
   const late=a.due_date&&a.due_date<t;

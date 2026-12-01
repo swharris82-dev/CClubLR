@@ -130,6 +130,13 @@ try {
   if (n) console.log(`  Added ${n} air handling unit(s) from the AHU sheet.`);
 } catch (e) { console.log('  Could not load AHU list: ' + e.message); }
 
+// Filters: every unit that takes a filter, with sizes from the filter survey.
+require('./filters').mount(app, auth);
+try {
+  const r = require('./filters').loadFilters();
+  if (r.added || r.sized) console.log(`  Filters: added ${r.added} unit(s), filled in ${r.sized} filter size(s).`);
+} catch (e) { console.log('  Could not load the filter list: ' + e.message); }
+
 /* ================= BACKUP AND RESTORE ================= */
 
 // One file with everything in it. Used for safekeeping and for moving the

@@ -761,3 +761,4 @@ module.exports.addDays = addDays;
 module.exports.STARTER = STARTER;
 module.exports.OPEN_SQL = OPEN_SQL;
 module.exports.addNote = addNote;
+module.exports.completeWorkOrder = completeWorkOrder;
