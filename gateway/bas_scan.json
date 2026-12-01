@@ -5,12 +5,7 @@
   ],
   "networks": [],
   "ip_sweep": true,
-  "device_objects": {
-    "120": [
-      "AI 2009",
-      "BO 2009"
-    ]
-  },
+  "device_objects": {},
   "skip_devices": [
     0,
     5001,
@@ -76,5 +71,6 @@
     "202001": "202:1@192.168.1.199"
   },
   "interval_sec": 300,
-  "_found_2026_11_27": "BACnet/IP: BCM 101 at .197 routes MS/TP network 101 (AHU, zone, FCU VLCs); ACM 201 at .199 routes 201 (New Wing FCUs, AHU-1, HWS, EFs) and 202 (Raypak VERSA 202001); VLX 120 at .198 routes 102 (chiller 5001, tower VFD 505002). Addresses from the Compass device table (BACtalk.mdb tblDevices). Device 0 is Compass on this PC; skipped."
+  "_found_2026_11_27": "BACnet/IP: BCM 101 at .197 routes MS/TP network 101 (AHU, zone, FCU VLCs); ACM 201 at .199 routes 201 (New Wing FCUs, AHU-1, HWS, EFs) and 202 (Raypak VERSA 202001); VLX 120 at .198 routes 102 (chiller 5001, tower VFD 505002). Addresses from the Compass device table (BACtalk.mdb tblDevices). Device 0 is Compass on this PC; skipped.",
+  "_note_120": "12/1: device 120 (VLX) is read in full so the heating boilers and domestic hot water points come through by name. Before this only AI 2009 / BO 2009 were read."
 }

@@ -74,7 +74,7 @@ if os.name == "nt":
     except Exception:  # noqa: BLE001
         pass
 
-VERSION = "2026-11-27d"
+VERSION = "2026-12-01"
 CACHE = os.path.join(HERE, "bas_scan_cache.json")
 LOG = os.path.join(HERE, "bas_scan.log")
 
@@ -89,7 +89,7 @@ DEFAULTS = {
     "device_instance": 3999911,
     # Plant controllers the gateway already reads point by point. The VLX
     # has 3,112 points with generic names, so only these objects are read.
-    "device_objects": {"120": ["AI 2009", "BO 2009"]},
+    "device_objects": {},  # per-device object lists to read instead of everything
     "skip_devices": [0, 5001, 505002],  # 0 = Compass workstation on this PC
     # IP routers to MS/TP trunks. Found 11/27: only the VLX (.198) routes, to
     # network 102 (chiller 5001, tower drive 505002, read by the gateway).

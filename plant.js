@@ -46,15 +46,16 @@ const POINTS = [
   ['phx_chw_in', 'PHX-1 CHW in', 120, '', '°F'],
   ['phx_chw_out', 'PHX-1 CHW out', 120, '', '°F'],
   ['walkin_temp', 'Walk-in cooler', 120, '', '°F'],
-  ['hws', 'Heating hot water supply', 201110, 'by name', '°F'],
-  ['hwr', 'Heating hot water return', 201110, 'by name', '°F'],
-  ['hw_gpm', 'Heating hot water flow', 201110, 'by name', 'gpm'],
-  ['hw_pump', 'Hot water pump', 201110, 'by name', ''],
-  ['boiler1_on', 'Boiler B-1 (Raypak) on', 202001, 'by name', ''],
-  ['boiler2_on', 'Boiler B-2 enabled', 120, '', ''],
-  ['boiler1_fire', 'Boiler B-1 (Raypak) firing rate', 202001, 'by name', '%'],
-  ['boiler2_fire', 'Boiler B-2 firing rate', 120, '', '%'],
-  ['boiler1_err', 'Boiler B-1 (Raypak) error code', 202001, 'by name', '']
+  ['hws', 'Heating hot water supply', 120, 'HW plant map', '°F'],
+  ['hwr', 'Heating hot water return', 120, 'HW plant map', '°F'],
+  ['hw_gpm', 'Heating hot water flow', 120, '', 'gpm'],
+  ['hw_pump', 'Hot water pump', 120, 'HW plant map', ''],
+  ['boiler1_on', 'Boiler B-1 status', 120, 'HW plant map', ''],
+  ['boiler2_on', 'Boiler B-2 status', 120, 'HW plant map', ''],
+  ['boiler1_fire', 'Boiler B-1 firing rate', 120, 'HW plant map', '%'],
+  ['boiler2_fire', 'Boiler B-2 firing rate', 120, 'HW plant map', '%'],
+  ['boiler1_err', 'Boiler B-1 alarm', 120, 'HW plant map', ''],
+  ['boiler2_err', 'Boiler B-2 alarm', 120, 'HW plant map', '']
 ].map(([key, label, device, object, units]) => ({ key, label, device, object, units }));
 const KEYS = new Set(POINTS.map(p => p.key));
 const STALE_MIN = 10;
@@ -242,7 +243,7 @@ function status() {
     ahu_points: AHU_PTS,
     equip: bas.equipment(v),
     equip_roles: bas.ROLES,
-    hw_map: (() => { try { return bas.hwMap(bas.pointsByDev(bas.HW_DEVS)); } catch (e) { return {}; } })(),
+    hw_map: (() => { try { return bas.hwMap(); } catch (e) { return {}; } })(),
     ahus: AHUS.map(a => { const { x, ts } = ahuValues(v, a); return Object.assign({}, a, { values: x, ts: ts || null }); }),
     starts_1h: startsSince(iso(new Date(Date.now() - 3600e3))),
     starts_2h: startsSince(iso(new Date(Date.now() - 2 * 3600e3))),

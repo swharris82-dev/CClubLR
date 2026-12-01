@@ -69,6 +69,14 @@ const ROLES = {
   ]
 };
 ROLES.other = ROLES.zone;
+// Boilers. Heating plant and domestic hot water live on the VLX (120); the
+// Commons Raypak on the HWS controller (201110) and the VERSA (202001).
+// Matched by point description; a manager can fix any role on the sheet.
+const BLR = n => [[`b${n}_cmd`, `Boiler ${n} request`, ''], [`b${n}_status`, `Boiler ${n} status`, ''], [`b${n}_fire`, `Boiler ${n} firing rate`, '%'], [`b${n}_alarm`, `Boiler ${n} alarm`, '']];
+ROLES.hwplant = [['hws', 'HW supply', '°F'], ['hwr', 'HW return', '°F'], ['hws_sp', 'HW supply setpoint', '°F'], ['hw_pump', 'HW pump', ''], ['oat', 'Outside air', '°F'], ...BLR(1), ...BLR(2)];
+ROLES.dhw = [['tank', 'Tank temp', '°F'], ['tank_sp', 'Tank setpoint', '°F'], ['lead', 'Lead boiler', ''], ['recirc', 'Recirc pump', ''], ...BLR(1), ...BLR(2)];
+ROLES.raypak = [['sys_supply', 'System supply', '°F'], ['sys_sp', 'Supply target', '°F'], ['bldg_supply', 'To building', '°F'], ['bldg_return', 'From building', '°F'],
+  ['blr_hws', 'Boiler outlet', '°F'], ['blr_hwr', 'Boiler inlet', '°F'], ['flow', 'Boiler flow', 'gpm'], ['pump', 'Boiler pump', ''], ['fire', 'Firing rate', '%'], ['err', 'Error code', '']];
 // Name patterns. Order matters: setpoints are claimed before the temps they resemble.
 const NOT_VALUE = /set\s*point|stpt|\bsp\b|offset|limit|alarm|\bhi\b|\blo\b|min|max|delay|reset|deadband|runtime|run time|hours/i;
 const PAT = {
@@ -87,8 +95,35 @@ const PAT = {
   rh: { re: /humid|\brh\b/i, types: ['AI', 'AV'], value: true },
   damper: { re: /damper|dmpr/i, types: ['AO', 'AV'] },
   htg: { re: /(heat(ing)?|htg).*(signal|demand|%)/i, types: ['AV'] },
-  clg: { re: /(cool(ing)?|clg).*(signal|demand|%)/i, types: ['AV'] }
+  clg: { re: /(cool(ing)?|clg).*(signal|demand|%)/i, types: ['AV'] },
+  // heating plant (names must not say DHW/domestic/tank; equipment filter handles that)
+  hws: { re: /(hw|hot water|heating water|blr|boiler)\s*(sys(tem)?\s*)?(supply|sup|hws)|\bhws\b|supply water t/i, types: ['AI', 'AV'], value: true },
+  hwr: { re: /(hw|hot water|heating water|blr|boiler)\s*(sys(tem)?\s*)?(return|ret|hwr)|\bhwr\b|return water t/i, types: ['AI', 'AV'], value: true },
+  hws_sp: { re: /(hw|hot water|hws|supply).*(set\s*point|stpt|\bsp\b)|reset.*(target|effective)/i, types: ['AV'] },
+  hw_pump: { re: /(hwp|hw pump|hot water pump|heating pump|system pump|circ(ulating)? pump|blr pump|boiler pump)(?!.*(alarm|fail|runtime|hours))/i, types: ['BO', 'BV', 'BI', 'MSV'] },
+  oat: { re: /outside air t|outdoor air t|\boat\b|\bosa\b|outdoor temp|outside temp/i, types: ['AI', 'AV'], value: true },
+  tank: { re: /tank|storage|dhw (supply|temp)|domestic.*(temp|supply)/i, types: ['AI', 'AV'], value: true },
+  tank_sp: { re: /(tank|dhw|domestic|call).*(set\s*point|stpt|\bsp\b)/i, types: ['AV'] },
+  lead: { re: /\blead\b(?!.*(time|delay|hours))/i, types: ['MSV', 'BV', 'AV', 'BO'] },
+  recirc: { re: /recirc|circulat/i, types: ['BO', 'BV', 'BI', 'MSV'] },
+  sys_supply: { re: /system supply(?!.*(set|sp|target))/i, types: ['AI', 'AV'], value: true },
+  sys_sp: { re: /target temp|system supply.*(set|sp)/i, types: ['AV', 'AI'] },
+  bldg_supply: { re: /to (bldg|building)|bldg supply|building supply/i, types: ['AI', 'AV'], value: true },
+  bldg_return: { re: /from (bldg|building)|bldg return|building return/i, types: ['AI', 'AV'], value: true },
+  blr_hws: { re: /(boiler|blr) (hws|supply|outlet)|lead blr outlet/i, types: ['AI', 'AV'], value: true },
+  blr_hwr: { re: /(boiler|blr) (hwr|return|inlet)|lead blr inlet/i, types: ['AI', 'AV'], value: true },
+  flow: { re: /flow(?!.*(switch|sw\b|status|error|override))/i, types: ['AI', 'AV'], value: true },
+  pump: { re: /(boiler|blr).*(pump|circ)(?!.*(runtime|hours))/i, types: ['BO', 'BV', 'BI', 'MSV', 'AV'] },
+  fire: { re: /mod(ulation)?\s*rate|firing rate|fire rate/i, types: ['AI', 'AV'] },
+  err: { re: /(error|alarm) code|boiler alarm|lockout/i, types: ['AI', 'AV', 'MSV'], not: /history|\d\s*$/i }
 };
+for (const n of [1, 2]) {
+  const B = `(boiler|blr|b)[\\s#-]*0?${n}\\b`;
+  PAT[`b${n}_cmd`] = { re: new RegExp(`${B}.*(req|request|enable|cmd|command|start|call)|(req|request|enable|cmd|call).*${B}`, 'i'), types: ['BO', 'BV'] };
+  PAT[`b${n}_status`] = { re: new RegExp(`${B}.*(status|sts|firing|on|proof|run)|(status|firing).*${B}`, 'i'), types: ['BI', 'BV', 'MSV'], not: /alarm|fail|runtime|hours/i };
+  PAT[`b${n}_fire`] = { re: new RegExp(`${B}.*(fire|firing|mod|rate|%|signal|output)`, 'i'), types: ['AO', 'AV', 'AI'] };
+  PAT[`b${n}_alarm`] = { re: new RegExp(`${B}.*(alarm|fault|fail|lockout|trip)`, 'i'), types: ['BI', 'BV', 'MSV', 'AV'] };
+}
 
 /* ---------------- the club's BAS equipment ---------------- */
 const fcu = (n, dev, name, building, verify) => ({ id: `fcu.${dev}`, kind: 'fcu', dev, tag: `FCU-${n}`, name, building, verify: !!verify });
@@ -124,7 +159,11 @@ const EQUIP = [
   { id: 'ref.101107-8', kind: 'ref', dev: 101107, tag: 'REF-2', name: 'Main kitchen refrigerator ("Freezer 2" on the BAS)', building: 'Clubhouse', fixed: { temp: 'AI 8' }, hi: 41 },
   // Zones with known device numbers. Other zone controllers show up from the scan.
   { id: 'zone.101031', kind: 'zone', dev: 101031, tag: 'Z-5-1', name: 'Vegetable Prep (AHU-5 zone 1)', building: 'Clubhouse' },
-  { id: 'zone.101032', kind: 'zone', dev: 101032, tag: 'Z-5-2', name: "Ladies' Locker Room (AHU-5 zone 2)", building: 'Clubhouse' }
+  { id: 'zone.101032', kind: 'zone', dev: 101032, tag: 'Z-5-2', name: "Ladies' Locker Room (AHU-5 zone 2)", building: 'Clubhouse' },
+  // Boilers
+  { id: 'blr.heat', kind: 'hwplant', devs: [120, 201110], only: /hw|hot water|heating|boiler|blr|\bb[\s-]?[12]\b|pump|outside|outdoor|\boat\b|reset/i, exclude: /dhw|domestic|tank|water heater|storage|recirc|commons|versa|lead blr/i, tag: 'HW plant', name: 'Heating boilers B-1 and B-2', building: 'Central Plant' },
+  { id: 'dhw', kind: 'dhw', devs: [120, 201110], only: /dhw|domestic|tank|water heater|storage|recirc/i, tag: 'DHW', name: 'Domestic hot water (Boilers 1 and 2, tank)', building: 'Clubhouse' },
+  { id: 'blr.commons', kind: 'raypak', devs: [202001, 201110], exclude: /dhw|domestic|tank|history|runtime|cycles/i, tag: 'B-C1', name: 'Commons Raypak (Mech 101)', building: 'Commons' }
 ];
 // Devices the plant monitor already reads point by point; the scanner skips
 // their bulk object lists. AHU controllers are read by ahu.<dev> mapping.
@@ -160,7 +199,7 @@ function guessKind(dev, name, pts) {
   return 'other';
 }
 function allEquip() {
-  const known = new Set(EQUIP.filter(e => e.dev).map(e => e.dev));
+  const known = new Set(EQUIP.flatMap(e => e.devs ? e.devs : e.dev ? [e.dev] : []));
   const out = EQUIP.slice();
   const devs = db.prepare('SELECT * FROM bas_devices ORDER BY dev').all();
   for (const d of devs) {
@@ -181,7 +220,10 @@ function mapEquip(e, ptsByDev, overrides) {
   if (e.fixed) for (const [role, obj] of Object.entries(e.fixed)) if (!m[role]) m[role] = { dev: e.dev, obj };
   // candidate objects
   let cands = [];
-  if (e.dev != null) cands = (ptsByDev[e.dev] || []).map(p => Object.assign({ dev: e.dev }, p));
+  if (e.devs) for (const d of e.devs) cands.push(...(ptsByDev[d] || []).map(p => Object.assign({ dev: d }, p)));
+  else if (e.dev != null) cands = (ptsByDev[e.dev] || []).map(p => Object.assign({ dev: e.dev }, p));
+  if (e.only) cands = cands.filter(p => e.only.test(p.name));
+  if (e.exclude) cands = cands.filter(p => !e.exclude.test(p.name));
   else if (e.match) for (const [d, pts] of Object.entries(ptsByDev)) for (const p of pts) if (e.match.test(p.name)) cands.push(Object.assign({ dev: +d }, p));
   if (e.match && e.dev != null) cands = cands.filter(p => e.match.test(p.name));
   if (e.fixed && !e.match && Object.keys(e.fixed).length) cands = []; // fixed-object entries don't guess
@@ -244,34 +286,26 @@ function ingest(body) {
   return { devices: touched.size, points: n, readings: mapped };
 }
 
-/* Heating hot water and boiler for the Plant screen. The plant gateway has no
-   boiler points mapped, so the scanner's reads of the hot water system
-   controller (201110, Commons Mech 101) and the Raypak VERSA (202001) feed
-   the plant keys instead. Gateway readings win when they are fresh. */
-const NOT_SP = /set\s*point|\bstpt\b|\bsp\b|setpt|target|limit|offset|alarm|history|runtime|hours|cycles/i;
-const HW_ROLES = [
-  ['hws', [[201110, /(to (bldg|building)|bldg (hws|supply)|building supply|loop supply|system supply)/i], [201110, /\bhws\b|hw supply|hot water supply|supply (water )?temp/i], [202001, /system supply/i]], ['AI', 'AV'], true],
-  ['hwr', [[201110, /(from (bldg|building)|bldg (hwr|return)|building return|loop return|system return)/i], [201110, /\bhwr\b|hw return|hot water return|return (water )?temp/i], [202001, /system return/i]], ['AI', 'AV'], true],
-  ['hw_gpm', [[201110, /flow(?!.*(switch|sw\b|status))/i], [202001, /flow sensor|flow(?!.*(switch|sw\b|status|error))/i]], ['AI', 'AV'], true],
-  ['hw_pump', [[201110, /hwp|(bldg|building|system|loop|circ(ulating)?) pump/i], [202001, /system pump/i]], ['BI', 'BO', 'BV', 'MSV', 'AV'], false],
-  ['boiler1_fire', [[202001, /mod(ulation)?\s*rate|firing rate|fire rate|burner (rate|input)/i]], ['AI', 'AV'], true],
-  ['boiler1_on', [[202001, /ignition|flame|burner (on|status)|boiler (status|on)/i], [201110, /boiler (status|on|enable)/i]], ['BI', 'BV', 'BO', 'AV', 'MSV'], false],
-  ['boiler1_err', [[202001, /(active )?error code|lockout code/i], [201110, /boiler alarm/i]], ['AI', 'AV', 'MSV'], false]
-];
-const HW_DEVS = new Set([201110, 202001]);
+/* Heating hot water and boilers for the Plant drawing: the plant gateway has
+   no boiler points, so the HW plant equipment (blr.heat, mapped by name or by
+   a manager) feeds the plant keys. Gateway readings win when they are fresh. */
+const HW_KEYS = { hws: 'hws', hwr: 'hwr', hw_pump: 'hw_pump', b1_fire: 'boiler1_fire', b2_fire: 'boiler2_fire',
+  b1_status: 'boiler1_on', b2_status: 'boiler2_on', b1_alarm: 'boiler1_err', b2_alarm: 'boiler2_err' };
 function hwMap(byDev) {
-  const out = {};
-  for (const [key, srcs, types, isVal] of HW_ROLES) {
-    for (const [dev, re] of srcs) {
-      const hit = (byDev[dev] || []).find(p => types.includes(p.obj.split(' ')[0]) && re.test(p.name) && !(isVal && NOT_SP.test(p.name)) && !(key === 'boiler1_err' && /history|\d\s*$/i.test(p.name)) && p.value != null);
-      if (hit) { out[key] = { dev, obj: hit.obj, name: hit.name, value: hit.value, ts: hit.ts }; break; }
-    }
+  byDev = byDev || pointsByDev();
+  const e = EQUIP.find(x => x.id === 'blr.heat'), m = mapEquip(e, byDev, overridesAll()), out = {};
+  for (const [role, key] of Object.entries(HW_KEYS)) {
+    const r = m[role]; if (!r) continue;
+    const p = (byDev[r.dev] || []).find(x => x.obj === r.obj); if (!p || p.value == null) continue;
+    out[key] = { dev: r.dev, obj: r.obj, name: p.name, value: p.value, ts: p.ts };
   }
+  // B-1/B-2 fire: with no firing-rate point, a running status shows as 60%
   return out;
 }
 function writeHotWater(touched) {
-  if (![...touched].some(d => HW_DEVS.has(d))) return 0;
-  const m = hwMap(pointsByDev(HW_DEVS));
+  const e = EQUIP.find(x => x.id === 'blr.heat');
+  if (![...touched].some(d => e.devs.includes(d))) return 0;
+  const m = hwMap(pointsByDev());
   const last = db.prepare('SELECT ts, text FROM plant_readings WHERE key=? ORDER BY ts DESC LIMIT 1');
   const ins = db.prepare('INSERT INTO plant_readings (ts, key, value, text) VALUES (?,?,?,?)');
   const fresh = Date.now() - 15 * 60000;
@@ -320,14 +354,14 @@ function writeReadings(touched) {
 }
 
 /* ---------------- views ---------------- */
-const KEY_RE = /^(fcu|ef|ref|zone|dev)\.[\w-]+\.\w+$/;
+const KEY_RE = /^(fcu|ef|ref|zone|dev|blr)\.[\w-]+\.\w+$|^dhw\.\w+$/;
 function validKey(k) { return KEY_RE.test(k); }
 function equipment(v) {
   v = v || {};
   return allEquip().map(e => {
     const roles = ROLES[e.kind] || ROLES.other, x = {}; let ts = '';
     roles.forEach(([r]) => { const rd = v[`${e.id}.${r}`]; x[r] = rd ? num(rd.value) : null; if (rd && rd.ts > ts) ts = rd.ts; });
-    return { id: e.id, kind: e.kind, dev: e.dev, tag: e.tag, name: e.name, building: e.building, verify: !!e.verify, discovered: !!e.discovered, hi: e.hi || null, values: x, ts: ts || null };
+    return { id: e.id, kind: e.kind, dev: e.dev != null ? e.dev : (e.devs ? e.devs[0] : null), devs: e.devs || null, tag: e.tag, name: e.name, building: e.building, verify: !!e.verify, discovered: !!e.discovered, hi: e.hi || null, values: x, ts: ts || null };
   });
 }
 function hits(v) {
@@ -343,6 +377,11 @@ function hits(v) {
         add('temp', 'warn', `${e.tag} space ${Math.round(Math.abs(x.space - x.space_sp))}°F ${x.space > x.space_sp ? 'over' : 'under'} setpoint`, `${e.name}: ${f1(x.space)}°F against ${f1(x.space_sp)}°F.`);
       if (x.chw_vlv >= 95 && x.sat != null && x.sat > 62 && x.fan_status !== 0) add('nocool', 'warn', `${e.tag} CHW valve wide open, supply ${f1(x.sat)}°F`, `${e.name}. The coil isn't cooling: check CHW flow, isolation valves, actuator, or an override holding the valve.`);
     }
+    if (e.kind === 'hwplant' || e.kind === 'dhw') for (const n of [1, 2]) {
+      if (x[`b${n}_alarm`] >= 1) add(`b${n}alarm`, 'warn', `${e.kind === 'dhw' ? 'DHW boiler' : 'Heating boiler B-'}${n} in alarm`, `${e.name}. Read the code on the boiler's own display before resetting it.`);
+    }
+    if (e.kind === 'dhw' && x.tank != null && x.tank > 20 && x.tank < 110) add('tank', 'critical', `DHW tank at ${f1(x.tank)}°F`, 'Domestic hot water is below 110°F. Check that a boiler is firing and the lead boiler is not locked out.');
+    if (e.kind === 'raypak' && x.err >= 1 && !(x.fire > 2)) add('err', 'critical', `Commons Raypak error ${Math.round(x.err)}`, `Boiler holding off with error ${Math.round(x.err)}${x.flow != null ? `, flow ${f1(x.flow)} gpm` : ''}. Error 59 on this boiler was a flow error (broken pump coupler, Nov 14).`);
     if (e.kind === 'ef' && x.cmd === 1 && x.status === 0) add('fan', 'warn', `${e.tag} commanded on but not proven`, `${e.name}. Fan status off with the command on.`);
     if (e.kind === 'ref' && x.temp != null && e.hi != null) {
       if (sensorBad(x.temp) && x.temp > 120) add('sensor', 'warn', `${e.tag} sensor reads ${f1(x.temp)}°F`, `${e.name}. Check the sensor.`);
@@ -390,8 +429,10 @@ function mount(app, auth, { keyOk, evaluate, prune }) {
     const byDev = pointsByDev();
     const map = mapEquip(e, byDev, ov);
     let pts = [];
-    if (e.dev != null) pts = (byDev[e.dev] || []).map(p => Object.assign({ dev: e.dev }, p));
+    if (e.devs) for (const d of e.devs) pts.push(...(byDev[d] || []).map(p => Object.assign({ dev: d }, p)));
+    else if (e.dev != null) pts = (byDev[e.dev] || []).map(p => Object.assign({ dev: e.dev }, p));
     else for (const r of Object.values(map)) if (r) { const p = (byDev[r.dev] || []).find(x => x.obj === r.obj); if (p) pts.push(Object.assign({ dev: r.dev }, p)); }
+    if (e.only || e.exclude) pts = pts.filter(p => ((!e.only || e.only.test(p.name)) && (!e.exclude || !e.exclude.test(p.name))) || Object.values(map).some(r => r && r.dev === p.dev && r.obj === p.obj));
     if (e.dev != null && e.match) pts = pts.filter(p => e.match.test(p.name) || Object.values(map).some(r => r && r.obj === p.obj));
     if (e.fixed && e.dev === 120) pts = pts.filter(p => Object.values(e.fixed).includes(p.obj));
     res.json({ id, map, roles: ROLES[e.kind] || ROLES.other, points: pts.slice(0, 400) });
@@ -412,4 +453,4 @@ function mount(app, auth, { keyOk, evaluate, prune }) {
   });
 }
 
-module.exports = { mount, equipment, hits, validKey, ROLES, EQUIP, ingest, hwMap, pointsByDev, HW_DEVS, allEquip, mapEquip, overridesAll };
+module.exports = { mount, equipment, hits, validKey, ROLES, EQUIP, ingest, hwMap, pointsByDev, allEquip, mapEquip, overridesAll };

@@ -227,7 +227,7 @@ function plView(){
   const n=k=>v[k]&&v[k].value!=null?+v[k].value:null, b=k=>n(k)===1;
   return {run:b('comp_running'),fault:v.fault_text&&v.fault_text.text?v.fault_text.text:'',lchw:n('lchwt'),chwr:n('chwr')!=null?n('chwr'):n('echwt'),chws:n('chws'),flow:n('chw_gpm'),
     ecwt:n('ecwt'),lcwt:n('lcwt'),evap:n('evap_psi'),cond:n('cond_psi'),fla:n('fla_pct'),sig:n('tower_signal'),hz:n('tower_hz'),oaDb:n('oa_db'),oaWb:n('oa_wb'),
-    cwp:b('cw_pump'),chwp:b('chw_pump'),phx:b('phx_on'),hws:n('hws'),hwr:n('hwr'),hwp:n('hw_pump')!=null?n('hw_pump')>=1:(n('hw_gpm')>5?true:null),hwFlow:n('hw_gpm'),b1:n('boiler1_fire')!=null?n('boiler1_fire'):(b('boiler1_on')?60:null),b2:n('boiler2_fire')!=null?n('boiler2_fire'):(b('boiler2_on')?60:null),bLock:n('boiler1_err')>0&&!(n('boiler1_fire')>2),bErr:n('boiler1_err'),hour:new Date().getHours()+new Date().getMinutes()/60,phxIn:n('phx_chw_in'),phxOut:n('phx_chw_out'),walk:n('walkin_temp'),
+    cwp:b('cw_pump'),chwp:b('chw_pump'),phx:b('phx_on'),hws:n('hws'),hwr:n('hwr'),hwp:n('hw_pump')!=null?n('hw_pump')>=1:(n('hw_gpm')>5?true:null),hwFlow:n('hw_gpm'),b1:n('boiler1_fire')!=null?n('boiler1_fire'):(b('boiler1_on')?60:null),b2:n('boiler2_fire')!=null?n('boiler2_fire'):(b('boiler2_on')?60:null),bLock1:n('boiler1_err')>=1,bLock2:n('boiler2_err')>=1,bLock:n('boiler1_err')>=1&&(n('boiler2_err')>=1||n('boiler2_err')==null&&n('boiler2_fire')==null&&n('boiler2_on')==null),hour:new Date().getHours()+new Date().getMinutes()/60,phxIn:n('phx_chw_in'),phxOut:n('phx_chw_out'),walk:n('walkin_temp'),
     starts1h:PL.starts_1h,starts2h:PL.starts_2h,clock:PL.last_ts?'Updated '+plAgo(PL.last_ts):'No data yet'};
 }
 
@@ -513,7 +513,7 @@ function plUpdateSvg(V,alarms){
   plSetSpin('plHwpImp',hwOn&&!V.bLock,.5);$('plHwpLamp').setAttribute('fill',hwOn?'#4ee08f':'#5d6b7d');
   let anyFire=false;
   [['plB1',V.b1],['plB2',V.b2]].forEach(([id,f])=>{
-    const on=f!=null&&f>2,lk=V.bLock&&(PLMODE==='demo'||id==='plB1');anyFire=anyFire||on;
+    const on=f!=null&&f>2,lk=PLMODE==='demo'?V.bLock:id==='plB1'?V.bLock1:V.bLock2;anyFire=anyFire||on;
     $(id+'Fire').style.opacity=on?(.45+.55*plClamp(f/100,0,1)).toFixed(2):'0';
     $(id+'Glow').setAttribute('opacity',on?(.3+.6*f/100).toFixed(2):'0');
     $(id+'Smoke').style.opacity=on?'1':'0';
@@ -525,7 +525,7 @@ function plUpdateSvg(V,alarms){
   $('plChim').style.opacity=anyFire?'1':'0';
   plSetBadge('plBHws',(V.hws==null?'--':plF(V.hws,0)+'°F')+(V.hwFlow==null?'':' · '+Math.round(V.hwFlow)+' gpm'),V.hws!=null&&V.hws<120&&hwOn);
   plSetBadge('plBHwr',V.hwr==null?'--':plF(V.hwr,0)+'°F',false);
-  plSetBadge('plBBoil',V.bLock?(V.bErr?'B-1 error '+Math.round(V.bErr):'No-flow lockout'):'B-1 '+(V.b1==null?'--':Math.round(V.b1)+'%')+' · B-2 '+(V.b2==null?'--':Math.round(V.b2)+'%'),!!V.bLock);
+  plSetBadge('plBBoil',V.bLock?'No-flow lockout':(V.bLock1||V.bLock2)?'B-'+(V.bLock1?1:2)+' in alarm':'B-1 '+(V.b1==null?'--':Math.round(V.b1)+'%')+' · B-2 '+(V.b2==null?'--':Math.round(V.b2)+'%'),!!V.bLock);
   // time of day
   const h=V.hour==null?12:V.hour, night=h<6||h>=19.5?1:h<7.5?(7.5-h)/1.5:h>18?(h-18)/1.5:0;
   $('plNight').setAttribute('opacity',(night*.45).toFixed(2));$('plStars').style.opacity=night.toFixed(2);
@@ -587,7 +587,7 @@ async function plPollOnce(){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&TAB==='plant'&&plPoll)plPollOnce()});
 function plSetMode(m){PLFORCE=m;PLMODE=m;if(m==='demo'&&!PLSIM)plSimReset();plBuilt='';drawPlant();plStartTimers()}
 function drawPlant(){
-  const groups=[['Plant',[['plant','Overview'],['controls','Controls'],['trends','Trends'],['faults','York faults']]],
+  const groups=[['Plant',[['plant','Overview'],['boilers','Heating boilers'],['dhw','Domestic hot water'],['controls','Controls'],['trends','Trends'],['faults','York faults']]],
     ['Air side',[['floors','Floor plans'],['ahus','Air handlers'],['fcus','Fan coils'],['zones','Zones'],['efs','Exhaust fans'],['refs','Walk-ins']]],
     ['BAS',[['bas','All points'],['setup','Gateway']]]];
   const gi=Math.max(0,groups.findIndex(g=>g[1].some(x=>x[0]===PLVIEW)));
@@ -610,6 +610,8 @@ function drawPlant(){
       '<div class="panel"><div class="eyebrow">'+(PLMODE==='demo'?'Demo event log':'Alarm history')+'</div><div class="pllog" id="plLog"></div></div>';
   }else if(PLVIEW==='controls'&&typeof ctlViewHtml==='function'){
     h+=ctlViewHtml();
+  }else if((PLVIEW==='boilers'||PLVIEW==='dhw')&&typeof blrViewHtml==='function'){
+    BLRKEY='';h+=blrViewHtml(PLVIEW);
   }else if(PLVIEW==='floors'&&typeof fpViewHtml==='function'){
     h+=fpViewHtml();
   }else if(PLVIEW==='ahus'){
@@ -642,6 +644,7 @@ function plRefresh(){
   if(PLVIEW==='plant'){plUpdateSvg(V,A);plAlarmCards(A);plTiles(V);plLog();if(typeof ahuStrip==='function')ahuStrip(A)}
   if(PLVIEW==='ahus')ahuRefresh(V,A);
   if(PLVIEW==='floors'&&typeof fpRefresh==='function')fpRefresh();
+  if((PLVIEW==='boilers'||PLVIEW==='dhw')&&typeof blrRefresh==='function')blrRefresh();
   if(typeof eqRefresh==='function'&&['fcus','efs','refs','zones'].includes(PLVIEW))eqRefresh(PLVIEW,A);
   if(PLVIEW==='trends'&&PLMODE==='demo'&&!(document.querySelector('.pltip')&&document.querySelector('.pltip').style.display==='block'))plChart();
 }
