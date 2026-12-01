@@ -412,4 +412,4 @@ function mount(app, auth, { keyOk, evaluate, prune }) {
   });
 }
 
-module.exports = { mount, equipment, hits, validKey, ROLES, EQUIP, ingest, hwMap, pointsByDev, HW_DEVS };
+module.exports = { mount, equipment, hits, validKey, ROLES, EQUIP, ingest, hwMap, pointsByDev, HW_DEVS, allEquip, mapEquip, overridesAll };

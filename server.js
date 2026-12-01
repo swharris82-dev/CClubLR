@@ -121,6 +121,7 @@ require('./workorders')(app, auth);
 require('./pm2').mount(app, auth);
 require('./lifesafety').mount(app, auth);
 require('./plant').mount(app, auth);
+require('./zones').mount(app, auth);
 langs.mount(app, auth);
 
 // Air handling units from the club's AHU sheet. Adds any that are missing,

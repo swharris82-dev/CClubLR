@@ -71,11 +71,38 @@ const CATALOG = [
     help: 'Room temperature control normally runs this.' }
 ];
 const BY = Object.fromEntries(CATALOG.map(c => [c.key, c]));
+
+/* Zone setpoints: one control per fan coil and VAV zone, written to the
+   point mapped as "Space setpoint" on its equipment sheet (auto-matched by
+   name, or set by a manager there). Key: zsp.<equipment id>. */
+const ZONE_MIN = 62, ZONE_MAX = 80;
+let bas = null;
+function zoneControls() {
+  try {
+    bas = bas || require('./bas');
+    const ptsByDev = bas.pointsByDev(), ov = bas.overridesAll();
+    return bas.allEquip().filter(e => e.kind === 'fcu' || e.kind === 'zone').map(e => {
+      const m = bas.mapEquip(e, ptsByDev, ov), r = m.space_sp, rs = m.space;
+      const pv = r ? (ptsByDev[r.dev] || []).find(p => p.obj === r.obj) : null;
+      const ps = rs ? (ptsByDev[rs.dev] || []).find(p => p.obj === rs.obj) : null;
+      return { key: 'zsp.' + e.id, group: 'Zones', zone: e.id, building: e.building || '', tag: e.tag, label: `${e.tag} ${e.name} setpoint`, kind: 'sp', units: '°F',
+        min: ZONE_MIN, max: ZONE_MAX, step: 0.5, dev: r ? r.dev : e.dev, obj: r && /^(AV|AO)\b/.test(r.obj) ? r.obj : '', point: pv ? pv.name : '',
+        sp: pv && pv.value != null ? pv.value : null, space: ps && ps.value != null ? ps.value : null, ts: pv ? pv.ts : null,
+        help: r && !/^(AV|AO)\b/.test(r.obj) ? `The space setpoint is mapped to ${r.obj}, which can't be written. Map a writable AV on the equipment sheet.` : 'Changes the setpoint in the zone controller. The BAS schedule and occupancy still apply.' };
+    });
+  } catch (e) { return []; }
+}
+function ctlFor(key) {
+  if (BY[key]) return BY[key];
+  if (String(key).startsWith('zsp.')) return zoneControls().find(z => z.key === key) || null;
+  return null;
+}
 const OBJ_RE = /^(AI|AO|AV|BI|BO|BV|MSV|MSO) \d{1,7}$/;
 const WRITE_ROLES = ['admin', 'manager', 'tech'];
 const MAP_ROLES = ['admin', 'manager'];
 
 function mapped(c) {
+  if (c.zone) return { device: c.dev, object: c.obj };
   const m = db.prepare('SELECT * FROM bas_ctl_map WHERE key=?').get(c.key);
   return { device: m && m.device ? m.device : c.dev, object: m ? (m.object || '') : c.obj };
 }
@@ -115,6 +142,11 @@ function view(user) {
     gateway: { last_poll: gw, online: gwAge != null && gwAge < 3, writes_allowed: getS('gw_allow') === '1', version: getS('gw_version') },
     can_write: WRITE_ROLES.includes(user.role), can_map: MAP_ROLES.includes(user.role),
     controls: list,
+    zones: zoneControls().map(z => {
+      const last = db.prepare('SELECT * FROM bas_commands WHERE key=? ORDER BY id DESC LIMIT 1').get(z.key);
+      return Object.assign({}, z, { device: z.dev, object: z.obj, mapped: !!z.obj, last: last || null });
+    }),
+    zone_limits: [ZONE_MIN, ZONE_MAX],
     log: db.prepare('SELECT * FROM bas_commands ORDER BY id DESC LIMIT 40').all()
   };
 }
@@ -135,7 +167,7 @@ function mount(app, auth, keyOk) {
 
   app.post('/api/plant/controls/:key/map', auth, (req, res) => {
     if (!MAP_ROLES.includes(req.user.role)) return res.status(403).json({ error: 'Only an admin or manager can change which BAS point a control writes' });
-    const c = BY[req.params.key]; if (!c) return res.status(404).json({ error: 'Unknown control' });
+    const c = BY[req.params.key]; if (!c) return res.status(404).json({ error: String(req.params.key).startsWith('zsp.') ? 'Zone setpoints use the Space setpoint point on the equipment sheet. Change it there.' : 'Unknown control' });
     const b = req.body || {};
     const object = String(b.object || '').trim().toUpperCase().replace(/\s+/g, ' ');
     const device = parseInt(b.device, 10) || c.dev;
@@ -152,9 +184,9 @@ function mount(app, auth, keyOk) {
   app.post('/api/plant/controls/:key', auth, (req, res) => {
     if (!WRITE_ROLES.includes(req.user.role)) return res.status(403).json({ error: 'Your role can view controls but not change them' });
     if (getS('enabled') !== '1') return res.status(400).json({ error: 'Remote control is off. An admin or manager can turn it on at the top of this screen.' });
-    const c = BY[req.params.key]; if (!c) return res.status(404).json({ error: 'Unknown control' });
+    const c = ctlFor(req.params.key); if (!c) return res.status(404).json({ error: 'Unknown control' });
     const m = mapped(c);
-    if (!m.object) return res.status(400).json({ error: 'This control is not tied to a BAS point yet. Enter the object from Compass first.' });
+    if (!m.object) return res.status(400).json({ error: c.zone ? 'No writable space setpoint is mapped for this zone yet. Set it on the equipment sheet.' : 'This control is not tied to a BAS point yet. Enter the object from Compass first.' });
     const b = req.body || {};
     const reason = String(b.reason || '').trim().slice(0, 300);
     if (reason.length < 3) return res.status(400).json({ error: 'Say why, so the log makes sense later' });
@@ -174,11 +206,11 @@ function mount(app, auth, keyOk) {
     db.prepare(`UPDATE bas_commands SET status='cancelled', done_at=?, result='Replaced by a newer change' WHERE key=? AND status='pending'`).run(iso(), c.key);
     const cv = db.prepare('SELECT value FROM bas_ctl_values WHERE key=?').get(c.key);
     const pv = plantVal(c.read);
-    const prev = cv ? cv.value : pv ? pv.value : null;
+    const prev = c.zone ? c.sp : cv ? cv.value : pv ? pv.value : null;
     db.prepare(`INSERT INTO bas_commands (key, device, object, action, value, prev, priority, reason, requested_by, requested_by_id, status, created_at)
                 VALUES (?,?,?,?,?,?,?,?,?,?, 'pending', ?)`)
       .run(c.key, m.device, m.object, action, value, prev, priorityFor(c, m.object), reason, req.user.name, req.user.id, iso());
-    res.json(view(req.user));
+    res.json(c.zone && req.query.lite ? { ok: true, zone: view(req.user).zones.find(z => z.key === c.key) } : view(req.user));
   });
 
   app.post('/api/plant/commands/:id/cancel', auth, (req, res) => {
@@ -212,8 +244,9 @@ function mount(app, auth, keyOk) {
     }
     const watch = CATALOG.map(c => Object.assign({ key: c.key }, mapped(c))).filter(m => m.object);
     res.json({ enabled: getS('enabled') === '1', commands: cmds, watch,
-      limits: Object.fromEntries(CATALOG.filter(c => c.kind !== 'bin').map(c => [c.key, [c.min, c.max]])) });
+      limits: Object.assign(Object.fromEntries(CATALOG.filter(c => c.kind !== 'bin').map(c => [c.key, [c.min, c.max]])),
+        Object.fromEntries(cmds.filter(c => String(c.key).startsWith('zsp.')).map(c => [c.key, [ZONE_MIN, ZONE_MAX]]))) });
   });
 }
 
-module.exports = { mount, CATALOG };
+module.exports = { mount, CATALOG, zoneControls };

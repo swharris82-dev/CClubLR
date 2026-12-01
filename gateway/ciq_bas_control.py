@@ -75,7 +75,7 @@ if os.name == "nt":
     except Exception:  # noqa: BLE001
         pass
 
-VERSION = "ctl-2026-11-27"
+VERSION = "ctl-2026-12-01"
 LOG = os.path.join(HERE, "bas_control.log")
 DEFAULTS = {
     "server_url": "",
@@ -84,6 +84,13 @@ DEFAULTS = {
     "device_instance": 3999913,
     "allow_writes": True,
     "allow_devices": [120],
+    # Zone setpoints (zsp.* commands from the app's floor plans): only these
+    # fan coil and zone controllers, only AV/AO setpoint objects, 62 to 80 F.
+    "zone_devices": [101001, 101002, 101003, 101004, 101005, 101006, 101007, 101008, 101011, 101012, 101013, 101014, 101015,
+                     101021, 101022, 101023, 101024, 101025, 101031, 101032, 101033, 101034, 101035, 101036, 101037, 101038,
+                     101041, 101042, 101091, 101092, 101093, 201081, 201082, 201083, 201084, 201085, 201086, 201087, 201088,
+                     201089, 201090],
+    "zone_limits": [62, 80],
     "addresses": {"120": "192.168.1.198"},
     "poll_sec": 10,
     "read_every_sec": 60,
@@ -213,9 +220,18 @@ class Controller:
         dev, obj = int(c["device"]), c["object"]
         if not self.cfg["allow_writes"]:
             return False, "Writes are turned off on the HVAC PC (allow_writes in bas_control.json).", None
-        if dev not in [int(x) for x in self.cfg["allow_devices"]]:
-            return False, f"Device {dev} is not in allow_devices on the HVAC PC.", None
         kind = obj.split()[0]
+        is_zone = str(c.get("key", "")).startswith("zsp.")
+        if is_zone:
+            if dev not in [int(x) for x in self.cfg.get("zone_devices", [])]:
+                return False, f"Device {dev} is not in zone_devices on the HVAC PC.", None
+            if kind not in ("AV", "AO") or c["action"] != "write":
+                return False, "Zone setpoints can only write an AV or AO value.", None
+            zl = self.cfg.get("zone_limits", [62, 80])
+            if not (zl[0] <= float(c["value"]) <= zl[1]):
+                return False, f"{c['value']} is outside {zl[0]} to {zl[1]}. Refused on the HVAC PC.", None
+        elif dev not in [int(x) for x in self.cfg["allow_devices"]]:
+            return False, f"Device {dev} is not in allow_devices on the HVAC PC.", None
         pri = c.get("priority")
         if c["action"] == "release":
             if pri is None:
