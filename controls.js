@@ -169,7 +169,7 @@ function zoneDampers() {
       return { key: 'zdmp.' + e.id, group: a ? `${a.tag} zone dampers` : 'Zone dampers', zdmp: e.id, ahu_dev: e.ahu || null, tag: e.tag, label: `${e.tag} ${e.name} damper`,
         kind: 'ao', units: '%', min: 0, max: 100, step: 5, dev: e.dev, obj, point: pv ? pv.name : '', manual: o.damper !== undefined,
         current: pv && pv.value != null ? { value: pv.value, ts: pv.ts, src: 'bas' } : null, space: sp && sp.value != null ? sp.value : null,
-        help: '0% sends all cold deck air, 100% all hot deck air. Holds at priority 8; Auto gives it back to the zone controller.' };
+        help: (/slave/i.test(e.name) ? 'Slave zone: normally follows its master. ' : '') + '0% sends all cold deck air, 100% all hot deck air. Holds at priority 8; Auto gives it back to the zone controller.' };
     });
   } catch (e) { return []; }
 }

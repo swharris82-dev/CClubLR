@@ -126,6 +126,15 @@ for (const n of [1, 2]) {
 }
 
 /* ---------------- the club's BAS equipment ---------------- */
+const ZONE_NAMES = {
+  101004: 'AHU-2 zone 4 (master)', 101003: 'AHU-2 zone 3 (slave)',
+  101014: 'AHU-3 zone 4 (master)', 101015: 'AHU-3 zone 5 (slave)',
+  101021: 'AHU-4 zone 1', 101022: 'Centennial Lounge and Hall B (AHU-4 zone 2)', 101023: "President's Lounge (AHU-4 zone 3, master)",
+  101024: 'AHU-4 zone 4 (slave to 4-3)', 101025: 'Employee Breakroom (AHU-4 zone 5)',
+  101033: "Men's Locker Room (AHU-5 zone 3)", 101034: 'Ladies Card Room (AHU-5 zone 4, confirm)', 101035: "Men's Grill (AHU-5 zone 5, slave to 10-1)",
+  101036: 'Ladies Mixed Grill (AHU-5 zone 6)', 101037: 'Hall Lower Level (AHU-5 zone 7)', 101038: "Men's Mixed Grill (AHU-5 zone 8, slave to 10-2)",
+  101041: "Men's Grill (AHU-10 zone 1, master)", 101042: "Men's Mixed Grill (AHU-10 zone 2, master)"
+};
 const fcu = (n, dev, name, building, verify) => ({ id: `fcu.${dev}`, kind: 'fcu', dev, tag: `FCU-${n}`, name, building, verify: !!verify });
 const EQUIP = [
   fcu(1, 201081, 'Youth Center', 'Family & Teen Center', true),
@@ -164,9 +173,12 @@ const EQUIP = [
   // match the Global Controller schedule zones (AHU-2 1 to 8, AHU-3 9 to 13,
   // AHU-4 14 to 18, AHU-5 19 to 26, AHU-10 32 to 33). Room names come later
   // from the Compass Quickview; rename on the floor plan meanwhile.
+  // These are every zone controller in the Compass device table (BACtalk
+  // tblDevices, MS/TP net 101). Names from the Main and Lower Level
+  // Quickviews (10/12 and 10/28) where known; (M) master, (S) slave.
   ...[[101102, 'AHU-2', 2, 101001, 8], [101103, 'AHU-3', 3, 101011, 5], [101104, 'AHU-4', 4, 101021, 5], [101105, 'AHU-5', 5, 101031, 8], [101110, 'AHU-10', 10, 101041, 2]]
     .flatMap(([ahu, at, an, d0, n]) => Array.from({ length: n }, (_, i) => d0 + i).filter(d => d !== 101031 && d !== 101032)
-      .map(d => ({ id: `zone.${d}`, kind: 'zone', dev: d, ahu, tag: `Z-${an}-${d - d0 + 1}`, name: `${at} zone ${d - d0 + 1}`, building: 'Clubhouse' }))),
+      .map(d => ({ id: `zone.${d}`, kind: 'zone', dev: d, ahu, tag: `Z-${an}-${d - d0 + 1}`, name: ZONE_NAMES[d] || `${at} zone ${d - d0 + 1}`, building: 'Clubhouse' }))),
   // Boilers
   { id: 'blr.heat', kind: 'hwplant', devs: [120, 201110], only: /hw|hot water|heating|boiler|blr|\bb[\s-]?[12]\b|pump|outside|outdoor|\boat\b|reset/i, exclude: /dhw|domestic|tank|water heater|storage|recirc|commons|versa|lead blr/i, tag: 'HW plant', name: 'Heating boilers B-1 and B-2', building: 'Central Plant' },
   { id: 'dhw', kind: 'dhw', devs: [120, 201110], only: /dhw|domestic|tank|water heater|storage|recirc/i, tag: 'DHW', name: 'Domestic hot water (Boilers 1 and 2, tank)', building: 'Clubhouse' },
