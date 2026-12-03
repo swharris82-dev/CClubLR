@@ -1,8 +1,9 @@
 /* Clubhouse IQ: 3D equipment views (three.js, vendored at /vendor/three.min.js).
 
    Any element with data-h3="<kind>" (and data-id) gets a live 3D model that
-   reads the same values as the rest of the Plant screen:
-     plant   the central plant: chiller, tower, pumps, PHX-1, boilers, piping
+   reads the same values as the rest of the Plant screen. The central plant
+   stays a 2D schematic on purpose (12/3); its 3D model (kind plant) is kept
+   here but not placed on any screen.
      ahu     an air handler; multizones show the hot and cold decks and every
              zone damper, with the blades standing at the BAS position
      fcu, ef, zone, ref   fan coil, exhaust fan, zone box, walk-in
@@ -15,7 +16,7 @@
 'use strict';
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 let THREE=null, R=null, loading=null, failed=false, mode3d=true;
-try{ mode3d=localStorage.getItem('ciq_3d')!=='0'; }catch(e){}
+try{ mode3d=localStorage.getItem('ciq_3d_eq')!=='0'; }catch(e){}
 const views=new Map();      // key -> view
 let raf=0, last=0;
 
@@ -559,7 +560,7 @@ if(document.readyState!=='loading') scan(); else document.addEventListener('DOMC
 
 window.H3={
   on:()=>mode3d&&!failed,
-  set(on){ mode3d=!!on; try{ localStorage.setItem('ciq_3d',on?'1':'0'); }catch(e){}
+  set(on){ mode3d=!!on; try{ localStorage.setItem('ciq_3d_eq',on?'1':'0'); }catch(e){}
     if(!on){ views.forEach(v=>{ v.host.parentElement&&v.host.parentElement.classList.remove('h3on'); v.dispose(); }); views.clear(); document.querySelectorAll('[data-h3done]').forEach(e=>{ delete e.dataset.h3done; e.innerHTML=''; }); }
     else scan(); },
   toggleHtml(){ return '<span class="h3tog" role="group" aria-label="Drawing style"><button class="'+(mode3d?'sel':'')+'" onclick="H3.set(1);plBuilt=\'\';drawPlant()">3D</button><button class="'+(mode3d?'':'sel')+'" onclick="H3.set(0);plBuilt=\'\';drawPlant()">Schematic</button></span>'; },
