@@ -77,14 +77,20 @@ const COURSE_IQ_URL = (process.env.COURSE_IQ_URL || 'https://course-iq-sq3q.onre
 const flyCache = {};
 app.get('/api/public/flyover', async (req, res) => {
   const o = req.query.o === 'portrait' ? 'portrait' : 'landscape';
+  // Google's video links carry expire=<unix seconds> and die after it, so a
+  // link is only reused (or handed out at all) with 2+ minutes left on it.
+  const exp = u => { const m = /[?&]expire=(\d+)/.exec(u || ''); return m ? +m[1] * 1000 : Date.now() + 15 * 60000; };
   const c = flyCache[o];
-  if (c && Date.now() - c.at < 20 * 60000) return res.json(c.data);
+  if (c && c.data.url && exp(c.data.url) - Date.now() > 120000) return res.json(c.data);
+  if (c && !c.data.url && Date.now() - c.at < 60000) return res.json(c.data);
   try {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
     const r = await fetch(`${COURSE_IQ_URL}/api/public/flyover${o === 'portrait' ? '?o=portrait' : ''}`, { signal: ctl.signal });
     clearTimeout(t);
     const j = await r.json();
-    const data = { state: j.state || 'UNKNOWN', url: j.state === 'ACTIVE' && /^https:\/\//.test(j.url || '') ? j.url : null, credit: j.url ? 'Aerial view © Google' : '' };
+    let url = j.state === 'ACTIVE' && /^https:\/\//.test(j.url || '') ? j.url : null;
+    if (url && exp(url) - Date.now() < 120000) url = null; // Course IQ handed back a link about to expire
+    const data = { state: j.state || 'UNKNOWN', url, credit: url ? 'Aerial view © Google' : '' };
     flyCache[o] = { at: Date.now(), data };
     res.json(data);
   } catch (e) { res.json({ state: 'ERROR', url: null }); }
