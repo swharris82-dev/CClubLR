@@ -77,7 +77,7 @@ if os.name == "nt":
     except Exception:  # noqa: BLE001
         pass
 
-VERSION = "ctl-2026-12-03b"
+VERSION = "ctl-2026-12-03c"
 LOG = os.path.join(HERE, "bas_control.log")
 DEFAULTS = {
     "server_url": "",
@@ -144,13 +144,15 @@ def load_settings():
     gw = {}
     if os.path.exists("config.json"):
         try:
-            with open("config.json", encoding="utf-8") as f:
+            # utf-8-sig: fix_ip.ps1 (12/1) saved config.json with a BOM, which
+            # plain utf-8 refuses; that left this program with no server or key.
+            with open("config.json", encoding="utf-8-sig") as f:
                 gw = json.load(f)
         except Exception as e:  # noqa: BLE001
             print("Could not read config.json:", e)
     over = {}
     if os.path.exists("bas_control.json"):
-        with open("bas_control.json", encoding="utf-8") as f:
+        with open("bas_control.json", encoding="utf-8-sig") as f:
             over = json.load(f)
     cfg["server_url"] = find_in(gw, lambda k, v: v.startswith("http") and ("url" in k or "server" in k or "app" in k or "api" in k)) or ""
     cfg["plant_key"] = find_in(gw, lambda k, v: "key" in k and len(v) >= 16 and not v.startswith("http")) or ""
@@ -163,7 +165,7 @@ def load_settings():
         cfg["bacnet_address"] = f"{ip}:{cfg['port']}" if ip else ""
     # device addresses the BAS scanner already found
     try:
-        with open("bas_scan_cache.json", encoding="utf-8") as f:
+        with open("bas_scan_cache.json", encoding="utf-8-sig") as f:
             for d, info in json.load(f).get("devices", {}).items():
                 if info.get("address") and d not in cfg["addresses"]:
                     cfg["addresses"][d] = info["address"]

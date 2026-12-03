@@ -74,7 +74,7 @@ if os.name == "nt":
     except Exception:  # noqa: BLE001
         pass
 
-VERSION = "2026-12-01"
+VERSION = "2026-12-03"
 CACHE = os.path.join(HERE, "bas_scan_cache.json")
 LOG = os.path.join(HERE, "bas_scan.log")
 
@@ -173,13 +173,15 @@ def load_settings():
     gw = {}
     if os.path.exists("config.json"):
         try:
-            with open("config.json", encoding="utf-8") as f:
+            # utf-8-sig: fix_ip.ps1 (12/1) saved config.json with a BOM, which
+            # plain utf-8 refuses; that left this program with no server or key.
+            with open("config.json", encoding="utf-8-sig") as f:
                 gw = json.load(f)
         except Exception as e:
             print("Could not read config.json:", e)
     over = {}
     if os.path.exists("bas_scan.json"):
-        with open("bas_scan.json", encoding="utf-8") as f:
+        with open("bas_scan.json", encoding="utf-8-sig") as f:
             over = json.load(f)
     # server and key from the gateway config
     cfg["server_url"] = find_in(gw, lambda k, v: v.startswith("http") and ("url" in k or "server" in k or "app" in k or "api" in k)) or ""
@@ -211,7 +213,7 @@ def load_settings():
 
 def load_cache():
     try:
-        with open(CACHE, encoding="utf-8") as f:
+        with open(CACHE, encoding="utf-8-sig") as f:
             return json.load(f)
     except Exception:
         return {"devices": {}, "discovered_at": 0}
