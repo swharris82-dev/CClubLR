@@ -158,8 +158,15 @@ const EQUIP = [
   { id: 'ref.101105-10', kind: 'ref', dev: 101105, tag: 'WI-BEER', name: 'Beer cooler', building: 'Clubhouse', fixed: { temp: 'AI 10' }, hi: 41 },
   { id: 'ref.101107-8', kind: 'ref', dev: 101107, tag: 'REF-2', name: 'Main kitchen refrigerator ("Freezer 2" on the BAS)', building: 'Clubhouse', fixed: { temp: 'AI 8' }, hi: 41 },
   // Zones with known device numbers. Other zone controllers show up from the scan.
-  { id: 'zone.101031', kind: 'zone', dev: 101031, tag: 'Z-5-1', name: 'Vegetable Prep (AHU-5 zone 1)', building: 'Clubhouse' },
-  { id: 'zone.101032', kind: 'zone', dev: 101032, tag: 'Z-5-2', name: "Ladies' Locker Room (AHU-5 zone 2)", building: 'Clubhouse' },
+  { id: 'zone.101031', kind: 'zone', dev: 101031, ahu: 101105, tag: 'Z-5-1', name: 'Vegetable Prep (AHU-5 zone 1)', building: 'Clubhouse' },
+  { id: 'zone.101032', kind: 'zone', dev: 101032, ahu: 101105, tag: 'Z-5-2', name: "Ladies' Locker Room (AHU-5 zone 2)", building: 'Clubhouse' },
+  // Multizone zone controllers, numbered by the AHU they hang on. Device ranges
+  // match the Global Controller schedule zones (AHU-2 1 to 8, AHU-3 9 to 13,
+  // AHU-4 14 to 18, AHU-5 19 to 26, AHU-10 32 to 33). Room names come later
+  // from the Compass Quickview; rename on the floor plan meanwhile.
+  ...[[101102, 'AHU-2', 2, 101001, 8], [101103, 'AHU-3', 3, 101011, 5], [101104, 'AHU-4', 4, 101021, 5], [101105, 'AHU-5', 5, 101031, 8], [101110, 'AHU-10', 10, 101041, 2]]
+    .flatMap(([ahu, at, an, d0, n]) => Array.from({ length: n }, (_, i) => d0 + i).filter(d => d !== 101031 && d !== 101032)
+      .map(d => ({ id: `zone.${d}`, kind: 'zone', dev: d, ahu, tag: `Z-${an}-${d - d0 + 1}`, name: `${at} zone ${d - d0 + 1}`, building: 'Clubhouse' }))),
   // Boilers
   { id: 'blr.heat', kind: 'hwplant', devs: [120, 201110], only: /hw|hot water|heating|boiler|blr|\bb[\s-]?[12]\b|pump|outside|outdoor|\boat\b|reset/i, exclude: /dhw|domestic|tank|water heater|storage|recirc|commons|versa|lead blr/i, tag: 'HW plant', name: 'Heating boilers B-1 and B-2', building: 'Central Plant' },
   { id: 'dhw', kind: 'dhw', devs: [120, 201110], only: /dhw|domestic|tank|water heater|storage|recirc/i, tag: 'DHW', name: 'Domestic hot water (Boilers 1 and 2, tank)', building: 'Clubhouse' },
@@ -362,7 +369,7 @@ function equipment(v) {
   return allEquip().map(e => {
     const roles = ROLES[e.kind] || ROLES.other, x = {}; let ts = '';
     roles.forEach(([r]) => { const rd = v[`${e.id}.${r}`]; x[r] = rd ? num(rd.value) : null; if (rd && rd.ts > ts) ts = rd.ts; });
-    return { id: e.id, kind: e.kind, dev: e.dev != null ? e.dev : (e.devs ? e.devs[0] : null), devs: e.devs || null, tag: e.tag, name: e.name, building: e.building, verify: !!e.verify, discovered: !!e.discovered, hi: e.hi || null, values: x, ts: ts || null };
+    return { id: e.id, kind: e.kind, ahu: e.ahu || null, dev: e.dev != null ? e.dev : (e.devs ? e.devs[0] : null), devs: e.devs || null, tag: e.tag, name: e.name, building: e.building, verify: !!e.verify, discovered: !!e.discovered, hi: e.hi || null, values: x, ts: ts || null };
   });
 }
 function hits(v) {

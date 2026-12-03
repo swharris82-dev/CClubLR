@@ -77,7 +77,7 @@ if os.name == "nt":
     except Exception:  # noqa: BLE001
         pass
 
-VERSION = "ctl-2026-12-03"
+VERSION = "ctl-2026-12-03b"
 LOG = os.path.join(HERE, "bas_control.log")
 DEFAULTS = {
     "server_url": "",
@@ -238,6 +238,14 @@ class Controller:
             zl = self.cfg.get("zone_limits", [62, 80])
             if not (zl[0] <= float(c["value"]) <= zl[1]):
                 return False, f"{c['value']} is outside {zl[0]} to {zl[1]}. Refused on the HVAC PC.", None
+        elif str(c.get("key", "")).startswith("zdmp."):
+            # Multizone zone damper (% hot deck) on a zone controller.
+            if dev not in [int(x) for x in self.cfg.get("zone_devices", [])]:
+                return False, f"Device {dev} is not in zone_devices on the HVAC PC.", None
+            if kind not in ("AV", "AO"):
+                return False, "Zone dampers only write an AV or AO.", None
+            if c["action"] == "write" and not (0 <= float(c["value"]) <= 100):
+                return False, f"{c['value']} is outside 0 to 100. Refused on the HVAC PC.", None
         elif str(c.get("key", "")).startswith("ahu."):
             role = str(c["key"]).split(".")[-1]
             if dev not in [int(x) for x in self.cfg.get("ahu_devices", [])]:
