@@ -127,7 +127,7 @@ for (const n of [1, 2]) {
 
 /* ---------------- the club's BAS equipment ---------------- */
 const ZONE_NAMES = {
-  101004: 'AHU-2 zone 4 (master)', 101003: 'AHU-2 zone 3 (slave)',
+  101002: 'Library (AHU-2 zone 2)', 101004: 'AHU-2 zone 4 (master)', 101003: 'AHU-2 zone 3 (slave)',
   101014: 'AHU-3 zone 4 (master)', 101015: 'AHU-3 zone 5 (slave)',
   101021: 'AHU-4 zone 1', 101022: 'Centennial Lounge and Hall B (AHU-4 zone 2)', 101023: "President's Lounge (AHU-4 zone 3, master)",
   101024: 'AHU-4 zone 4 (slave to 4-3)', 101025: 'Employee Breakroom (AHU-4 zone 5)',

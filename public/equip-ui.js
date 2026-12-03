@@ -223,7 +223,7 @@ function eqCard(e,i){
   return '<div class="eqc" id="eq-'+e.id.replace(/[^\w]/g,'_')+'" style="animation-delay:'+(i*40)+'ms" onclick="eqOpen(\''+e.id+'\')"></div>';
 }
 function eqCardInner(e,st){
-  return '<div class="hd"><span class="tg">'+esc(e.tag)+'</span><span class="chip">'+(e.kind==='ref'&&st==='run'?'OK':EQ_ST[st])+'</span></div><div class="nm">'+esc(e.name)+'</div>'+eqSvg(e,false)+
+  return '<div class="hd"><span class="tg">'+esc(e.tag)+'</span><span class="chip">'+(e.kind==='ref'&&st==='run'?'OK':EQ_ST[st])+'</span></div><div class="nm">'+esc(e.name)+'</div>'+(window.H3?H3.holder('eq',e.id):'')+eqSvg(e,false)+
     '<div class="rd">'+eqReadout(e).map(([l,v])=>'<div>'+l+'<b>'+v+'</b></div>').join('')+'</div>'+(e.verify?'<span class="vf">dev # to verify</span>':'');
 }
 
@@ -240,7 +240,7 @@ function eqRefresh(view,A){
   const kind=EQ_VIEWS[view]; const list=eqVals().filter(e=>e.kind===kind); let c={run:0,alarm:0,off:0,none:0};
   list.forEach(e=>{ const st=eqState(e,A), el=$('eq-'+e.id.replace(/[^\w]/g,'_')); if(!el) return;
     if(st==='bad'||st==='warn')c.alarm++; else c[st]=(c[st]||0)+1;
-    el.className='eqc st-'+st; el.innerHTML=eqCardInner(e,st); });
+    el.className='eqc st-'+st+(el.classList.contains('h3on')?' h3on':''); el.innerHTML=eqCardInner(e,st); });
   const sm=$('eqSum'); if(sm) sm.innerHTML='<div><b>'+list.length+'</b><span>'+esc(EQ_TITLE[kind])+'</span></div><div><b>'+c.run+'</b><span>'+(kind==='ref'?'In range':'Running')+'</span></div><div><b style="color:'+(c.alarm?'var(--rose)':'var(--mint)')+'">'+c.alarm+'</b><span>Need a look</span></div><div><b>'+(c.off+c.none)+'</b><span>Off'+(c.none?' / no data':'')+'</span></div>';
   if(EQSEL&&$('eqDet')) eqDetRefresh(A);
 }
@@ -276,7 +276,7 @@ async function eqOpen(id){
   EQSEL=id; const e=eqVals().find(x=>x.id===id); if(!e) return;
   const wr=!(ME&&(ME.role==='viewer'||ME.role==='staff'));
   sheet(e.tag+' · '+e.name,[e.building,e.dev!=null?'BAS '+e.dev:'found by name on the BAS',e.verify?'device number to verify':''].filter(Boolean).join(' · '),
-    '<div class="eqbig">'+eqSvg(e,true).replace('<svg ','<svg id="eqBigSvg" ')+'</div>'+
+    '<div class="eqbig">'+(window.H3?H3.holder('eq',e.id,true):'')+eqSvg(e,true).replace('<svg ','<svg id="eqBigSvg" ')+'</div>'+
     '<div class="panel"><div class="eyebrow">Alarms</div><div id="eqDetAlm"></div></div>'+
     '<div class="panel"><div class="eyebrow">Readings</div><div class="pltiles" id="eqDetTiles"></div></div>'+
     '<div class="panel"><div class="eyebrow">Last 4 hours</div><div class="pllegend" id="eqLeg"></div><div class="plchart" style="height:200px"><svg id="eqChart"></svg></div></div>'+

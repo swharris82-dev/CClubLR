@@ -189,7 +189,7 @@ function ahuMini(a){
 function ahuCard(a,i){
   return '<div class="ahc" id="ac-'+a.dev+'" style="animation-delay:'+(i*45)+'ms" onclick="ahuOpen('+a.dev+')">'+
     '<div class="hd"><span class="tg">'+esc(a.tag)+'</span><span class="chip" id="ac-'+a.dev+'-st">--</span></div>'+
-    '<div class="nm">'+esc(a.name)+'</div>'+ahuMini(a)+
+    '<div class="nm">'+esc(a.name)+'</div>'+(window.H3?H3.holder('ahu',a.dev):'')+ahuMini(a)+
     '<div class="rd"><div>Mixed air<b id="ac-'+a.dev+'-mat">--</b></div><div>CHW valve<b id="ac-'+a.dev+'-chw">--</b></div><div>'+(a.mz?'HW valve':'OA damper')+'<b id="ac-'+a.dev+'-x">--</b></div></div></div>';
 }
 
@@ -210,7 +210,7 @@ function ahuRefresh(V,A){
   list.forEach(a=>{
     const st=ahuState(a,A), x=a.v, c=$('ac-'+a.dev); if(!c) return;
     if(st==='run')run++; else if(st==='bad'||st==='warn'){alm++; if(ahuOn(x))run++;} else if(st==='off')off++; else nd++;
-    c.className='ahc st-'+st;
+    c.className='ahc st-'+st+(c.classList.contains('h3on')?' h3on':'');
     const show=AHFILT==='all'||(AHFILT==='alarm'&&(st==='bad'||st==='warn'))||(AHFILT==='run'&&ahuOn(x))||(AHFILT==='off'&&!ahuOn(x));
     c.style.display=show?'':'none';
     $('ac-'+a.dev+'-st').textContent=AH_ST_LBL[st];
@@ -240,7 +240,8 @@ function ahuStrip(A){
 function ahuOpen(dev){
   AHSEL=dev; const a=ahuVals().find(x=>x.dev===dev); if(!a) return;
   const wr=!(ME&&(ME.role==='viewer'||ME.role==='staff'));
-  let h='<div class="ahdet">'+ahuBig(a)+'</div>'+
+  let h='<div class="ahdet">'+(window.H3?H3.holder('ahu',a.dev,true):'')+ahuBig(a)+'</div>'+
+    (a.mz&&window.H3&&H3.on()?'<div class="dim" style="font-size:12.5px;margin:-4px 2px 10px">Each zone damper stands at its BAS position: hot deck blades on top, cold deck below. Tap a zone to jump to its damper control.</div>':'')+
     '<div class="panel"><div class="eyebrow">Alarms</div><div id="ahDetAlm"></div></div>'+
     '<div class="panel"><div class="eyebrow">Outputs</div><div class="ahbars" id="ahDetBars"></div></div>'+
     (wr&&typeof ctlAhuPanel==='function'?'<div class="panel"><div class="eyebrow">Remote control · OA damper, setpoints, valves, fan</div><div id="ahCtl"><span class="spin"></span></div></div>':'')+
@@ -363,4 +364,11 @@ async function ahuWo(dev){
     for(const m of mine) if(!m.wo_id) try{ await api('/plant/alarms/'+m.id+'/wo',{method:'POST',body:{wo_id:wo}}); }catch(e){}
     toast('Work order #'+wo+' opened');
   }catch(e){ toast(e.message); }
+}
+
+/* 3D view: tapping a zone damper jumps to its row in the Remote control panel. */
+function h3ZoneTap(z,dev){
+  const row=document.getElementById('ctlR-zdmp.'+z.id);
+  if(row){ row.scrollIntoView({behavior:'smooth',block:'center'}); row.style.transition='box-shadow .3s'; row.style.boxShadow='0 0 0 3px #DCC27C'; setTimeout(()=>row.style.boxShadow='',1800); return; }
+  const x=z.v||{}; toast(z.tag+' '+z.name+': damper '+(x.damper==null?'--':Math.round(x.damper)+'% hot')+(x.space!=null?', space '+plF(x.space,1)+'°F':''));
 }

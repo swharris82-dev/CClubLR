@@ -608,7 +608,8 @@ function drawPlant(){
   h+='</div>';
   if(PLMODE==='demo')h+='<div class="note" style="background:#FBF1DC;color:#6B4A00"><b>Simulated data</b><span id="plScenNote">'+esc(PL_SCEN.find(s=>s[0]===PLSCEN)[2])+'</span> '+(PL&&PL.live?'':(PL&&PL.last_ts?'<b style="display:block;margin-top:4px">The plant gateway last sent data '+esc(plAgo(PL.last_ts))+' ('+esc(new Date(PL.last_ts).toLocaleString())+'). Check that the HVAC PC is on and the Clubhouse IQ Gateway task is running. This screen shows the demo until it reports again.</b>':'No gateway is sending plant data yet, so this screen runs a demo of the club\'s plant.'))+'</div>';
   if(PLVIEW==='plant'){
-    h+='<div class="plfig" id="plFig">'+plSvg()+'</div><div class="plhint">Swipe the drawing sideways to see the whole plant.</div>'+
+    h+=(window.H3?'<div style="display:flex;justify-content:flex-end;margin:-2px 0 8px">'+H3.toggleHtml()+'</div>':'')+
+      '<div class="plwrap">'+(window.H3?'<div class="pl3d" data-h3="plant" data-big="1"></div>':'')+'<div class="plfig h3hide" id="plFig">'+plSvg()+'</div></div><div class="plhint">'+(window.H3&&H3.on()?'Drag to turn the plant, scroll to zoom. Water and air move at the real flows, colored by temperature.':'Swipe the drawing sideways to see the whole plant.')+'</div>'+
       '<div class="panel"><div class="eyebrow">Active alarms <span id="plAlmN"></span></div><div id="plAlm"></div></div>'+
       (typeof ahuStripHtml==='function'?ahuStripHtml():'')+
       '<div class="panel"><div class="eyebrow">Readings</div><div class="pltiles" id="plTiles"></div></div>'+
