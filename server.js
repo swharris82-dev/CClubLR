@@ -70,6 +70,26 @@ function auth(req, res, next) {
   next();
 }
 
+// Startup flyover: the club's Google Aerial View video. Course IQ holds the
+// Google key (locked to its own site), so ask its public endpoint for the
+// current video link and keep it 20 minutes (Google's links expire).
+const COURSE_IQ_URL = (process.env.COURSE_IQ_URL || 'https://course-iq-sq3q.onrender.com').replace(/\/$/, '');
+const flyCache = {};
+app.get('/api/public/flyover', async (req, res) => {
+  const o = req.query.o === 'portrait' ? 'portrait' : 'landscape';
+  const c = flyCache[o];
+  if (c && Date.now() - c.at < 20 * 60000) return res.json(c.data);
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
+    const r = await fetch(`${COURSE_IQ_URL}/api/public/flyover${o === 'portrait' ? '?o=portrait' : ''}`, { signal: ctl.signal });
+    clearTimeout(t);
+    const j = await r.json();
+    const data = { state: j.state || 'UNKNOWN', url: j.state === 'ACTIVE' && /^https:\/\//.test(j.url || '') ? j.url : null, credit: j.url ? 'Aerial view © Google' : '' };
+    flyCache[o] = { at: Date.now(), data };
+    res.json(data);
+  } catch (e) { res.json({ state: 'ERROR', url: null }); }
+});
+
 // Tells the front end whether to show the login screen at all.
 app.get('/api/config', (req, res) => {
   const prop = db.prepare('SELECT name, city FROM properties WHERE id=1').get() || {};

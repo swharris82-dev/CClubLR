@@ -225,9 +225,14 @@ function plView(){
   }
   const v={};(PL.points||[]).forEach(p=>v[p.key]=p);
   const n=k=>v[k]&&v[k].value!=null?+v[k].value:null, b=k=>n(k)===1;
-  return {run:b('comp_running'),fault:v.fault_text&&v.fault_text.text?v.fault_text.text:'',lchw:n('lchwt'),chwr:n('chwr')!=null?n('chwr'):n('echwt'),chws:n('chws'),flow:n('chw_gpm'),
-    ecwt:n('ecwt'),lcwt:n('lcwt'),evap:n('evap_psi'),cond:n('cond_psi'),fla:n('fla_pct'),sig:n('tower_signal'),hz:n('tower_hz'),oaDb:n('oa_db'),oaWb:n('oa_wb'),
-    cwp:b('cw_pump'),chwp:b('chw_pump'),phx:b('phx_on'),hws:n('hws'),hwr:n('hwr'),hwp:n('hw_pump')!=null?n('hw_pump')>=1:(n('hw_gpm')>5?true:null),hwFlow:n('hw_gpm'),b1:n('boiler1_fire')!=null?n('boiler1_fire'):(b('boiler1_on')?60:null),b2:n('boiler2_fire')!=null?n('boiler2_fire'):(b('boiler2_on')?60:null),bLock1:n('boiler1_err')>=1,bLock2:n('boiler2_err')>=1,bLock:n('boiler1_err')>=1&&(n('boiler2_err')>=1||n('boiler2_err')==null&&n('boiler2_fire')==null&&n('boiler2_on')==null),hour:new Date().getHours()+new Date().getMinutes()/60,phxIn:n('phx_chw_in'),phxOut:n('phx_chw_out'),walk:n('walkin_temp'),
+  /* Running state: a status point that reads 1, or real evidence the machine is
+     moving (motor amps, flow, drive speed) when the status point is missing or
+     lags. Before this, a pump or fan with no proof point drew as stopped. */
+  const fla=n('fla_pct'), gpm=n('chw_gpm'), run=b('comp_running')||(fla!=null&&fla>10);
+  const pump=(k,ev)=>n(k)!=null?(n(k)>=1||!!ev):!!ev;
+  return {run,fault:v.fault_text&&v.fault_text.text?v.fault_text.text:'',lchw:n('lchwt'),chwr:n('chwr')!=null?n('chwr'):n('echwt'),chws:n('chws'),flow:n('chw_gpm'),
+    ecwt:n('ecwt'),lcwt:n('lcwt'),evap:n('evap_psi'),cond:n('cond_psi'),fla,sig:n('tower_signal'),hz:n('tower_hz')!=null?n('tower_hz'):(n('tower_signal')!=null?n('tower_signal')*.6:null),oaDb:n('oa_db'),oaWb:n('oa_wb'),
+    cwp:pump('cw_pump',run||(n('lcwt')!=null&&n('ecwt')!=null&&n('lcwt')-n('ecwt')>2)),chwp:pump('chw_pump',gpm!=null&&gpm>100),phx:b('phx_on'),hws:n('hws'),hwr:n('hwr'),hwp:n('hw_pump')!=null?n('hw_pump')>=1:(n('hw_gpm')>5?true:null),hwFlow:n('hw_gpm'),b1:n('boiler1_fire')!=null?n('boiler1_fire'):(b('boiler1_on')?60:null),b2:n('boiler2_fire')!=null?n('boiler2_fire'):(b('boiler2_on')?60:null),bLock1:n('boiler1_err')>=1,bLock2:n('boiler2_err')>=1,bLock:n('boiler1_err')>=1&&(n('boiler2_err')>=1||n('boiler2_err')==null&&n('boiler2_fire')==null&&n('boiler2_on')==null),hour:new Date().getHours()+new Date().getMinutes()/60,phxIn:n('phx_chw_in'),phxOut:n('phx_chw_out'),walk:n('walkin_temp'),
     starts1h:PL.starts_1h,starts2h:PL.starts_2h,clock:PL.last_ts?'Updated '+plAgo(PL.last_ts):'No data yet'};
 }
 
@@ -480,7 +485,7 @@ function plSetPipe(id,t,on,hot){const p=$(id),f=$(id+'F');if(p)p.setAttribute('s
 function plSetSpin(id,on,secs){const g=$(id);if(!g)return;g.classList.toggle('stop',!on);if(on)g.style.animationDuration=secs+'s'}
 function plUpdateSvg(V,alarms){
   if(!$('plFan'))return;
-  const cw=V.cwp, ch=V.chwp&&(V.flow||0)>50, phxFlow=V.phx&&PLSCEN!=='phx';
+  const cw=V.cwp, ch=V.chwp&&(V.flow==null||V.flow>50), phxFlow=V.phx&&PLSCEN!=='phx';
   plSetPipe('plCws',V.ecwt,cw);plSetPipe('plCws2',V.ecwt,cw);plSetPipe('plCwr',V.lcwt,cw);plSetPipe('plWalkP',V.ecwt,cw);
   plSetPipe('plChs',V.chws,ch);plSetPipe('plChs2',V.chws,ch);plSetPipe('plChr',V.chwr,ch);
   plSetPipe('plPxc',V.ecwt,V.phx&&(PLMODE==='live'||phxFlow));plSetPipe('plPxh',V.phxOut,V.phx&&(PLMODE==='live'||phxFlow));
@@ -489,7 +494,7 @@ function plUpdateSvg(V,alarms){
   const hz=V.hz||0;plSetSpin('plFan',hz>1,(0.9*60/Math.max(hz,6)).toFixed(2));
   $('plRain').style.opacity=cw?'1':'0';
   // flow speed follows real flow
-  const chwSec=plClamp(480/Math.max(V.flow||1,60)*.9,.35,3).toFixed(2);
+  const chwSec=plClamp(480/Math.max(V.flow==null?480:V.flow,60)*.9,.35,3).toFixed(2);
   ['plChs','plChs2','plChr'].forEach(id=>plSetFlowSpeed(id,chwSec));
   $('plFanBlur').setAttribute('opacity',(plClamp(hz/60,0,1)*.45).toFixed(2));
   // tower plume: more vapour with more heat rejected and humid air

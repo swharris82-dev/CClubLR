@@ -82,7 +82,7 @@ const AHU_PTS = [
   ['occ', 'Occupied', ''], ['fan_cmd', 'Supply fan command', ''], ['fan_status', 'Supply fan status', ''],
   ['mat', 'Mixed air', '°F'], ['cd', 'Cold deck / supply air', '°F'], ['cd_sp', 'Cold deck / supply setpoint', '°F'],
   ['hd', 'Hot deck', '°F'], ['hd_sp', 'Hot deck setpoint', '°F'], ['chw_vlv', 'CHW valve', '%'], ['hw_vlv', 'HW valve', '%'],
-  ['oa_dmp', 'OA damper', '%'], ['chw_req', 'Chilled water request', ''], ['space', 'Space / return air', '°F'],
+  ['oa_dmp', 'OA damper', '%'], ['oa_min', 'OA damper minimum', '%'], ['chw_req', 'Chilled water request', ''], ['space', 'Space / return air', '°F'],
   ['sf_hours', 'Supply fan runtime', 'hr'], ['filter_dp', 'Filter pressure drop', 'in. wc']
 ].map(([key, label, units]) => ({ key, label, units }));
 const AHU_KEYS = new Set();

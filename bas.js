@@ -182,7 +182,8 @@ const AHU_PAT = [
   ['mat', /mixed air|\bmat\b/i, ['AI', 'AV'], true],
   ['chw_vlv', /(chw|chilled|cool(ing)?).*(valve|vlv)/i, ['AO', 'AV']],
   ['hw_vlv', /(hw|hot water|heat(ing)?|reheat).*(valve|vlv)/i, ['AO', 'AV']],
-  ['oa_dmp', /(oa|osa|outside air).*damper/i, ['AO', 'AV']],
+  ['oa_min', /(oa|osa|outside air).*(min(imum)?\b|min pos)|min(imum)?\s*(oa|osa|outside air|damper)/i, ['AV']],
+  ['oa_dmp', /^(?!.*(min(imum)?\b|max(imum)?\b|\blimit)).*(oa|osa|outside air).*(damper|dmpr)/i, ['AO', 'AV']],
   ['chw_req', /chilled water req|chw req|needs chilled/i, ['BV', 'BI']],
   ['space', /space\s*t|return air t|\brat\b/i, ['AI', 'AV'], true],
   ['sf_hours', /(sf|fan).*(runtime|run time|hours)/i, ['AV']],
@@ -453,4 +454,4 @@ function mount(app, auth, { keyOk, evaluate, prune }) {
   });
 }
 
-module.exports = { mount, equipment, hits, validKey, ROLES, EQUIP, ingest, hwMap, pointsByDev, allEquip, mapEquip, overridesAll };
+module.exports = { mount, equipment, hits, validKey, ROLES, EQUIP, ingest, hwMap, pointsByDev, allEquip, mapEquip, overridesAll, mapAhu, AHU_DEVS };

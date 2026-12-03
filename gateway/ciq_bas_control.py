@@ -11,7 +11,9 @@ shows what the BAS really holds.
 Safety
 - "allow_writes": false in bas_control.json stops all writes at once. The
   program still reads and reports values.
-- Only devices in "allow_devices" (default: plant controller 120) can be written.
+- Only devices in "allow_devices" (default: plant controller 120) can be written,
+  plus zone setpoints on "zone_devices" and air handler controls on
+  "ahu_devices", each with their own limits checked here.
 - Numbers outside the app's limits are refused here too.
 - Outputs (AO/BO) are written at priority 8 (manual operator). "Auto"
   relinquishes priority 8 so the BAS program takes back control. Setpoint
@@ -75,7 +77,7 @@ if os.name == "nt":
     except Exception:  # noqa: BLE001
         pass
 
-VERSION = "ctl-2026-12-01"
+VERSION = "ctl-2026-12-03"
 LOG = os.path.join(HERE, "bas_control.log")
 DEFAULTS = {
     "server_url": "",
@@ -91,6 +93,12 @@ DEFAULTS = {
                      101041, 101042, 101091, 101092, 101093, 201081, 201082, 201083, 201084, 201085, 201086, 201087, 201088,
                      201089, 201090],
     "zone_limits": [62, 80],
+    # Air handler controls (ahu.<device>.<role> from the app's AHU screens):
+    # OA damper, minimum position, discharge and hot deck setpoints, valve
+    # overrides and the supply fan, on these AZ60 controllers only.
+    "ahu_devices": [101101, 101102, 101103, 101104, 101105, 101106, 101107, 101109, 101110, 101111, 201101],
+    "ahu_limits": {"oa_dmp": [0, 100], "oa_min": [0, 100], "cd_sp": [50, 65], "hd_sp": [75, 120],
+                   "chw_vlv": [0, 100], "hw_vlv": [0, 100]},
     "addresses": {"120": "192.168.1.198"},
     "poll_sec": 10,
     "read_every_sec": 60,
@@ -230,6 +238,21 @@ class Controller:
             zl = self.cfg.get("zone_limits", [62, 80])
             if not (zl[0] <= float(c["value"]) <= zl[1]):
                 return False, f"{c['value']} is outside {zl[0]} to {zl[1]}. Refused on the HVAC PC.", None
+        elif str(c.get("key", "")).startswith("ahu."):
+            role = str(c["key"]).split(".")[-1]
+            if dev not in [int(x) for x in self.cfg.get("ahu_devices", [])]:
+                return False, f"Device {dev} is not in ahu_devices on the HVAC PC.", None
+            if role == "fan_cmd":
+                if kind not in ("BO", "BV"):
+                    return False, "The supply fan control only writes a BO or BV.", None
+            else:
+                if kind not in ("AV", "AO"):
+                    return False, "Air handler values only write an AV or AO.", None
+                al = self.cfg.get("ahu_limits", {}).get(role)
+                if not al:
+                    return False, f"No limits for {role} on the HVAC PC. Refused.", None
+                if c["action"] == "write" and not (al[0] <= float(c["value"]) <= al[1]):
+                    return False, f"{c['value']} is outside {al[0]} to {al[1]}. Refused on the HVAC PC.", None
         elif dev not in [int(x) for x in self.cfg["allow_devices"]]:
             return False, f"Device {dev} is not in allow_devices on the HVAC PC.", None
         pri = c.get("priority")

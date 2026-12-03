@@ -42,7 +42,8 @@ function ahuSimStep(s){
   Object.values(AHSIM).forEach(u=>{
     const a=u.a, dev=a.dev;
     const occ=dev===101107?(hr>=5):(hr>=6&&hr<23);
-    u.occ=occ?1:0; u.cmd=(occ||dev===101102)?1:0;
+    const O=u.ov||{};
+    u.occ=occ?1:0; u.cmd=O.fan_cmd!=null?O.fan_cmd:(occ||dev===101102)?1:0;
     u.status=u.cmd; if(PLSCEN==='ahufan'&&dev===101107&&u.cmd) u.status=0;
     const on=u.status===1;
     // outside air damper
@@ -50,19 +51,23 @@ function ahuSimStep(s){
     if(dev===101102) oaT=0;           // AO 3 held at 0.0 (priority 8)
     if(dev===101105) oaT=0;           // min position 0%, economizer locked out
     if(dev===201101) oaT=occ?100:0;   // dedicated outside air
+    if(O.oa_min!=null&&occ) oaT=Math.max(dev===101102?0:oaT,O.oa_min);
+    if(O.oa_dmp!=null) oaT=O.oa_dmp;  // held from Controls
     u.oa+=(oaT-u.oa)*.4; if(!on) u.oa+=(0-u.oa)*.5;
     u.mat=oa*u.oa/100+u.space*(1-u.oa/100)+plR(.2);
     u.cdsp=a.mz?plClamp(60-(oa-60)*.5,52,60):55;
     u.hdsp=a.mz?plClamp(105-(oa-40)*.75,75,105):null;
+    if(O.cd_sp!=null) u.cdsp=O.cd_sp; if(a.mz&&O.hd_sp!=null) u.hdsp=O.hd_sp;
     if(on){
-      if(dev===101102){ u.chw=100; u.hw=100; u.cd+=(79.5-u.cd)*.3+plR(.3); u.hd+=(114-u.hd)*.3+plR(.3); }
-      else if(dev===101105){ u.chw=100; u.cd+=(u.mat-2.5-u.cd)*.3+plR(.2); }
+      if(dev===101102&&O.hw_vlv==null&&O.chw_vlv==null){ u.chw=100; u.hw=100; u.cd+=(79.5-u.cd)*.3+plR(.3); u.hd+=(114-u.hd)*.3+plR(.3); }
+      else if(dev===101105&&O.chw_vlv==null&&O.cd_sp==null){ u.chw=100; u.cd+=(u.mat-2.5-u.cd)*.3+plR(.2); }
       else{
         const ach=Math.max(chwApp,u.mat-(u.mat-chwApp)*u.chw/100);
         u.cd+=(ach-u.cd)*.5+plR(.2);
         u.chw=plClamp(u.chw+(u.cd-u.cdsp)*7,0,100);
       }
-      if(a.mz&&dev!==101102){ const hdA=u.mat+(150-u.mat)*u.hw/100*.55; u.hd+=(hdA-u.hd)*.5+plR(.3); u.hw=plClamp(u.hw+(u.hdsp-u.hd)*2.5,0,100); }
+      if(O.chw_vlv!=null){ u.chw=O.chw_vlv; const ach=Math.max(chwApp,u.mat-(u.mat-chwApp)*u.chw/100); u.cd+=(ach-u.cd)*.5; }
+      if(a.mz&&(dev!==101102||O.hw_vlv!=null)){ const hdA=u.mat+(150-u.mat)*u.hw/100*.55; u.hd+=(hdA-u.hd)*.5+plR(.3); u.hw=O.hw_vlv!=null?O.hw_vlv:plClamp(u.hw+(u.hdsp-u.hd)*2.5,0,100); }
       u.hours+=1/60;
       const cool=a.mz?(u.cd<u.space-4?1:0):(u.cd<u.space-6?1:0);
       u.space+=((dev===101107?75:72)+(oa-70)*.04-u.space)*.05+(cool?-.02:.05)+plR(.05);
@@ -89,7 +94,16 @@ function ahuVals(){
 }
 /* Is the supply fan running? Many Alerton AHU controllers have a fan command
    (SF Enable) but no proof point. With no proof, trust the command. */
-function ahuOn(x){x=x||{};if(x.fan_status!=null)return x.fan_status>=1;return x.fan_cmd!=null&&x.fan_cmd>=1}
+function ahuOn(x){x=x||{};
+  if(x.fan_status!=null&&x.fan_status>=1)return true;
+  if(x.fan_cmd!=null&&x.fan_cmd>=1&&x.fan_status==null)return true;
+  // Status reads off with the command on: that's the fan-fail alarm, drawn stopped.
+  if(x.fan_status!=null||x.fan_cmd!=null)return false;
+  // No fan points mapped at all (several AZ60s): air moving across a coil, a
+  // runtime counter, or an occupied schedule means the fan is on.
+  if(x.cd!=null&&x.mat!=null&&Math.abs(x.mat-x.cd)>4&&((x.chw_vlv||0)>5||(x.hw_vlv||0)>5))return true;
+  return x.occ!=null&&x.occ>=1;
+}
 /* Same rules as plant.js ahuHits. */
 function plAhuRules(V){
   const out=[];
@@ -229,6 +243,7 @@ function ahuOpen(dev){
   let h='<div class="ahdet">'+ahuBig(a)+'</div>'+
     '<div class="panel"><div class="eyebrow">Alarms</div><div id="ahDetAlm"></div></div>'+
     '<div class="panel"><div class="eyebrow">Outputs</div><div class="ahbars" id="ahDetBars"></div></div>'+
+    (wr&&typeof ctlAhuPanel==='function'?'<div class="panel"><div class="eyebrow">Remote control · OA damper, setpoints, valves, fan</div><div id="ahCtl"><span class="spin"></span></div></div>':'')+
     '<div class="panel"><div class="eyebrow">Readings</div><div class="pltiles" id="ahDetTiles"></div></div>'+
     '<div class="panel"><div class="plbar" style="justify-content:space-between;margin-bottom:4px"><div class="eyebrow" style="margin:0">Last 4 hours</div>'+
       '<select aria-label="Trend" onchange="AHTR=this.value;ahuChart()"><option value="temps"'+(AHTR==='temps'?' selected':'')+'>Air temperatures</option><option value="outs"'+(AHTR==='outs'?' selected':'')+'>Valves and damper</option></select></div>'+
@@ -239,6 +254,7 @@ function ahuOpen(dev){
     '<div id="ahDet"></div>';
   sheet(a.tag+' · '+a.name,a.building+(a.mz?' · multizone':'')+' · BAS '+a.dev,h);
   ahuDetRefresh(plAlarms()); ahuChart();
+  if($('ahCtl')){ CTL_RETURN=null; ctlAhuPanel(dev,'ahCtl'); }
   if(PLMODE!=='demo'&&typeof eqPts==='function') eqPts('ahu.'+dev);
 }
 function ahuBig(a){

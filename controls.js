@@ -92,9 +92,67 @@ function zoneControls() {
     });
   } catch (e) { return []; }
 }
+/* Air handler controls: OA damper, discharge (cold deck) and hot deck
+   setpoints, valve overrides and the supply fan, one set per AHU controller.
+   Key: ahu.<device>.<role>. The object is found by name on the AZ60 point
+   list (outputs preferred over values for overrides), or set by a manager
+   (stored in bas_map as eid ahuctl.<device>). */
+const AHU_CTL = [
+  { role: 'oa_dmp', label: 'Outside air damper', kind: 'ao', units: '%', min: 0, max: 100, step: 5, types: ['AO'],
+    re: /^(?!.*(min(imum)?\b|max(imum)?\b|\blimit|status|feedback|\bfb\b|alarm)).*(oa|osa|outside air|fresh air).*(damper|dmpr|dmp)/i,
+    help: 'Holds the outside air damper at this position at priority 8. Auto hands it back to the economizer and minimum position logic.' },
+  { role: 'oa_min', label: 'OA damper minimum position', kind: 'sp', units: '%', min: 0, max: 100, step: 5, types: ['AV'],
+    re: /(oa|osa|outside air|damper).*(min(imum)?\b|min pos)|min(imum)?\s*(oa|osa|outside air|damper|pos)/i,
+    help: 'Fresh air floor while occupied. 0% means no ventilation air (found on AHU-5 11/13). 15 to 20% is typical.' },
+  { role: 'cd_sp', label: 'Discharge / cold deck setpoint', kind: 'sp', units: '°F', min: 50, max: 65, step: 0.5, types: ['AV'],
+    re: /cold deck.*(set\s*point|stpt|\bsp\b)|(supply|discharge|sa|da)\s*(air)?\s*(temp)?.*(set\s*point|stpt|\bsp\b)|clg.*sat.*sp/i,
+    help: 'Supply air the cooling coil aims for. Raising it 1 to 2°F on mild days saves chilled water; above about 58°F humidity climbs.' },
+  { role: 'hd_sp', label: 'Hot deck setpoint', kind: 'sp', units: '°F', min: 75, max: 120, step: 1, types: ['AV'], mz: true,
+    re: /hot deck.*(set\s*point|stpt|\bsp\b)/i,
+    help: 'Multizone hot deck target. Most of these reset with outside air; a fixed value here can be overwritten by the reset program.' },
+  { role: 'chw_vlv', label: 'Chilled water valve', kind: 'ao', units: '%', min: 0, max: 100, step: 5, types: ['AO'],
+    re: /^(?!.*(status|feedback|\bfb\b|alarm|request|\breq\b)).*(chw|chilled|cool(ing)?|clg).*(valve|vlv)/i,
+    help: 'Holds the cooling valve. Use for testing a coil, then set back to Auto.' },
+  { role: 'hw_vlv', label: 'Hot water valve', kind: 'ao', units: '%', min: 0, max: 100, step: 5, types: ['AO'],
+    re: /^(?!.*(status|feedback|\bfb\b|alarm)).*(hw|hot water|heat(ing)?|htg|reheat).*(valve|vlv)/i,
+    help: 'Holds the heating valve. AHU-2 was found held at 100% on 11/13; Auto releases a hold like that.' },
+  { role: 'fan_cmd', label: 'Supply fan', kind: 'bin', types: ['BO', 'BV'],
+    re: /^(?!.*(alarm|fail|delay|hours|runtime|status|proof|exh|return|\bef\b|\brf\b)).*(supply fan|\bsf\b).*(cmd|command|start|enable|s\/s|c\/s)?/i,
+    help: 'Start or stop the supply fan at priority 8. Auto gives it back to the schedule.' }
+];
+const AHU_LIMITS = Object.fromEntries(AHU_CTL.filter(c => c.kind !== 'bin').map(c => [c.role, [c.min, c.max]]));
+let plantMod = null;
+function ahuMeta() { try { plantMod = plantMod || require('./plant'); return plantMod.AHUS; } catch (e) { return []; } }
+function ahuControls() {
+  try {
+    bas = bas || require('./bas');
+    const ptsByDev = bas.pointsByDev(), ov = bas.overridesAll(), out = [];
+    for (const a of ahuMeta()) {
+      const pts = ptsByDev[a.dev] || [], o = ov['ahuctl.' + a.dev] || {}, used = new Set();
+      for (const c of AHU_CTL) {
+        if (c.mz && !a.mz) continue;
+        let obj = '';
+        if (o[c.role] !== undefined) obj = o[c.role] ? o[c.role].obj : '';
+        else {
+          for (const t of c.types) {
+            const hit = pts.find(p => !used.has(p.obj) && p.obj.split(' ')[0] === t && c.re.test(p.name));
+            if (hit) { obj = hit.obj; break; }
+          }
+        }
+        if (obj) used.add(obj);
+        const pv = obj ? pts.find(p => p.obj === obj) : null;
+        out.push({ key: `ahu.${a.dev}.${c.role}`, group: `${a.tag} ${a.name}`, ahu: a.dev, tag: a.tag, role: c.role, label: c.label, kind: c.kind, units: c.units || '',
+          min: c.min, max: c.max, step: c.step, dev: a.dev, obj, point: pv ? pv.name : '', manual: o[c.role] !== undefined,
+          current: pv && pv.value != null ? { value: pv.value, ts: pv.ts, src: 'bas' } : null, help: c.help });
+      }
+    }
+    return out;
+  } catch (e) { return []; }
+}
 function ctlFor(key) {
   if (BY[key]) return BY[key];
   if (String(key).startsWith('zsp.')) return zoneControls().find(z => z.key === key) || null;
+  if (String(key).startsWith('ahu.')) return ahuControls().find(z => z.key === key) || null;
   return null;
 }
 const OBJ_RE = /^(AI|AO|AV|BI|BO|BV|MSV|MSO) \d{1,7}$/;
@@ -102,7 +160,7 @@ const WRITE_ROLES = ['admin', 'manager', 'tech'];
 const MAP_ROLES = ['admin', 'manager'];
 
 function mapped(c) {
-  if (c.zone) return { device: c.dev, object: c.obj };
+  if (c.zone || c.ahu) return { device: c.dev, object: c.obj };
   const m = db.prepare('SELECT * FROM bas_ctl_map WHERE key=?').get(c.key);
   return { device: m && m.device ? m.device : c.dev, object: m ? (m.object || '') : c.obj };
 }
@@ -110,6 +168,7 @@ function priorityFor(c, obj) {
   // Commandable outputs get the manual operator priority. AV setpoints are
   // written straight to present value, which is how Compass changes them.
   if (/^(AO|BO|BV|MSO)\b/.test(obj) && c.kind !== 'sp') return 8;
+  if (c.ahu && /^AV\b/.test(obj) && c.kind === 'ao') return 8; // commandable AV used as an override
   return null;
 }
 function expire() {
@@ -147,6 +206,10 @@ function view(user) {
       return Object.assign({}, z, { device: z.dev, object: z.obj, mapped: !!z.obj, last: last || null });
     }),
     zone_limits: [ZONE_MIN, ZONE_MAX],
+    ahus: ahuControls().map(c => {
+      const last = db.prepare('SELECT * FROM bas_commands WHERE key=? ORDER BY id DESC LIMIT 1').get(c.key);
+      return Object.assign({}, c, { dev: undefined, obj: undefined, device: c.dev, object: c.obj, mapped: !!c.obj, priority: c.obj ? priorityFor(c, c.obj) : null, last: last || null });
+    }),
     log: db.prepare('SELECT * FROM bas_commands ORDER BY id DESC LIMIT 40').all()
   };
 }
@@ -167,8 +230,20 @@ function mount(app, auth, keyOk) {
 
   app.post('/api/plant/controls/:key/map', auth, (req, res) => {
     if (!MAP_ROLES.includes(req.user.role)) return res.status(403).json({ error: 'Only an admin or manager can change which BAS point a control writes' });
-    const c = BY[req.params.key]; if (!c) return res.status(404).json({ error: String(req.params.key).startsWith('zsp.') ? 'Zone setpoints use the Space setpoint point on the equipment sheet. Change it there.' : 'Unknown control' });
     const b = req.body || {};
+    if (String(req.params.key).startsWith('ahu.')) {
+      const c = ctlFor(req.params.key); if (!c) return res.status(404).json({ error: 'Unknown air handler control' });
+      const object = String(b.object || '').trim().toUpperCase().replace(/\s+/g, ' ');
+      if (object && !OBJ_RE.test(object)) return res.status(400).json({ error: 'Object looks like "AO 3" or "AV 12"' });
+      if (object && c.kind === 'bin' && !/^(BO|BV)/.test(object)) return res.status(400).json({ error: 'An on/off control needs a BO or BV object' });
+      if (object && c.kind !== 'bin' && !/^(AO|AV)/.test(object)) return res.status(400).json({ error: 'A value control needs an AO or AV object' });
+      if (b.auto) db.prepare('DELETE FROM bas_map WHERE eid=? AND role=?').run('ahuctl.' + c.ahu, c.role);
+      else db.prepare(`INSERT INTO bas_map (eid, role, dev, obj, by, at) VALUES (?,?,?,?,?,?)
+        ON CONFLICT(eid, role) DO UPDATE SET dev=excluded.dev, obj=excluded.obj, by=excluded.by, at=excluded.at`)
+        .run('ahuctl.' + c.ahu, c.role, c.ahu, object || null, req.user.name || '', iso());
+      return res.json(view(req.user));
+    }
+    const c = BY[req.params.key]; if (!c) return res.status(404).json({ error: String(req.params.key).startsWith('zsp.') ? 'Zone setpoints use the Space setpoint point on the equipment sheet. Change it there.' : 'Unknown control' });
     const object = String(b.object || '').trim().toUpperCase().replace(/\s+/g, ' ');
     const device = parseInt(b.device, 10) || c.dev;
     if (object && !OBJ_RE.test(object)) return res.status(400).json({ error: 'Object looks like "AV 23" or "BO 3"' });
@@ -206,7 +281,7 @@ function mount(app, auth, keyOk) {
     db.prepare(`UPDATE bas_commands SET status='cancelled', done_at=?, result='Replaced by a newer change' WHERE key=? AND status='pending'`).run(iso(), c.key);
     const cv = db.prepare('SELECT value FROM bas_ctl_values WHERE key=?').get(c.key);
     const pv = plantVal(c.read);
-    const prev = c.zone ? c.sp : cv ? cv.value : pv ? pv.value : null;
+    const prev = c.zone ? c.sp : c.ahu ? (c.current ? c.current.value : null) : cv ? cv.value : pv ? pv.value : null;
     db.prepare(`INSERT INTO bas_commands (key, device, object, action, value, prev, priority, reason, requested_by, requested_by_id, status, created_at)
                 VALUES (?,?,?,?,?,?,?,?,?,?, 'pending', ?)`)
       .run(c.key, m.device, m.object, action, value, prev, priorityFor(c, m.object), reason, req.user.name, req.user.id, iso());
@@ -245,8 +320,9 @@ function mount(app, auth, keyOk) {
     const watch = CATALOG.map(c => Object.assign({ key: c.key }, mapped(c))).filter(m => m.object);
     res.json({ enabled: getS('enabled') === '1', commands: cmds, watch,
       limits: Object.assign(Object.fromEntries(CATALOG.filter(c => c.kind !== 'bin').map(c => [c.key, [c.min, c.max]])),
-        Object.fromEntries(cmds.filter(c => String(c.key).startsWith('zsp.')).map(c => [c.key, [ZONE_MIN, ZONE_MAX]]))) });
+        Object.fromEntries(cmds.filter(c => String(c.key).startsWith('zsp.')).map(c => [c.key, [ZONE_MIN, ZONE_MAX]])),
+        Object.fromEntries(cmds.filter(c => String(c.key).startsWith('ahu.')).map(c => [c.key, AHU_LIMITS[String(c.key).split('.')[2]]]).filter(x => x[1]))) });
   });
 }
 
-module.exports = { mount, CATALOG, zoneControls };
+module.exports = { mount, CATALOG, zoneControls, ahuControls, AHU_CTL };

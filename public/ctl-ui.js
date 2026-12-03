@@ -1,7 +1,8 @@
 /* Plant > Controls: change BAS setpoints and override pumps, fans and valves.
    Live: requests go to the server, the HVAC PC writes them (gateway/ciq_bas_control.py).
    Demo: changes go straight into the plant simulation so you can see the effect. */
-let CTL=null, CTL_T=null, CTL_DEMO_LOG=[], CTL_DEMO_ID=1;
+let CTL=null, CTL_T=null, CTL_DEMO_LOG=[], CTL_DEMO_ID=1, CTL_AHU=null, CTL_RETURN=null;
+function ctlFind(k){return CTL?(CTL.controls||[]).concat(CTL.ahus||[]).find(x=>x.key===k):null}
 (function(){
   const s=document.createElement('style');
   s.textContent=
@@ -35,6 +36,11 @@ let CTL=null, CTL_T=null, CTL_DEMO_LOG=[], CTL_DEMO_ID=1;
 /* ---------- data ---------- */
 const CTL_DEMO_DEF=[['chw_sp','sp'],['chiller_en','bin'],['chw_pump','bin'],['cw_pump','bin'],['tower_approach','sp'],['tower_min','sp'],['tower_fan_en','bin'],['tower_fan_sig','ao'],['tower_bypass','ao'],['phx_wb','sp'],['phx_cond_vlv','bin'],['phx_chw_vlv','bin'],['hw_sp','sp'],['hw_pump','bin'],['boiler_en','bin'],['mech_ef','bin']];
 function ctlDemoCur(key){
+  if(String(key).startsWith('ahu.')){
+    const [,dev,role]=key.split('.'),u=typeof AHSIM!=='undefined'&&AHSIM&&AHSIM[+dev];if(!u)return null;
+    const m={oa_dmp:u.oa,oa_min:u.ov&&u.ov.oa_min!=null?u.ov.oa_min:(+dev===101105||+dev===101102?0:20),cd_sp:u.cdsp,hd_sp:u.hdsp,chw_vlv:u.chw,hw_vlv:u.hw,fan_cmd:u.cmd};
+    return m[role];
+  }
   const s=PLSIM,O=s.ov||{},V=plView();
   const m={chw_sp:s.sp,tower_approach:s.appr==null?5:s.appr,tower_min:s.twMin==null?70:s.twMin,phx_wb:s.phxWb==null?52:s.phxWb,hw_sp:s.hwMax==null?160:s.hwMax,
     chiller_en:O.chiller_en===0?0:1,chw_pump:V.chwp?1:0,cw_pump:V.cwp?1:0,tower_fan_en:O.tower_fan_en===0?0:1,tower_fan_sig:V.sig,tower_bypass:O.tower_bypass==null?0:O.tower_bypass,
@@ -46,6 +52,7 @@ async function ctlLoad(){
   if(PLMODE==='demo'&&CTL.controls){ // demo: everything mapped, values from the simulation
     CTL.demo=true;CTL.enabled=true;CTL.gateway={online:true,writes_allowed:true};
     CTL.controls.forEach(c=>{c.mapped=true;c.object=c.object||'(demo)'});
+    (CTL.ahus||[]).forEach(c=>{c.mapped=true;c.object=c.object||'(demo)'});
     CTL.log=CTL_DEMO_LOG;
   }
   ctlDraw();ctlTimer();
@@ -53,7 +60,7 @@ async function ctlLoad(){
 function ctlTimer(){
   clearTimeout(CTL_T);
   if(TAB!=='plant'||PLVIEW!=='controls')return;
-  const busy=CTL&&!CTL.demo&&CTL.controls&&CTL.controls.some(c=>c.last&&(c.last.status==='pending'||c.last.status==='sent'));
+  const busy=CTL&&!CTL.demo&&CTL.controls&&CTL.controls.concat(CTL.ahus||[]).some(c=>c.last&&(c.last.status==='pending'||c.last.status==='sent'));
   CTL_T=setTimeout(async()=>{if(TAB!=='plant'||PLVIEW!=='controls')return;if(CTL&&CTL.demo){ctlRefreshVals();ctlTimer();return}await ctlLoad()},CTL&&CTL.demo?2000:busy?3000:20000);
 }
 
@@ -67,7 +74,7 @@ function ctlCur(c){
 }
 function ctlHeld(c){
   if(c.kind==='sp')return false;
-  if(CTL.demo){const O=(PLSIM.ov||{});return O[c.key]!=null}
+  if(CTL.demo){if(c.ahu){const u=AHSIM&&AHSIM[c.ahu];return !!(u&&u.ov&&u.ov[c.role]!=null)}const O=(PLSIM.ov||{});return O[c.key]!=null}
   const l=c.last;return !!(l&&l.status==='done'&&l.action==='write');
 }
 function ctlDraw(){
@@ -88,6 +95,7 @@ function ctlDraw(){
   groups.forEach(gn=>{
     h+='<div class="ctlg"><div class="eyebrow">'+esc(gn)+'</div>'+CTL.controls.filter(c=>c.group===gn).map(ctlRowHtml).join('')+'</div>';
   });
+  if(CTL.ahus&&CTL.ahus.length)h+=ctlAhuSection();
   h+='<div class="panel"><div class="eyebrow">Change log</div><div class="ctllog" id="ctlLog">'+ctlLogHtml()+'</div></div>';
   b.innerHTML=h;
 }
@@ -98,7 +106,7 @@ function ctlRowHtml(c,i){
   if(!c.mapped&&!CTL.demo){
     ed='<span class="dim" style="font-size:13px">Not tied to a BAS point yet.</span>'+(CTL.can_map?' <button class="btn-2" onclick="ctlMap(\''+k+'\')">Set BAS point</button>':'');
   }else if(c.kind==='bin'){
-    const held=ctlHeld(c),hv=CTL.demo?(PLSIM.ov||{})[k]:(c.last&&c.last.value);
+    const held=ctlHeld(c),hv=CTL.demo?(c.ahu?((AHSIM[c.ahu]||{}).ov||{})[c.role]:(PLSIM.ov||{})[k]):(c.last&&c.last.value);
     const sel=v=>v==='auto'?!held:held&&+hv===v;
     ed='<div class="ctlseg" role="group" aria-label="'+esc(c.label)+'">'+
       '<button class="off'+(sel(0)?' sel':'')+'" '+(ok?'':'disabled')+' onclick="ctlAsk(\''+k+'\',0)">Off</button>'+
@@ -112,7 +120,7 @@ function ctlRowHtml(c,i){
       '<button class="btn" '+(ok?'':'disabled')+' onclick="ctlAsk(\''+k+'\',+$(\'ctlIn-'+k+'\').value)">Set</button>'+
       (c.kind==='ao'?'<button class="btn-2" '+(ok?'':'disabled')+' onclick="ctlAsk(\''+k+'\',\'auto\')">Auto</button>':'')+
       '<span class="dim" style="font-size:12px">'+c.min+' to '+c.max+' '+esc(c.units||'')+'</span>';
-    if(!CTL.demo&&CTL.can_map&&c.kind==='sp')ed+=' <button class="btn-2" style="padding:6px 10px;min-height:34px;font-size:12px" onclick="ctlMap(\''+k+'\')">'+esc(c.device+' '+c.object)+'</button>';
+    if(!CTL.demo&&CTL.can_map&&(c.kind==='sp'||c.ahu))ed+=' <button class="btn-2" style="padding:6px 10px;min-height:34px;font-size:12px" onclick="ctlMap(\''+k+'\')">'+esc(c.device+' '+c.object)+'</button>';
   }
   return '<div class="ctlrow'+(ok||(!c.mapped&&!CTL.demo)?'':' dis')+'" id="ctlR-'+k+'" style="animation-delay:'+((i||0)*30)+'ms"><div><div class="nm">'+esc(c.label)+'</div><div class="hp">'+esc(c.help)+'</div></div>'+
     '<div class="cur"><b id="ctlCur-'+k+'">'+ctlFmt(c,cur)+'</b><span id="ctlSrc-'+k+'">'+ctlSrc(c)+'</span></div>'+
@@ -137,7 +145,7 @@ function ctlStatus(c){
 }
 function ctlLogHtml(){
   const L=CTL.log||[];if(!L.length)return '<div class="dim">No changes yet.</div>';
-  return L.slice(0,25).map(l=>{const c=CTL.controls.find(x=>x.key===l.key)||{label:l.key,kind:'sp'};
+  return L.slice(0,25).map(l=>{const c=ctlFind(l.key)||{label:l.key,kind:'sp'};c.label=c.ahu?c.tag+' '+c.label:c.label;
     return '<div><b>'+esc(c.label)+'</b>: '+(l.action==='release'?'set to Auto':(l.prev!=null&&c.kind!=='bin'?esc(ctlFmt(c,l.prev))+' → ':'')+esc(ctlFmt(c,l.value)))+
       ' <span class="chip" style="font-size:11px;font-weight:800">'+esc(l.status)+'</span><div class="w">'+esc(l.requested_by||'')+' · '+esc(new Date(l.created_at).toLocaleString())+' · '+esc(l.reason||'')+(l.result?' · '+esc(l.result):'')+(l.object?' · '+esc(l.device+' '+l.object):'')+'</div></div>'}).join('');
 }
@@ -146,10 +154,62 @@ function ctlRefreshVals(){
   CTL.controls.forEach(c=>{const e=$('ctlCur-'+c.key);if(e)plTween(e,ctlFmt(c,ctlCur(c)));const s=$('ctlSrc-'+c.key);if(s)s.textContent=ctlSrc(c)});
 }
 
+/* ---------- air handlers ---------- */
+function ctlAhuList(){const seen=new Map();(CTL.ahus||[]).forEach(c=>{if(!seen.has(c.ahu))seen.set(c.ahu,{dev:c.ahu,tag:c.tag,group:c.group})});return [...seen.values()]}
+function ctlAhuSection(){
+  const L=ctlAhuList();if(!L.length)return '';
+  if(!L.some(a=>a.dev===CTL_AHU))CTL_AHU=L[0].dev;
+  return '<div class="ctlg" id="ctlAhuG"><div class="eyebrow">Air handlers</div>'+
+    '<div class="filters" style="margin-bottom:8px">'+L.map(a=>'<div class="'+(a.dev===CTL_AHU?'on':'')+'" onclick="CTL_AHU='+a.dev+';ctlAhuRedraw()">'+esc(a.tag)+'</div>').join('')+'</div>'+
+    '<div id="ctlAhuRows">'+ctlAhuRows(CTL_AHU)+'</div></div>';
+}
+function ctlAhuRows(dev){
+  const R=(CTL.ahus||[]).filter(c=>c.ahu===dev);if(!R.length)return '';
+  const n=R.filter(c=>c.mapped).length;
+  return (CTL.demo||n===R.length?'':'<div class="dim" style="font-size:12.5px;margin:0 2px 8px">'+n+' of '+R.length+' controls found on this controller'+(n<R.length&&CTL.can_map?'. Tap the object button to set the rest from Compass.':'. A manager can set the rest from Compass.')+'</div>')+
+    R.map(ctlRowHtml).join('');
+}
+function ctlAhuRedraw(){const g=$('ctlAhuG');if(g)g.outerHTML=ctlAhuSection();}
+/* Used by the AHU detail sheet: the same rows, for one unit. */
+async function ctlAhuPanel(dev,elId){
+  const el=$(elId);if(!el)return;
+  await ctlLoadQuiet();
+  const box=$(elId);if(!box)return;
+  if(!CTL||CTL.error){box.innerHTML='<div class="dim" style="font-size:13px">'+esc((CTL&&CTL.error)||'Controls not available')+'</div>';return}
+  const g=CTL.gateway||{};
+  box.innerHTML='<div class="ctlpc" style="margin-bottom:8px"><span class="ctlsw '+(CTL.enabled?'on':'off')+'"><i></i>Remote control '+(CTL.enabled?'ON':'OFF')+'</span> '+
+    (CTL.demo?'<span class="dim">Demo: moves the simulation only.</span>':'HVAC PC <b>'+(g.online?'online':'offline')+'</b>')+'</div>'+
+    (!CTL.enabled&&!CTL.demo?'<div class="dim" style="font-size:12.5px;margin-bottom:8px">An admin or manager turns remote control on at the top of Plant > Controls.</div>':'')+
+    (ctlAhuRows(dev)||'<div class="dim">No controls for this unit yet. The BAS scanner has not sent its points.</div>');
+  clearTimeout(ctlAhuPanel.t);
+  if(!CTL.demo&&(CTL.ahus||[]).some(c=>c.ahu===dev&&c.last&&(c.last.status==='pending'||c.last.status==='sent')))
+    ctlAhuPanel.t=setTimeout(async()=>{if(!$(elId))return;await ctlLoadQuiet();ctlAhuPanel(dev,elId)},3500);
+}
+async function ctlLoadQuiet(){
+  try{CTL=await api('/plant/controls')}catch(e){CTL={error:e.message,controls:[],ahus:[],log:[]};return}
+  if(PLMODE==='demo'){CTL.demo=true;CTL.enabled=true;CTL.gateway={online:true,writes_allowed:true};CTL.controls.forEach(c=>{c.mapped=true;c.object=c.object||'(demo)'});(CTL.ahus||[]).forEach(c=>{c.mapped=true;c.object=c.object||'(demo)'});CTL.log=CTL_DEMO_LOG}
+}
+function ctlAfter(){
+  if(CTL_RETURN){const f=CTL_RETURN;CTL_RETURN=null;f();return}
+  ctlDraw();
+}
+
 /* ---------- actions ---------- */
-function ctlNudge(k,d){const c=CTL.controls.find(x=>x.key===k),e=$('ctlIn-'+k);let v=(+e.value||0)+d*c.step;v=plClamp(Math.round(v/c.step)*c.step,c.min,c.max);e.value=v.toFixed(c.step<1?1:0)}
+function ctlNudge(k,d){const c=ctlFind(k),e=$('ctlIn-'+k);let v=(+e.value||0)+d*c.step;v=plClamp(Math.round(v/c.step)*c.step,c.min,c.max);e.value=v.toFixed(c.step<1?1:0)}
+function ctlAhuWarn(c,v,rel){
+  if(rel)return '';
+  const V=typeof plView==='function'?plView():{},oa=V.oaDb;
+  if(c.role==='oa_dmp'&&v>=50&&oa!=null&&oa<40)return 'It is '+Math.round(oa)+'°F outside. A wide open damper can trip the freezestat and freeze the coils.';
+  if(c.role==='oa_dmp'&&v>=60&&oa!=null&&oa>85)return 'Hot outside air at this position adds a lot of cooling load.';
+  if(c.role==='oa_dmp'&&v===0)return 'No fresh air while it is held closed. Set it back to Auto when done.';
+  if(c.role==='oa_min'&&v===0)return 'A 0% minimum means no ventilation air while occupied.';
+  if(c.role==='fan_cmd'&&v===0)return 'The spaces this unit serves lose air until it goes back to Auto.';
+  if(c.role==='chw_vlv'||c.role==='hw_vlv')return 'The valve stays here until you set it back to Auto.';
+  return '';
+}
 function ctlAsk(k,v,why){
-  const c=CTL.controls.find(x=>x.key===k);if(!c)return;
+  const c=ctlFind(k);if(!c)return;
+  if(c.ahu&&$('ahCtl'))CTL_RETURN=()=>ahuOpen(c.ahu);
   const rel=v==='auto';
   if(!rel&&c.kind!=='bin'&&(isNaN(v)||v<c.min||v>c.max)){toast('Allowed range is '+c.min+' to '+c.max+' '+(c.units||''));return}
   const cur=ctlCur(c);
@@ -157,8 +217,8 @@ function ctlAsk(k,v,why){
   const warn={chw_pump:v===0?'The chiller trips on its flow switch if this pump stops while it runs.':'',cw_pump:v===0?'The water-cooled walk-in loses condenser water and trips on head pressure.':'',
     chiller_en:v===0?'The chiller stops and the building loses chilled water.':'',hw_pump:v===0?'The boilers lock out on no flow.':'',boiler_en:v===0?'No heat to the hot decks and fan coils.':'',
     tower_fan_sig:!rel?'The fan stays at this speed until you set it back to Auto.':'',tower_min:!rel&&v<60?'Under about 55°F to the chiller, the York trips on low evaporator pressure.':'',
-    chw_sp:!rel&&v<42?'Low setpoints at light load drive low-temperature short cycling.':''}[k]||'';
-  sheet('Change '+c.label,CTL.demo?'Demo · simulation only':'Writes to BAS '+c.device+' '+c.object+(c.priority?' at priority '+c.priority:''),
+    chw_sp:!rel&&v<42?'Low setpoints at light load drive low-temperature short cycling.':''}[k]||(c.ahu?ctlAhuWarn(c,v,rel):'');
+  sheet('Change '+(c.ahu?c.tag+' ':'')+c.label,CTL.demo?'Demo · simulation only':'Writes to BAS '+c.device+' '+c.object+(c.priority?' at priority '+c.priority:''),
     '<div class="ctlbig">'+big+'</div>'+(warn?'<div class="note" style="background:#FBEBE9;color:var(--rose);margin:10px 0"><b>Heads up</b> '+esc(warn)+'</div>':'')+
     '<label class="fl">Why</label><textarea id="ctlWhy" rows="2" placeholder="Mild weather, troubleshooting, comfort call...">'+esc(why||'')+'</textarea>'+
     '<div class="ctlchips">'+['Mild weather','Energy savings','Troubleshooting','Comfort complaint','Testing','Back to normal'].map(t=>'<span onclick="$(\'ctlWhy\').value=\''+t+'\'">'+t+'</span>').join('')+'</div>'+
@@ -168,10 +228,10 @@ function ctlAsk(k,v,why){
 async function ctlSend(k,v){
   const why=($('ctlWhy').value||'').trim();
   if(why.length<3){$('ctlErr').innerHTML='<span style="color:var(--rose)">Say why, so the log makes sense later.</span>';return}
-  const c=CTL.controls.find(x=>x.key===k),rel=v==='auto';
-  if(CTL.demo){ctlDemoApply(c,v,why);closeSheet();return}
+  const c=ctlFind(k),rel=v==='auto';
+  if(CTL.demo){ctlDemoApply(c,v,why);closeSheet();ctlAfter();return}
   $('ctlGo').disabled=true;
-  try{CTL=await api('/plant/controls/'+k,{method:'POST',body:rel?{action:'release',reason:why}:{value:v,reason:why}});closeSheet();toast('Sent. Waiting for the HVAC PC.');ctlDraw();ctlTimer()}
+  try{CTL=await api('/plant/controls/'+k,{method:'POST',body:rel?{action:'release',reason:why}:{value:v,reason:why}});closeSheet();toast('Sent. Waiting for the HVAC PC.');ctlAfter();ctlTimer()}
   catch(e){$('ctlGo').disabled=false;$('ctlErr').innerHTML='<span style="color:var(--rose)">'+esc(e.message)+'</span>'}
 }
 function ctlDemoApply(c,v,why){
@@ -179,11 +239,12 @@ function ctlDemoApply(c,v,why){
   const entry={id:CTL_DEMO_ID++,key:c.key,action:rel?'release':'write',value:rel?null:v,prev,status:'pending',requested_by:(ME&&ME.name)||'You',reason:why,created_at:new Date().toISOString()};
   CTL_DEMO_LOG.unshift(entry);CTL.log=CTL_DEMO_LOG;ctlDraw();
   setTimeout(()=>{
-    if(c.kind==='sp'){({chw_sp:()=>s.sp=v,tower_approach:()=>s.appr=v,tower_min:()=>s.twMin=v,phx_wb:()=>s.phxWb=v,hw_sp:()=>s.hwMax=v})[c.key]()}
+    if(c.ahu){const u=AHSIM&&AHSIM[c.ahu];if(u){u.ov=u.ov||{};if(rel)delete u.ov[c.role];else u.ov[c.role]=v}}
+    else if(c.kind==='sp'){({chw_sp:()=>s.sp=v,tower_approach:()=>s.appr=v,tower_min:()=>s.twMin=v,phx_wb:()=>s.phxWb=v,hw_sp:()=>s.hwMax=v})[c.key]()}
     else if(rel)delete s.ov[c.key];else s.ov[c.key]=v;
     entry.status='done';entry.result=rel?'Released. The simulated BAS is back in control.':'Applied to the simulation.';
     plDemoLog('Controls: '+c.label+' '+(rel?'set to Auto':'set to '+ctlFmt(c,v))+' ('+why+')');
-    ctlDraw();
+    ctlDraw();if(c.ahu&&typeof ahuDetRefresh==='function'&&$('ahCtl'))ctlAhuPanel(c.ahu,'ahCtl');
   },1200);
 }
 async function ctlEnable(on){
@@ -192,14 +253,15 @@ async function ctlEnable(on){
 }
 async function ctlCancel(id){try{CTL=await api('/plant/commands/'+id+'/cancel',{method:'POST'});ctlDraw()}catch(e){toast(e.message)}}
 function ctlMap(k){
-  const c=CTL.controls.find(x=>x.key===k);
+  const c=ctlFind(k);
+  if(c&&c.ahu&&$('ahCtl'))CTL_RETURN=()=>ahuOpen(c.ahu);
   sheet('BAS point for '+c.label,'Find it in Compass: open the point and note its object type and number',
-    '<label class="fl">Device</label><input id="ctlDev" type="number" value="'+esc(c.device||120)+'">'+
+    '<label class="fl">Device</label><input id="ctlDev" type="number" value="'+esc(c.device||120)+'"'+(c.ahu?' disabled':'')+'>'+(c.point?'<div class="dim" style="font-size:12.5px;margin-top:4px">Now: '+esc(c.object+' · '+c.point)+(c.manual?' (set by hand)':' (found by name)')+'</div>':'')+
     '<label class="fl">Object</label><input id="ctlObj" placeholder="'+(c.kind==='bin'?'BO 3':'AV 23')+'" value="'+esc(c.object||'')+'">'+
     '<div class="dim" style="font-size:13px;margin-top:6px">'+(c.kind==='bin'?'On/off controls use a BO or BV.':'Setpoints are usually an AV. Overrides use an AO.')+' Leave it blank to unlink.</div>'+
     '<button class="btn full" style="margin-top:12px" onclick="ctlMapSave(\''+k+'\')">Save</button><div class="dim" id="ctlErr" style="margin-top:8px"></div>');
 }
 async function ctlMapSave(k){
-  try{CTL=await api('/plant/controls/'+k+'/map',{method:'POST',body:{device:$('ctlDev').value,object:$('ctlObj').value}});closeSheet();ctlDraw();toast('Saved')}
+  try{CTL=await api('/plant/controls/'+k+'/map',{method:'POST',body:{device:$('ctlDev').value,object:$('ctlObj').value}});closeSheet();ctlAfter();toast('Saved')}
   catch(e){$('ctlErr').innerHTML='<span style="color:var(--rose)">'+esc(e.message)+'</span>'}
 }

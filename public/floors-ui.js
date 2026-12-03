@@ -8,7 +8,8 @@
    Setpoint writes go through the same remote control path as Plant >
    Controls (server queues, HVAC PC writes and reads back). Demo mode changes
    the simulation only. Server side: zones.js and controls.js. */
-let FP=null, FPLV=null, FPEDIT=false, FPZ=null, FPT=null, FPDEMO_SP={}, FPIMG={}, FPMODE='plan';
+let FP=null, FPLV=null, FPEDIT=false, FPZ=null, FPT=null, FPDEMO_SP={}, FPIMG={}, FPMODE='plan', FPLAYER='rooms', FPDRAW=null, FPDPTS=[];
+try{FPLAYER=localStorage.getItem('ciq_fp_layer')||'rooms'}catch(e){}
 (function(){
   const s=document.createElement('style');
   s.textContent=
@@ -33,8 +34,24 @@ let FP=null, FPLV=null, FPEDIT=false, FPZ=null, FPT=null, FPDEMO_SP={}, FPIMG={}
   '.fplist .r .t{font-weight:700}.fplist .r .s{font-size:12.5px;color:var(--dim)}.fplist .r b{font-size:20px;font-variant-numeric:tabular-nums}'+
   '.fpdot{display:inline-block;width:12px;height:12px;border-radius:50%}'+
   '.fpbig{display:flex;justify-content:space-around;text-align:center;margin:4px 0 12px}.fpbig b{display:block;font-size:34px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}.fpbig span{font-size:12.5px;color:var(--dim)}';
+  s.textContent+=
+  '.fprooms,.fpheat{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.fpheat{z-index:0;mix-blend-mode:screen;opacity:.9}.fprooms{z-index:1}'+
+  '.fprooms polygon{stroke:rgba(255,255,255,.85);stroke-width:1.6;vector-effect:non-scaling-stroke;transition:fill .8s,fill-opacity .8s}'+
+  '.fprooms polygon.hot,.fprooms polygon.cold{animation:fpbreath 2.6s ease-in-out infinite}@keyframes fpbreath{50%{fill-opacity:.62}}'+
+  '.fprooms .draft{fill:rgba(224,168,59,.25);stroke:#e0a83b;stroke-dasharray:6 4}.fprooms circle{fill:#e0a83b;stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}'+
+  '.fpstage.drawing{cursor:crosshair;outline:3px solid #e0a83b;outline-offset:-3px}.fpstage.drawing .fppin{pointer-events:none;opacity:.45}'+
+  '.fppin .b{position:relative}.fppin .ic{position:absolute;top:-8px;left:-8px;width:20px;height:20px;border-radius:50%;background:#0b1a33;border:1.5px solid rgba(255,255,255,.8);display:flex;align-items:center;justify-content:center}'+
+  '.fppin .ic svg{width:13px;height:13px}.fppin .ic.run svg{animation:fpfan .9s linear infinite}@keyframes fpfan{to{transform:rotate(360deg)}}'+
+  '.fppin .md{position:absolute;top:-8px;right:-8px;font-size:12px;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1.5px solid rgba(255,255,255,.8)}'+
+  '.fppin .md.heat{background:#c2410c}.fppin .md.cool{background:#1d4ed8}.fpstage.edit .fppin .md{display:none}'+
+  '.fpsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin-bottom:10px}.fpsum div{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:8px 10px;box-shadow:var(--shadow)}'+
+  '.fpsum b{display:block;font-size:21px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15}.fpsum span{font-size:11.5px;color:var(--dim);font-weight:600}'+
+  '.fpdrawbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#FBF1DC;color:#6B4A00;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:13.5px;font-weight:600}'+
+  '@media(prefers-reduced-motion:reduce){.fppin .ic.run svg,.fprooms polygon{animation:none}}';
   document.head.appendChild(s);
 })();
+const FP_COL={ok:'#1F7A56',cool:'#2b6cb0',cold:'#1e4f9a',warm:'#c97a12',hot:'#B8322A',nd:'#5d6b7d'};
+const FP_FAN='<svg viewBox="-10 -10 20 20"><g fill="#cfe0f5">'+[0,120,240].map(r=>'<path d="M0 0 L-2.5 -8 Q0 -10 2.5 -8Z" transform="rotate('+r+')"/>').join('')+'</g><circle r="1.8" fill="#fff"/></svg>';
 
 /* ---------- data ---------- */
 const fpCanEdit=()=>!!(FP&&FP.can_edit)||(PLMODE==='demo'&&ME&&['admin','manager'].includes(ME.role));
@@ -44,10 +61,14 @@ function fpZones(){
   (typeof eqVals==='function'?eqVals():[]).filter(e=>e.kind==='fcu'||e.kind==='zone').forEach(e=>{
     const v=Object.assign({},e.v||{});
     if(PLMODE==='demo'&&FPDEMO_SP[e.id]!=null){v.space_sp=FPDEMO_SP[e.id];}
-    out.push({eid:e.id,tag:e.tag,name:e.name,building:e.building||'Other',space:v.space,sp:v.space_sp,occ:v.occ,ts:e.ts,ctl:true});
+    const run=typeof eqFanOn==='function'?eqFanOn(Object.assign({},e,{v})):null;
+    const ht=(v.hw_vlv||0)>10||(v.htg||0)>10, cl=(v.chw_vlv||0)>10||(v.clg||0)>10;
+    out.push({eid:e.id,tag:e.tag,name:e.name,building:e.building||'Other',space:v.space,sp:v.space_sp,occ:v.occ,ts:e.ts,ctl:true,run:e.ts?run:null,mode:ht&&!cl?'heat':cl&&!ht?'cool':null});
   });
   (typeof ahuVals==='function'?ahuVals():[]).forEach(a=>{
-    const v=a.v||{};out.push({eid:'ahu.'+a.dev,tag:a.tag,name:a.name,building:a.building||'Clubhouse',space:v.space,sp:null,occ:v.occ,ts:a.ts,ctl:false});
+    const v=a.v||{},ht=(v.hw_vlv||0)>10,cl=(v.chw_vlv||0)>10;
+    out.push({eid:'ahu.'+a.dev,dev:a.dev,tag:a.tag,name:a.name,building:a.building||'Clubhouse',space:v.space,sp:null,occ:v.occ,ts:a.ts,ctl:false,ahu:true,
+      run:a.ts||PLMODE==='demo'?(typeof ahuOn==='function'?ahuOn(v):null):null,mode:a.mz?null:(ht&&!cl?'heat':cl&&!ht?'cool':null),oa:v.oa_dmp});
   });
   return out;
 }
@@ -85,7 +106,8 @@ function fpDraw(){
   const blds=[...new Set(lv.map(l=>l.building))];
   let h='<div class="fpbar">'+
     '<div class="ctlseg"><button class="'+(FPMODE==='plan'?'sel':'')+'" onclick="FPMODE=\'plan\';fpDraw()">Floor plan</button><button class="'+(FPMODE==='list'?'sel':'')+'" onclick="FPMODE=\'list\';FPEDIT=false;fpDraw()">List</button></div>'+
-    (ed&&FPMODE==='plan'?'<button class="btn-2'+(FPEDIT?' on':'')+'" onclick="FPEDIT=!FPEDIT;fpDraw()">'+(FPEDIT?'Done arranging':'Arrange')+'</button>':'')+
+    (FPMODE==='plan'?'<div class="ctlseg">'+[['rooms','Rooms'],['heat','Heat map'],['pins','Pins']].map(([k,l])=>'<button class="'+(FPLAYER===k?'sel':'')+'" onclick="fpLayer(\''+k+'\')">'+l+'</button>').join('')+'</div>':'')+
+    (ed&&FPMODE==='plan'?'<button class="btn-2'+(FPEDIT?' on':'')+'" onclick="FPEDIT=!FPEDIT;FPDRAW=null;fpDraw()">'+(FPEDIT?'Done arranging':'Arrange')+'</button>':'')+
     fpRemoteNote()+'</div>';
   if(FPMODE==='list'){b.innerHTML=h+fpListHtml();return}
   if(!lv.length){
@@ -96,18 +118,94 @@ function fpDraw(){
   if(blds.length>1)h+='<div class="fpbar"><select aria-label="Building" onchange="const l=FP.levels.find(x=>x.building===this.value);FPLV=l&&l.id;fpDraw()">'+blds.map(x=>'<option'+(cur&&cur.building===x?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select></div>';
   h+='<div class="fplv">'+lv.filter(l=>!cur||l.building===cur.building).map(l=>'<div class="'+(l.id===FPLV?'on':'')+'" onclick="FPLV='+l.id+';fpDraw()">'+esc(l.name)+'</div>').join('')+
     (ed&&FPEDIT?'<div onclick="fpLevelSheet()">+ Level</div>':'')+'</div>';
-  h+='<div class="fpstage'+(cur&&cur.has_image?'':' grid')+(FPEDIT?' edit':'')+'" id="fpStage">'+(cur&&cur.has_image?'<img id="fpImg" alt="">':'')+'<div id="fpPins"></div></div>';
+  h+='<div class="fpsum" id="fpSum">'+fpSumHtml()+'</div>';
+  if(FPDRAW)h+='<div class="fpdrawbar"><span>Tracing '+esc((fpZones().find(z=>z.eid===FPDRAW)||{}).tag||'')+': tap each corner of the room.</span><span id="fpDN">'+FPDPTS.length+' points</span>'+
+    '<button class="btn-2" onclick="FPDPTS.pop();fpRooms()">Undo</button><button class="btn" onclick="fpDrawDone()">Finish</button><button class="btn-2" onclick="FPDRAW=null;FPDPTS=[];fpDraw()">Cancel</button></div>';
+  h+='<div class="fpstage'+(cur&&cur.has_image?'':' grid')+(FPEDIT?' edit':'')+(FPDRAW?' drawing':'')+'" id="fpStage">'+(cur&&cur.has_image?'<img id="fpImg" alt="">':'')+
+    '<canvas class="fpheat" id="fpHeat"></canvas><svg class="fprooms" id="fpRooms" viewBox="0 0 100 100" preserveAspectRatio="none"></svg><div id="fpPins"></div></div>';
   h+='<div class="fpleg"><span><i style="background:#1e4f9a"></i>3°+ under</span><span><i style="background:#2b6cb0"></i>Under</span><span><i style="background:#1F7A56"></i>At setpoint</span><span><i style="background:#c97a12"></i>Over</span><span><i style="background:#B8322A"></i>3°+ over</span><span><i style="background:#5d6b7d"></i>No reading</span></div>';
   if(FPEDIT&&cur){
     const placed=new Set(FP.pins.map(p=>p.eid)),left=fpZones().filter(z=>!placed.has(z.eid));
     h+='<div class="panel"><div class="eyebrow">Not on a plan yet · tap to drop on '+esc(cur.name)+'</div><div class="fptray">'+
       (left.length?left.map(z=>'<span onclick="fpDrop(\''+z.eid+'\')">'+esc(z.tag)+' · '+esc(z.name)+'</span>').join(''):'<span class="dim" style="border:0;background:none;cursor:default">Every zone is placed.</span>')+'</div>'+
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn-2" onclick="fpLevelSheet('+cur.id+')">Edit this level</button><button class="btn-2" onclick="fpLevelSheet()">Add a level</button></div>'+
-      '<div class="dim" style="font-size:12.5px;margin-top:8px">Drag a pin to move it. The red x takes it off the plan.</div></div>';
+      '<div class="dim" style="font-size:12.5px;margin-top:8px">Drag a pin to move it. Tap a pin to rename it or trace its room outline, so the room fills with its temperature color like the Compass graphic. The red x takes it off the plan.</div></div>';
   }
   b.innerHTML=h;
   if(cur&&cur.has_image)fpImg(cur);
   fpPins();
+  const st=$('fpStage');if(st){st.addEventListener('click',fpStageClick);try{(fpDraw.ro=fpDraw.ro||new ResizeObserver(()=>fpHeat())).observe(st)}catch(e){}}
+}
+function fpLayer(k){FPLAYER=k;try{localStorage.setItem('ciq_fp_layer',k)}catch(e){}fpDraw()}
+function fpSumHtml(){
+  const pinned=new Set(FP.pins.filter(p=>p.level_id===FPLV).map(p=>p.eid));
+  const zs=fpZones().filter(z=>pinned.has(z.eid)),t=zs.filter(z=>!fpBad(z.space)).map(z=>z.space);
+  const avg=t.length?t.reduce((a,b)=>a+b,0)/t.length:null,c=k=>zs.filter(z=>fpCls(z)===k).length;
+  const V=typeof plView==='function'?(()=>{try{return plView()}catch(e){return {}}})():{};
+  return '<div><b>'+(V.oaDb==null?'--':Math.round(V.oaDb)+'°')+'</b><span>Outside</span></div>'+
+    '<div><b>'+(avg==null?'--':avg.toFixed(1)+'°')+'</b><span>Average space</span></div>'+
+    '<div><b style="color:var(--mint)">'+c('ok')+'</b><span>At setpoint</span></div>'+
+    '<div><b style="color:'+(c('hot')+c('warm')?'var(--rose)':'var(--text)')+'">'+(c('hot')+c('warm'))+'</b><span>Warm</span></div>'+
+    '<div><b style="color:'+(c('cold')+c('cool')?'#2b6cb0':'var(--text)')+'">'+(c('cold')+c('cool'))+'</b><span>Cool</span></div>'+
+    '<div><b>'+zs.filter(z=>z.run).length+'/'+zs.length+'</b><span>Fans running</span></div>';
+}
+/* Room fills: polygons traced over the plan, filled by temperature. */
+function fpRooms(){
+  const svg=$('fpRooms');if(!svg)return;
+  const Z=Object.fromEntries(fpZones().map(z=>[z.eid,z]));
+  let h='';
+  if(FPLAYER==='rooms'||FPEDIT)FP.pins.filter(p=>p.level_id===FPLV&&p.shape&&Z[p.eid]).forEach(p=>{
+    const c=fpCls(Z[p.eid]);
+    h+='<polygon class="'+c+'" points="'+p.shape.map(q=>(q[0]*100).toFixed(2)+','+(q[1]*100).toFixed(2)).join(' ')+'" fill="'+FP_COL[c]+'" fill-opacity="'+(c==='nd'?.25:.42)+'"/>';
+  });
+  if(FPDRAW&&FPDPTS.length){
+    const pts=FPDPTS.map(q=>(q[0]*100).toFixed(2)+','+(q[1]*100).toFixed(2)).join(' ');
+    h+=(FPDPTS.length>2?'<polygon class="draft" points="'+pts+'"/>':'<polyline class="draft" fill="none" points="'+pts+'"/>');
+    h+=FPDPTS.map(q=>'<circle cx="'+(q[0]*100).toFixed(2)+'" cy="'+(q[1]*100).toFixed(2)+'" r=".9"/>').join('');
+  }
+  svg.innerHTML=h;
+  const n=$('fpDN');if(n)n.textContent=FPDPTS.length+' points';
+}
+/* Heat map: a soft glow of each zone's color, for plans without outlines. */
+function fpHeat(){
+  const cv=$('fpHeat'),st=$('fpStage');if(!cv||!st)return;
+  const r=st.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
+  cv.width=Math.max(1,Math.round(r.width*dpr));cv.height=Math.max(1,Math.round(r.height*dpr));
+  const g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);
+  if(FPLAYER!=='heat')return;
+  const Z=Object.fromEntries(fpZones().map(z=>[z.eid,z])),R=Math.max(cv.width,cv.height)*.16;
+  FP.pins.filter(p=>p.level_id===FPLV&&Z[p.eid]).forEach(p=>{
+    const z=Z[p.eid],c=fpCls(z);if(c==='nd')return;
+    const x=p.x*cv.width,y=p.y*cv.height,hex=FP_COL[c],rgb=[1,3,5].map(i=>parseInt(hex.substr(i,2),16)).join(',');
+    const gr=g.createRadialGradient(x,y,0,x,y,R);gr.addColorStop(0,'rgba('+rgb+',.95)');gr.addColorStop(.5,'rgba('+rgb+',.45)');gr.addColorStop(1,'rgba('+rgb+',0)');
+    g.fillStyle=gr;g.fillRect(x-R,y-R,R*2,R*2);
+  });
+}
+function fpStageClick(ev){
+  if(!FPDRAW)return;
+  const r=$('fpStage').getBoundingClientRect();
+  FPDPTS.push([Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height))]);
+  fpRooms();
+}
+async function fpDrawDone(){
+  if(FPDPTS.length<3){toast('Tap at least 3 corners');return}
+  const p=FP.pins.find(x=>x.eid===FPDRAW);if(!p)return;
+  const shape=FPDPTS.slice();FPDRAW=null;FPDPTS=[];
+  await fpSavePins([{eid:p.eid,level_id:p.level_id,x:p.x,y:p.y,shape}]);
+}
+function fpPinSheet(eid){
+  const p=FP.pins.find(x=>x.eid===eid),z=fpZones().find(x=>x.eid===eid);if(!p||!z)return;
+  sheet(z.tag+' on the plan',z.name,
+    '<label class="fl">Label on the plan</label><input id="fpLb" maxlength="40" value="'+esc(p.label||'')+'" placeholder="'+esc(z.tag)+'">'+
+    '<button class="btn full" style="margin-top:10px" onclick="fpLabelSave(\''+eid+'\')">Save label</button>'+
+    '<div class="eyebrow" style="margin-top:16px">Room outline</div><div class="dim" style="font-size:13px;margin-bottom:8px">'+(p.shape?'Outline traced ('+p.shape.length+' corners).':'No outline yet. Trace the room so it fills with its temperature color.')+'</div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="closeSheet();FPDRAW=\''+eid+'\';FPDPTS=[];FPLAYER=\'rooms\';fpDraw()">'+(p.shape?'Trace again':'Trace the room')+'</button>'+
+    (p.shape?'<button class="btn-2" onclick="closeSheet();fpSavePins([{eid:\''+eid+'\',level_id:'+p.level_id+',x:'+p.x+',y:'+p.y+',shape:null}])">Remove outline</button>':'')+
+    '<button class="btn-2" onclick="closeSheet();fpOpen(\''+eid+'\')">Open '+(z.ahu?'controls':'setpoint')+'</button></div>');
+}
+async function fpLabelSave(eid){
+  const p=FP.pins.find(x=>x.eid===eid);if(!p)return;
+  const lb=$('fpLb')?$('fpLb').value.trim():'';closeSheet();await fpSavePins([{eid,level_id:p.level_id,x:p.x,y:p.y,label:lb}]);
 }
 function fpRemoteNote(){
   if(PLMODE==='demo')return '<span class="dim" style="font-size:12.5px">Demo: setpoint changes move the simulation only.</span>';
@@ -129,9 +227,15 @@ function fpPins(){
   box.innerHTML=FP.pins.filter(p=>p.level_id===FPLV&&Z[p.eid]).map(p=>{
     const z=Z[p.eid];
     return '<div class="fppin '+fpCls(z)+(fpPend(z.eid)?' pend':'')+'" id="fpp-'+fpId(z.eid)+'" data-eid="'+z.eid+'" style="left:'+(p.x*100).toFixed(2)+'%;top:'+(p.y*100).toFixed(2)+'%">'+
-      '<div class="b">'+fpT(z.space)+'<small>'+(z.sp!=null?'SP '+(+z.sp).toFixed(1)+'°':z.ctl?'SP --':'AHU')+'</small></div><div class="n">'+esc(p.label||z.tag)+'</div><span class="x" title="Take off the plan">✕</span></div>';
+      '<div class="b">'+fpPinInner(z)+'</div><div class="n">'+esc(p.label||z.tag)+'</div><span class="x" title="Take off the plan">✕</span></div>';
   }).join('');
   box.querySelectorAll('.fppin').forEach(fpWire);
+  fpRooms();fpHeat();
+}
+function fpPinInner(z){
+  return fpT(z.space)+'<small>'+(z.sp!=null?'SP '+(+z.sp).toFixed(1)+'°':z.ahu?(z.oa!=null?'OA '+Math.round(z.oa)+'%':'AHU'):z.ctl?'SP --':'')+'</small>'+
+    (z.run!=null?'<span class="ic'+(z.run?' run':'')+'" title="Fan '+(z.run?'running':'off')+'">'+FP_FAN+'</span>':'')+
+    (z.mode?'<span class="md '+z.mode+'" title="'+(z.mode==='heat'?'Heating':'Cooling')+'">'+(z.mode==='heat'?'🔥':'❄')+'</span>':'');
 }
 const fpId=e=>e.replace(/[^\w]/g,'_');
 function fpRefresh(){
@@ -141,15 +245,16 @@ function fpRefresh(){
   document.querySelectorAll('#fpPins .fppin').forEach(el=>{
     const z=Z[el.dataset.eid];if(!z||el.classList.contains('drag'))return;
     el.className='fppin '+fpCls(z)+(fpPend(z.eid)?' pend':'');
-    el.querySelector('.b').innerHTML=fpT(z.space)+'<small>'+(z.sp!=null?'SP '+(+z.sp).toFixed(1)+'°':z.ctl?'SP --':'AHU')+'</small>';
+    el.querySelector('.b').innerHTML=fpPinInner(z);
   });
+  fpRooms();fpHeat();const sm=$('fpSum');if(sm)sm.innerHTML=fpSumHtml();
   const s=$('fpSheetVals');if(s)fpSheetVals(s.dataset.eid);
 }
 function fpListHtml(){
   const zs=fpZones(),blds=[...new Set(zs.map(z=>z.building))];
   return '<div id="fpList">'+blds.map(b=>'<div class="panel"><div class="eyebrow">'+esc(b)+'</div><div class="fplist">'+zs.filter(z=>z.building===b).map(z=>{
     const c=fpCls(z),col={ok:'#1F7A56',cool:'#2b6cb0',cold:'#1e4f9a',warm:'#c97a12',hot:'#B8322A',nd:'#5d6b7d'}[c];
-    return '<div class="r" onclick="fpOpen(\''+z.eid+'\')"><div><div class="t">'+esc(z.tag)+' · '+esc(z.name)+'</div><div class="s">'+(z.ctl?(z.sp!=null?'Setpoint '+(+z.sp).toFixed(1)+'°F':'No setpoint reading'):'Air handler, read only')+(fpPend(z.eid)?' · change pending':'')+'</div></div>'+
+    return '<div class="r" onclick="fpOpen(\''+z.eid+'\')"><div><div class="t">'+esc(z.tag)+' · '+esc(z.name)+'</div><div class="s">'+(z.ctl?(z.sp!=null?'Setpoint '+(+z.sp).toFixed(1)+'°F':'No setpoint reading'):'Air handler · tap for OA damper and setpoints')+(z.run!=null?' · fan '+(z.run?'running':'off'):'')+(fpPend(z.eid)?' · change pending':'')+'</div></div>'+
       '<span class="fpdot" style="background:'+col+'"></span><b>'+fpT(z.space)+'</b></div>';
   }).join('')+'</div></div>').join('')+'</div>';
 }
@@ -157,6 +262,7 @@ function fpListHtml(){
 /* ---------- setpoint sheet ---------- */
 function fpOpen(eid){
   const z=fpZones().find(x=>x.eid===eid);if(!z)return;
+  if(z.ahu&&typeof ahuOpen==='function'){ahuOpen(z.dev);return}
   const c=fpCtl(eid), demo=PLMODE==='demo', lim=(FPZ&&FPZ.zone_limits)||[62,80];
   const canW=ME&&['admin','manager','tech'].includes(ME.role);
   let why='';
@@ -222,7 +328,7 @@ function fpWire(el){
     if(FPEDIT&&down&&moved){el.classList.remove('drag');fpSavePins([{eid:el.dataset.eid,level_id:FPLV,x:parseFloat(el.style.left)/100,y:parseFloat(el.style.top)/100}])}
     down=false;
   });
-  el.addEventListener('click',()=>{if(!FPEDIT)fpOpen(el.dataset.eid)});
+  el.addEventListener('click',ev=>{ev.stopPropagation();if(FPDRAW)return;if(!FPEDIT)fpOpen(el.dataset.eid);else if(!moved)fpPinSheet(el.dataset.eid)});
 }
 function fpDrop(eid){
   const n=FP.pins.filter(p=>p.level_id===FPLV).length;

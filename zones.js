@@ -9,6 +9,7 @@
  * zone.<dev>, ahu.<dev>) and a position as a fraction of the picture.
  */
 const { db } = require('./db');
+const clamp01 = v => Math.max(0, Math.min(1, +v));
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS zone_levels (
@@ -20,11 +21,23 @@ CREATE TABLE IF NOT EXISTS zone_pins (
   label TEXT, updated_by TEXT, updated_at TEXT);
 `);
 
+// Room outlines (added 12/3): a pin can carry a polygon traced over the plan,
+// filled with the zone's temperature color like an Alerton floor graphic.
+try { db.exec('ALTER TABLE zone_pins ADD COLUMN shape TEXT'); } catch (e) { /* already there */ }
+
 const iso = () => new Date().toISOString();
+function cleanShape(v) {
+  if (v === null) return '';
+  if (!Array.isArray(v)) return undefined;
+  const pts = v.slice(0, 60).filter(p => Array.isArray(p) && p.length === 2 && isFinite(p[0]) && isFinite(p[1]))
+    .map(p => [Math.round(clamp01(p[0]) * 10000) / 10000, Math.round(clamp01(p[1]) * 10000) / 10000]);
+  return pts.length >= 3 ? JSON.stringify(pts) : '';
+}
+const PIN_SQL = 'SELECT eid, level_id, x, y, label, shape FROM zone_pins';
+const pinsOut = () => db.prepare(PIN_SQL).all().map(p => Object.assign(p, { shape: p.shape ? JSON.parse(p.shape) : null }));
 const MGR = ['admin', 'manager'];
 const EID_RE = /^(fcu|zone|ahu|ef|ref)\.[\w-]+$/;
 const IMG_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
-const clamp01 = v => Math.max(0, Math.min(1, +v));
 
 function levels() {
   return db.prepare('SELECT id, building, name, sort, img_w, img_h, image IS NOT NULL AND image<>\'\' has_image, updated_at FROM zone_levels ORDER BY building, sort, id').all()
@@ -36,7 +49,7 @@ function mount(app, auth) {
 
   app.get('/api/zones/plan', auth, (req, res) => {
     if (!see(req)) return res.status(403).json({ error: 'Not available for department staff' });
-    res.json({ levels: levels(), pins: db.prepare('SELECT eid, level_id, x, y, label FROM zone_pins').all(), can_edit: MGR.includes(req.user.role) });
+    res.json({ levels: levels(), pins: pinsOut(), can_edit: MGR.includes(req.user.role) });
   });
 
   // Plan pictures are sent separately and cached by the phone (data changes
@@ -81,6 +94,8 @@ function mount(app, auth) {
     const pins = Array.isArray((req.body || {}).pins) ? req.body.pins.slice(0, 300) : [];
     const up = db.prepare(`INSERT INTO zone_pins (eid, level_id, x, y, label, updated_by, updated_at) VALUES (?,?,?,?,?,?,?)
       ON CONFLICT(eid) DO UPDATE SET level_id=excluded.level_id, x=excluded.x, y=excluded.y, label=COALESCE(excluded.label, label), updated_by=excluded.updated_by, updated_at=excluded.updated_at`);
+    const upShape = db.prepare('UPDATE zone_pins SET shape=? WHERE eid=?');
+    const upLabel = db.prepare('UPDATE zone_pins SET label=? WHERE eid=?');
     const del = db.prepare('DELETE FROM zone_pins WHERE eid=?');
     const lvl = new Set(db.prepare('SELECT id FROM zone_levels').all().map(r => r.id));
     db.transaction(() => {
@@ -89,9 +104,11 @@ function mount(app, auth) {
         if (p.level_id == null) { del.run(p.eid); continue; }
         if (!lvl.has(+p.level_id)) continue;
         up.run(p.eid, +p.level_id, clamp01(p.x), clamp01(p.y), p.label ? String(p.label).slice(0, 40) : null, req.user.name, iso());
+        const sh = cleanShape(p.shape); if (sh !== undefined) upShape.run(sh || null, p.eid);
+        if (p.label === '') upLabel.run(null, p.eid);
       }
     })();
-    res.json({ pins: db.prepare('SELECT eid, level_id, x, y, label FROM zone_pins').all() });
+    res.json({ pins: pinsOut() });
   });
 }
 

@@ -90,6 +90,20 @@ function plEqRules(V){
   });
   return out;
 }
+/* One running test for every fan on the Air side, used by the cards, the
+   drawings and the counts so they always agree. A proof point wins; with no
+   proof point the command decides; with neither, airflow evidence (supply air
+   well off the room, or a valve working) or an occupied schedule. */
+function eqFanOn(e){
+  const x=(e&&e.v)||{};
+  if(e.kind==='ef'){if(x.status!=null&&x.status>=1)return true;if(x.status!=null)return false;return x.cmd!=null?x.cmd>=1:false}
+  if(x.fan_status!=null&&x.fan_status>=1)return true;
+  if(x.fan_status!=null)return false;
+  if(x.fan_cmd!=null)return x.fan_cmd>=1;
+  if(x.sat!=null&&x.space!=null&&Math.abs(x.sat-x.space)>5)return true;
+  if((x.chw_vlv||0)>5||(x.hw_vlv||0)>5||(x.clg||0)>5||(x.htg||0)>5)return true;
+  return e.kind==='fcu'&&x.occ!=null&&x.occ>=1;
+}
 function eqState(e,A){
   const mine=A.filter(a=>String(a.rule||'').startsWith(e.id+'.'));
   if(mine.some(a=>a.level==='critical')) return 'bad';
@@ -97,8 +111,7 @@ function eqState(e,A){
   if(!e.ts) return 'none';
   const x=e.v;
   if(e.kind==='ref') return 'run';
-  if(e.kind==='ef') return x.status===1?'run':x.cmd===0?'off':'run';
-  if(e.kind==='fcu') return x.fan_status===1?'run':x.fan_status===0?'off':'run';
+  if(e.kind==='ef'||e.kind==='fcu') return eqFanOn(e)?'run':(x.status==null&&x.cmd==null&&x.fan_status==null&&x.fan_cmd==null&&e.kind==='ef')?'none':'off';
   return 'run';
 }
 
@@ -137,7 +150,7 @@ function eqSvg(e,big){
   const id=(big?'b':'c')+'-'+e.id.replace(/[^\w]/g,'_'), x=e.v||{};
   let s='<svg viewBox="0 0 260 110" aria-hidden="true">'+EQG;
   if(e.kind==='fcu'){
-    const on=x.fan_status===1, cw=(x.chw_vlv||0)/100, hw=(x.hw_vlv||0)/100;
+    const on=eqFanOn(e), cw=(x.chw_vlv||0)/100, hw=(x.hw_vlv||0)/100;
     // return grille, cabinet
     s+='<rect x="8" y="24" width="214" height="66" rx="7" fill="url(#eqMetal)" stroke="#5d7aa3"/>';
     s+='<rect x="8" y="24" width="214" height="9" rx="4" fill="#4d70a0" opacity=".6"/>';
@@ -160,7 +173,7 @@ function eqSvg(e,big){
     s+='<text x="237" y="22" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">'+(x.sat==null?'--':plF(x.sat,0)+'°')+'</text>';
     s+='<text x="237" y="100" text-anchor="middle" font-size="8.5" fill="#a9bdd6">SUPPLY</text>';
   }else if(e.kind==='ef'){
-    const on=x.status===1, alarm=x.cmd===1&&x.status===0;
+    const on=eqFanOn(e), alarm=x.cmd===1&&x.status===0;
     s+='<rect x="0" y="92" width="260" height="18" fill="#2a3e5c"/><line x1="0" y1="92" x2="260" y2="92" stroke="#5d7aa3"/>';
     s+='<path d="M86 92 L94 70 L166 70 L174 92 Z" fill="url(#eqMetal2)" stroke="#7f9cc4"/>';
     s+='<path d="M80 70 Q130 22 180 70 Z" fill="url(#eqMetal)" stroke="#8DB8E0" stroke-width="1.5"/>';
