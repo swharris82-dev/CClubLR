@@ -137,14 +137,15 @@ function blrAgo(ts){return ts&&ts!=='demo'&&typeof plAgo==='function'?'Updated '
 
 /* ---------- views ---------- */
 function blrViewHtml(view){
-  return '<div id="blrBody">'+blrInner(view)+'</div>';
+  const b3=window.H3&&H3.on();
+  return (b3?'<div class="blr3">'+H3.holder('blr',view==='dhw'?'dhw':'heat',true)+'</div>':'')+'<div id="blrBody">'+blrInner(view)+'</div>';
 }
 function blrInner(view){
   const roles=id=>(PL&&PL.equip_roles&&PL.equip_roles[id])||[];
   if(view==='dhw'){
     const {v:x,ts,found}=blrVals('dhw');
     const tank=blrN(x.tank),low=tank!=null&&tank>20&&tank<110;
-    return '<div class="blrfig">'+blrDhwSvg(x)+'</div>'+
+    return (window.H3&&H3.on()?'':'<div class="blrfig">'+blrDhwSvg(x)+'</div>')+
       (low?'<div class="plalm"><h4>DHW tank at '+blrT(tank)+'</h4><p>Below 110°F. Check that a boiler is firing and the lead boiler is not locked out.</p></div>':'')+
       '<div class="blrcards">'+blrCard('Boiler 1'+(blrN(x.lead)===1?' (lead)':''),x,1)+blrCard('Boiler 2'+(blrN(x.lead)===2?' (lead)':''),x,2)+
       '<div class="blrc '+(low?'bad':tank==null?'':'idle')+'"><h4>Tank</h4><div class="st">'+(tank==null?'NO DATA':low?'LOW':'OK')+'</div><div class="rows">'+
@@ -155,7 +156,7 @@ function blrInner(view){
   }
   const H=blrVals('blr.heat'),C=blrVals('blr.commons'),x=H.v,c=C.v;
   const cerr=blrN(c.err),cbad=cerr!=null&&cerr>=1&&!(blrN(c.fire)>2);
-  return '<div class="blrfig">'+blrHeatSvg(x)+'</div>'+
+  return (window.H3&&H3.on()?'':'<div class="blrfig">'+blrHeatSvg(x)+'</div>')+
     '<div class="blrcards">'+blrCard('Boiler B-1',x,1)+blrCard('Boiler B-2',x,2)+
     '<div class="blrc '+(x.hws==null?'':'idle')+'"><h4>Heating loop</h4><div class="st">'+(x.hws==null?'NO DATA':blrT(blrN(x.hws))+' SUPPLY')+'</div><div class="rows">'+
       [['Supply',blrT(blrN(x.hws))],['Return',blrT(blrN(x.hwr))],['Setpoint',blrT(blrN(x.hws_sp))],['HW pump',blrOn(x.hw_pump)],['Outside air',blrT(blrN(x.oat))]].map(([l,v])=>'<div><span>'+l+'</span><b>'+v+'</b></div>').join('')+'</div></div></div>'+

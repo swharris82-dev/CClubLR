@@ -146,6 +146,7 @@ let PE=null,HEAT=false;try{localStorage.removeItem('ciq_heat')}catch(e){}
 function plantFx(){
   const fig=$('plFig'),svg=fig&&fig.querySelector('svg');
   if(PE&&PE.svg!==svg){PE.dispose();PE=null}
+  if(fig&&fig.classList.contains('pl3on')){if(PE){PE.dispose();PE=null}return}
   if(!svg||RM.matches)return;
   if(!PE){
     PE=new Engine(svg,fig);
@@ -261,7 +262,7 @@ closeSheet=function(){const r=_close.apply(this,arguments);if(zoomed&&!$('sheetB
 function tilt(fig){
   if(fig._tilt||!FINE.matches||RM.matches)return;fig._tilt=1;
   fig.parentElement.style.perspective='1600px';
-  fig.addEventListener('pointermove',e=>{if($('plWall'))return;const r=fig.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+  fig.addEventListener('pointermove',e=>{if($('plWall')||fig.classList.contains('pl3on'))return;const r=fig.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
     fig.classList.add('fx-tilt');fig.style.setProperty('--lx',(x*100)+'%');fig.style.setProperty('--ly',(y*100)+'%');
     fig.style.transform='rotateX('+((.5-y)*3.2).toFixed(2)+'deg) rotateY('+((x-.5)*4.4).toFixed(2)+'deg)';
     fig.style.boxShadow=((.5-x)*28).toFixed(0)+'px '+(18+(.5-y)*-16).toFixed(0)+'px 50px rgba(5,15,35,.35)';});

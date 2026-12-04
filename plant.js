@@ -285,19 +285,24 @@ function mount(app, auth) {
     res.json(status());
   });
 
-  // Trend: 5-minute averages for the asked points.
+  // Trend: averaged buckets for the asked points, up to the 90 days kept.
+  // offset=H returns the same window H hours earlier, with its timestamps
+  // moved forward H hours so it lines up under the current window
+  // (yesterday under today, last week under this week).
   app.get('/api/plant/trend', auth, (req, res) => {
     if (req.user.role === 'staff') return res.status(403).json({ error: 'Not available for department staff' });
-    const hours = Math.min(Math.max(parseInt(req.query.hours, 10) || 4, 1), 168);
+    const hours = Math.min(Math.max(parseInt(req.query.hours, 10) || 4, 1), 2160);
+    const offset = Math.min(Math.max(parseInt(req.query.offset, 10) || 0, 0), 2160);
     const keys = String(req.query.keys || '').split(',').filter(validKey).slice(0, 6);
     if (!keys.length) return res.json({ series: {} });
-    const bucket = hours > 24 ? 1800 : 300;
-    const since = iso(new Date(Date.now() - hours * 3600e3));
+    const bucket = hours <= 24 ? 300 : hours <= 168 ? 1800 : 7200;
+    const end = Date.now() - offset * 3600e3;
+    const since = iso(new Date(end - hours * 3600e3)), until = iso(new Date(end));
     const out = {};
     const q = db.prepare(`SELECT (CAST(strftime('%s', ts) AS INTEGER) / ${bucket}) * ${bucket} b, AVG(value) v
-                          FROM plant_readings WHERE key=? AND ts>=? AND value IS NOT NULL GROUP BY b ORDER BY b`);
-    for (const k of keys) out[k] = q.all(k, since).map(r => [r.b * 1000, Math.round(r.v * 10) / 10]);
-    res.json({ hours, series: out });
+                          FROM plant_readings WHERE key=? AND ts>=? AND ts<=? AND value IS NOT NULL GROUP BY b ORDER BY b`);
+    for (const k of keys) out[k] = q.all(k, since, until).map(r => [r.b * 1000 + offset * 3600e3, Math.round(r.v * 10) / 10]);
+    res.json({ hours, offset, bucket, series: out });
   });
 
   app.post('/api/plant/alarms/:id/ack', auth, (req, res) => {

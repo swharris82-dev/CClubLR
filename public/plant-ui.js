@@ -122,6 +122,73 @@ const PL_TRENDS={
   hw:{n:'Heating hot water',s:[['hws','HW supply','#d2452b'],['hwr','HW return','#e9a23b']]}
 };
 
+/* ================= trend history (12/4) =================
+   Every trend chart shares one time range: 4 hours, 24 hours, 7 days or 30
+   days. Under the first line a faint dashed line shows the period before
+   (yesterday, the week before, the month before) so a change stands out.
+   Live data comes from /api/plant/trend (90 days kept for the plant, 21 for
+   air side points). Demo mode builds the longer ranges from the simulated
+   day with a little day-to-day drift. */
+let PLRANGE=4;
+const PL_RANGES=[[4,'4 hrs'],[24,'24 hrs'],[168,'7 days'],[720,'30 days']];
+const PL_PREV={4:[24,'Same hours yesterday'],24:[24,'Yesterday'],168:[168,'Week before'],720:[720,'Month before']};
+(function(){const s=document.createElement('style');s.textContent=
+  '.plrange{display:inline-flex;border:1.5px solid var(--edge);border-radius:10px;overflow:hidden;flex:none}'+
+  '.plrange button{border:0;background:var(--panel);min-height:32px;padding:0 10px;font-weight:700;font-size:12.5px;color:var(--mid);cursor:pointer;border-left:1px solid var(--edge)}'+
+  '.plrange button:first-child{border-left:0}.plrange button.on{background:var(--ice);color:#fff}'+
+  '.plstats{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--dim);margin:2px 0 6px}.plstats b{color:var(--text);font-variant-numeric:tabular-nums}'+
+  '.pllegend .prev i{background:repeating-linear-gradient(90deg,var(--mid) 0 4px,transparent 4px 7px)!important;opacity:.7}';
+  document.head.appendChild(s)})();
+function plRangeHtml(fn){return '<span class="plrange" role="group" aria-label="Time range">'+PL_RANGES.map(([h,l])=>'<button class="'+(h===PLRANGE?'on':'')+'" data-h="'+h+'" onclick="plSetRange('+h+',\''+fn+'\')">'+l+'</button>').join('')+'</span>'}
+function plSetRange(h,fn){PLRANGE=h;document.querySelectorAll('.plrange button').forEach(b=>b.classList.toggle('on',+b.dataset.h===h));PLCH_KEY='';if(typeof window[fn]==='function')window[fn]()}
+/* Demo rows, one per simulated minute, stretched back over the range. */
+function plDemoRows(rows,minutes,endBack){
+  if(!rows||!rows.length)return[];
+  endBack=endBack||0;const lastT=rows[rows.length-1].t,day=rows.slice(-1440),n=day.length,step=Math.max(1,Math.round(minutes/360)),out=[];
+  const fixed=/vlv|dmp|chw$|^hw$|^oa$|fla|status|cmd|hz|sig|damper|gpm|flow/;
+  for(let m=minutes-1+endBack;m>=endBack;m-=step){
+    const src=day[n-1-(m%n)],d=Math.floor(m/1440),drift=m<n?0:Math.sin(d*1.7)*1.3+Math.sin(d*.53+1)*.9,o={t:lastT-m};
+    for(const k in src)if(k!=='t'&&typeof src[k]==='number')o[k]=src[k]+(fixed.test(k)?0:drift);
+    out.push(o);
+  }
+  return out;
+}
+/* axis and tooltip label for an x value: plant minutes in demo, epoch ms live */
+function plTLab(x,full){
+  if(PLMODE==='demo'){
+    if(PLRANGE<=24&&!full)return plClock(x);
+    const last=PLSIM?PLSIM.t:x,day=Math.floor(x/1440)-Math.floor(last/1440),dt=new Date(Date.now()+day*864e5);
+    return dt.toLocaleDateString([],{weekday:'short',month:'numeric',day:'numeric'})+(full||PLRANGE<=24?' '+plClock(x):'');
+  }
+  const d=new Date(x);if(PLRANGE<=24&&!full)return d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  return d.toLocaleDateString([],{weekday:'short',month:'numeric',day:'numeric'})+(full?' '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'');
+}
+/* keys: [[key, serverKey, scale]]; rows: demo history. Returns
+   {series:{key:[[x,v]]}, prev:[[x,v]] for the first key, prevName}. */
+async function plTrendData(keys,rows,filt){
+  const H=PLRANGE,off=PL_PREV[H][0],out={series:{},prev:[],prevName:PL_PREV[H][1]},ok=p=>p[1]!=null&&!isNaN(p[1])&&(!filt||filt(p[1]));
+  if(PLMODE==='demo'){
+    const cur=plDemoRows(rows,H*60,0),pv=plDemoRows(rows,H*60,off*60);
+    keys.forEach(([k])=>out.series[k]=cur.map(r=>[r.t,r[k]]).filter(ok));
+    if(keys[0])out.prev=pv.map(r=>[r.t+off*60,r[keys[0][0]]]).filter(ok);
+    return out;
+  }
+  const q=keys.map(k=>k[1]).join(',');
+  try{const[r,p]=await Promise.all([api('/plant/trend?hours='+H+'&keys='+q),api('/plant/trend?hours='+H+'&offset='+off+'&keys='+encodeURIComponent(keys[0][1])).catch(()=>({series:{}}))]);
+    keys.forEach(([k,sk,sc])=>out.series[k]=(r.series[sk]||[]).map(([x,v])=>[x,sc?v*sc:v]).filter(ok));
+    out.prev=((p.series||{})[keys[0][1]]||[]).map(([x,v])=>[x,keys[0][2]?v*keys[0][2]:v]).filter(ok);
+  }catch(e){}
+  return out;
+}
+function plStatsHtml(S,series){
+  return S.map(([k,n])=>{const s=series[k]||[];if(!s.length)return'';let lo=1e9,hi=-1e9,sum=0;s.forEach(p=>{lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1]);sum+=p[1]});
+    return '<span>'+esc(n)+' <b>'+lo.toFixed(1)+'</b> low · <b>'+(sum/s.length).toFixed(1)+'</b> avg · <b>'+hi.toFixed(1)+'</b> high</span>'}).join('');
+}
+function plPrevLine(prev,X,Y,x0,x1){
+  const s=prev.filter(p=>p[0]>=x0&&p[0]<=x1);if(s.length<2)return'';
+  return '<polyline fill="none" stroke="var(--mid)" stroke-opacity=".55" stroke-width="1.8" stroke-dasharray="5 4" points="'+s.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')+'"/>';
+}
+
 /* ================= helpers ================= */
 const plClamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const plR=s=>(Math.random()-.5)*s;
@@ -605,10 +672,12 @@ function drawPlant(){
     '<select aria-label="Speed" onchange="PLSPEED=+this.value">'+[[1,'1 min/sec'],[5,'5 min/sec'],[15,'15 min/sec']].map(([v,l])=>'<option value="'+v+'"'+(v===PLSPEED?' selected':'')+'>'+l+'</option>').join('')+'</select>'+
     '<button class="btn-2" id="plPauseB" onclick="PLPAUSE=!PLPAUSE;this.textContent=PLPAUSE?\'Resume\':\'Pause\'">'+(PLPAUSE?'Resume':'Pause')+'</button>'+
     (PL&&PL.live?'<button class="btn-2" onclick="plSetMode(\'live\')">Back to live</button>':'');
+  if(PLVIEW==='plant'&&window.H3)h+=H3.toggleHtml();
   h+='</div>';
   if(PLMODE==='demo')h+='<div class="note" style="background:#FBF1DC;color:#6B4A00"><b>Simulated data</b><span id="plScenNote">'+esc(PL_SCEN.find(s=>s[0]===PLSCEN)[2])+'</span> '+(PL&&PL.live?'':(PL&&PL.last_ts?'<b style="display:block;margin-top:4px">The plant gateway last sent data '+esc(plAgo(PL.last_ts))+' ('+esc(new Date(PL.last_ts).toLocaleString())+'). Check that the HVAC PC is on and the Clubhouse IQ Gateway task is running. This screen shows the demo until it reports again.</b>':'No gateway is sending plant data yet, so this screen runs a demo of the club\'s plant.'))+'</div>';
   if(PLVIEW==='plant'){
-    h+='<div class="plfig" id="plFig">'+plSvg()+'</div><div class="plhint">Swipe the drawing sideways to see the whole plant.</div>'+
+    const p3=window.H3&&H3.plantOn();
+    h+='<div class="plfig'+(p3?' pl3on':'')+'" id="plFig">'+(p3?H3.holder('plant',null,true):'')+plSvg()+'</div><div class="plhint">Swipe the drawing sideways to see the whole plant.</div>'+
       '<div class="panel"><div class="eyebrow">Active alarms <span id="plAlmN"></span></div><div id="plAlm"></div></div>'+
       (typeof ahuStripHtml==='function'?ahuStripHtml():'')+
       '<div class="panel"><div class="eyebrow">Readings</div><div class="pltiles" id="plTiles"></div></div>'+
@@ -624,9 +693,9 @@ function drawPlant(){
   }else if(typeof eqViewHtml==='function'&&['fcus','efs','refs','zones','bas'].includes(PLVIEW)){
     h+=eqViewHtml(PLVIEW);
   }else if(PLVIEW==='trends'){
-    h+='<div class="panel"><div class="plbar" style="justify-content:space-between"><div class="eyebrow" style="margin:0">Last 4 hours</div>'+
+    h+='<div class="panel"><div class="plbar" style="justify-content:space-between">'+plRangeHtml('plChart')+
       '<select aria-label="Trend" onchange="PLTREND=this.value;plChart()">'+Object.entries(PL_TRENDS).map(([k,t])=>'<option value="'+k+'"'+(k===PLTREND?' selected':'')+'>'+t.n+'</option>').join('')+'</select></div>'+
-      '<div class="pllegend" id="plLeg"></div><div class="plchart" id="plChartBox"><svg id="plChart"></svg></div></div>';
+      '<div class="pllegend" id="plLeg"></div><div class="plstats" id="plStats"></div><div class="plchart" id="plChartBox"><svg id="plChart"></svg></div></div>';
   }else if(PLVIEW==='faults'){
     h+='<div class="panel"><input type="search" placeholder="Search a panel message, like flow switch" value="'+esc(PLFQ)+'" oninput="PLFQ=this.value;plFaults()" aria-label="Search York faults">'+
       '<div id="plFaults" style="margin-top:8px"></div><div class="dim" style="font-size:12.5px;margin-top:8px">Summarized from York forms 160.54-M1 and the Style H OptiView operation manual. Check the manual for your software version before acting.</div></div>';
@@ -651,7 +720,7 @@ function plRefresh(){
   if(PLVIEW==='floors'&&typeof fpRefresh==='function')fpRefresh();
   if((PLVIEW==='boilers'||PLVIEW==='dhw')&&typeof blrRefresh==='function')blrRefresh();
   if(typeof eqRefresh==='function'&&['fcus','efs','refs','zones'].includes(PLVIEW))eqRefresh(PLVIEW,A);
-  if(PLVIEW==='trends'&&PLMODE==='demo'&&!(document.querySelector('.pltip')&&document.querySelector('.pltip').style.display==='block'))plChart();
+  if(PLVIEW==='trends'&&PLMODE==='demo'&&PLRANGE<=24&&!(document.querySelector('.pltip')&&document.querySelector('.pltip').style.display==='block'))plChart();
 }
 function plAlarmCards(A){
   $('plAlmN').textContent=A.length?'· '+A.length:'';
@@ -746,27 +815,28 @@ async function plChart(){
   const svg=$('plChart');if(!svg)return;
   const t=PL_TRENDS[PLTREND];$('plLeg').innerHTML=t.s.map(([,n,c])=>'<span><i style="background:'+c+'"></i>'+n+'</span>').join('');
   let series={};
-  if(PLMODE==='demo'){const d=PLHIST.slice(-240);t.s.forEach(([k])=>series[k]=d.map((r,i)=>[i,r[k]]).filter(p=>p[1]!=null));series._lab=i=>d[i]?plClock(d[i].t):''}
-  else{
-    const keys=t.s.map(s=>s[0]==='tower_sig_hz'?'tower_signal':s[0]==='chwr'?'chwr':s[0]);
-    try{const r=await api('/plant/trend?hours=4&keys='+keys.join(','));t.s.forEach(([k])=>{const src=k==='tower_sig_hz'?'tower_signal':k;series[k]=(r.series[src]||[]).map(([ts,v])=>[ts,k==='tower_sig_hz'?v*.6:v])})}catch(e){}
-    series._lab=ts=>plTime(ts);
-  }
+  const TD=await plTrendData(t.s.map(([k])=>k==='tower_sig_hz'?[k,'tower_signal',.6]:[k,k]),PLHIST);
+  if(!$('plChart'))return;
+  series=TD.series;series._lab=x=>plTLab(x);series._full=x=>plTLab(x,1);
+  $('plLeg').innerHTML+=(TD.prev.length>1?'<span class="prev"><i></i>'+esc(t.s[0][1])+', '+esc(TD.prevName.toLowerCase())+'</span>':'');
+  if($('plStats'))$('plStats').innerHTML=plStatsHtml(t.s,series);
   const W=svg.clientWidth||600,H=svg.clientHeight||280,all=t.s.flatMap(([k])=>series[k]||[]);
   if(all.length<2){svg.innerHTML='<text x="20" y="40" fill="var(--dim)" font-size="14">No readings in this window yet.</text>';return}
   const xs=all.map(p=>p[0]),x0=Math.min(...xs),x1=Math.max(...xs);
-  let lo=Math.min(...all.map(p=>p[1])),hi=Math.max(...all.map(p=>p[1]));
+  const pvIn=TD.prev.filter(p=>p[0]>=x0&&p[0]<=x1);
+  let lo=Math.min(...all.map(p=>p[1]),...pvIn.map(p=>p[1])),hi=Math.max(...all.map(p=>p[1]),...pvIn.map(p=>p[1]));
   if(PLTREND==='walkin'){lo=Math.min(lo,32);hi=Math.max(hi,44)}
   const pad=(hi-lo)*.12||2;lo-=pad;hi+=pad;
   const L=W<520?34:44,R=10,T=10,B=26,X=v=>L+(W-L-R)*(v-x0)/((x1-x0)||1),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
   // animate the lines in only when the chart changes, not on every tick
-  const key=PLTREND+'|'+PLMODE+'|'+W, fresh=key!==PLCH_KEY;PLCH_KEY=key;
+  const key=PLTREND+'|'+PLMODE+'|'+W+'|'+PLRANGE, fresh=key!==PLCH_KEY;PLCH_KEY=key;
   let o='<defs>'+t.s.map(([k,,c],i)=>'<linearGradient id="plAr'+i+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+c+'" stop-opacity=".28"/><stop offset="1" stop-color="'+c+'" stop-opacity="0"/></linearGradient>').join('')+'</defs>';
   const nt=W<520?3:5;
   for(let i=0;i<=nt;i++){const v=lo+(hi-lo)*i/nt;o+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--edge)"/><text x="'+(L-6)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="11" fill="var(--dim)">'+v.toFixed(0)+'</text>'}
   const nx=W<520?3:5;for(let i=0;i<=nx;i++){const v=x0+(x1-x0)*i/nx;o+='<text x="'+X(v)+'" y="'+(H-6)+'" text-anchor="'+(i===0?'start':i===nx?'end':'middle')+'" font-size="11" fill="var(--dim)">'+esc(series._lab(PLMODE==='demo'?Math.round(v):v))+'</text>'}
   if(PLTREND==='walkin')o+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(41)+'" y2="'+Y(41)+'" stroke="var(--rose)" stroke-dasharray="5 4"/><text x="'+(W-R)+'" y="'+(Y(41)-5)+'" text-anchor="end" font-size="11" fill="var(--rose)">41°F limit</text>';
   const base=H-B;
+  o+=plPrevLine(TD.prev,X,Y,x0,x1);
   t.s.forEach(([k,,c],i)=>{const s=series[k]||[];if(s.length<2)return;
     const pts=s.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ');
     if(t.s.length<=2||i===0)o+='<polygon class="'+(fresh?'area':'')+'" points="'+X(s[0][0]).toFixed(1)+','+base+' '+pts+' '+X(s[s.length-1][0]).toFixed(1)+','+base+'" fill="url(#plAr'+i+')"/>';
@@ -784,7 +854,7 @@ async function plChart(){
     const first=series[t.s[0][0]]||[];if(!first.length)return;
     let best=0,bd=1e9;first.forEach((p,i)=>{const d=Math.abs(X(p[0])-cx);if(d<bd){bd=d;best=i}});
     const xv=first[best][0],px=X(xv);$('plXh').style.display='';$('plXhL').setAttribute('x1',px);$('plXhL').setAttribute('x2',px);
-    let rows='<b>'+esc(series._lab(xv))+'</b>';
+    let rows='<b>'+esc((series._full||series._lab)(xv))+'</b>';
     t.s.forEach(([k,n,c],i)=>{const s=series[k]||[];let q=s.reduce((a,p)=>Math.abs(p[0]-xv)<Math.abs(a[0]-xv)?p:a,s[0]||[xv,null]);const d=$('plXhD'+i);
       if(q&&q[1]!=null){d.setAttribute('cx',X(q[0]));d.setAttribute('cy',Y(q[1]));d.style.display='';rows+='<br><i style="background:'+c+'"></i>'+n+' <b>'+q[1].toFixed(1)+'</b>'}else d.style.display='none'});
     tip.innerHTML=rows;tip.style.display='block';

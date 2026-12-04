@@ -246,9 +246,9 @@ function ahuOpen(dev){
     '<div class="panel"><div class="eyebrow">Outputs</div><div class="ahbars" id="ahDetBars"></div></div>'+
     (wr&&typeof ctlAhuPanel==='function'?'<div class="panel"><div class="eyebrow">Remote control · OA damper, setpoints, valves, fan</div><div id="ahCtl"><span class="spin"></span></div></div>':'')+
     '<div class="panel"><div class="eyebrow">Readings</div><div class="pltiles" id="ahDetTiles"></div></div>'+
-    '<div class="panel"><div class="plbar" style="justify-content:space-between;margin-bottom:4px"><div class="eyebrow" style="margin:0">Last 4 hours</div>'+
+    '<div class="panel"><div class="plbar" style="justify-content:space-between;margin-bottom:4px">'+plRangeHtml('ahuChart')+
       '<select aria-label="Trend" onchange="AHTR=this.value;ahuChart()"><option value="temps"'+(AHTR==='temps'?' selected':'')+'>Air temperatures</option><option value="outs"'+(AHTR==='outs'?' selected':'')+'>Valves and damper</option></select></div>'+
-      '<div class="pllegend" id="ahLeg"></div><div class="plchart" style="height:220px"><svg id="ahChart"></svg></div></div>'+
+      '<div class="pllegend" id="ahLeg"></div><div class="plstats" id="ahStats"></div><div class="plchart" style="height:220px"><svg id="ahChart"></svg></div></div>'+
     '<div class="panel"><div class="eyebrow">BAS points'+(typeof isMgr==='function'&&isMgr()?' and mapping':'')+'</div><div id="eqDetPts" class="dim" style="font-size:13px">'+(PLMODE==='demo'?'Shows every point on this controller once the BAS scanner sends data.':'Loading…')+'</div></div>'+
     '<div class="acts" style="margin-bottom:12px">'+(typeof canWork==='function'&&canWork()?'<button class="btn-2" onclick="ahuRecord(\''+esc(a.tag)+'\')">Equipment record</button>':'')+
       (wr?'<button class="btn" onclick="ahuWo('+dev+')">Make work order</button>':'')+'</div>'+
@@ -332,20 +332,21 @@ async function ahuChart(){
   const S=AHTR==='temps'?[['cd',a.mz?'Cold deck':'Supply air','#3d8fd6'],['hd','Hot deck','#e2603a'],['mat','Mixed air','#9aa3ad'],['space','Space','#17325C']].filter(z=>a.mz||z[0]!=='hd')
     :[['chw','CHW valve %','#3d8fd6'],['hw','HW valve %','#e2603a'],['oa','OA damper %','#8DB8E0']].filter(z=>a.mz||z[0]!=='hw');
   $('ahLeg').innerHTML=S.map(([,n,c])=>'<span><i style="background:'+c+'"></i>'+n+'</span>').join('');
-  let series={}, lab;
-  if(PLMODE==='demo'){ const d=(AHHIST[a.dev]||[]).slice(-240); S.forEach(([k])=>series[k]=d.map((r,i)=>[i,r[k]]).filter(p=>p[1]!=null)); lab=i=>d[i]?plClock(d[i].t):''; }
-  else{
-    const map={cd:'cd',hd:'hd',mat:'mat',space:'space',chw:'chw_vlv',hw:'hw_vlv',oa:'oa_dmp'};
-    try{ const r=await api('/plant/trend?hours=4&keys='+S.map(([k])=>'ahu.'+a.dev+'.'+map[k]).join(',')); S.forEach(([k])=>series[k]=r.series['ahu.'+a.dev+'.'+map[k]]||[]); }catch(e){}
-    lab=ts=>plTime(ts);
-  }
+  const map={cd:'cd',hd:'hd',mat:'mat',space:'space',chw:'chw_vlv',hw:'hw_vlv',oa:'oa_dmp'};
+  const TD=await plTrendData(S.map(([k])=>[k,'ahu.'+a.dev+'.'+map[k]]),AHHIST[a.dev]);
+  if(!$('ahChart')) return;
+  const series=TD.series, lab=x=>plTLab(x);
+  if(TD.prev.length>1) $('ahLeg').innerHTML+='<span class="prev"><i></i>'+esc(S[0][1])+', '+esc(TD.prevName.toLowerCase())+'</span>';
+  if($('ahStats')) $('ahStats').innerHTML=plStatsHtml(S,series);
   const W=svg.clientWidth||600,H=svg.clientHeight||220,all=S.flatMap(([k])=>series[k]||[]);
   if(all.length<2){ svg.innerHTML='<text x="20" y="40" fill="var(--dim)" font-size="14">No readings in this window yet.</text>'; return; }
   const xs=all.map(p=>p[0]),x0=Math.min(...xs),x1=Math.max(...xs);
-  let lo=Math.min(...all.map(p=>p[1])),hi=Math.max(...all.map(p=>p[1])); if(AHTR==='outs'){lo=-5;hi=105} const pad=(hi-lo)*.1||2; lo-=pad; hi+=pad;
+  const pv=TD.prev.filter(p=>p[0]>=x0&&p[0]<=x1);
+  let lo=Math.min(...all.map(p=>p[1]),...pv.map(p=>p[1])),hi=Math.max(...all.map(p=>p[1]),...pv.map(p=>p[1])); if(AHTR==='outs'){lo=-5;hi=105} const pad=(hi-lo)*.1||2; lo-=pad; hi+=pad;
   const L=34,R=8,T=8,B=24,X=v=>L+(W-L-R)*(v-x0)/((x1-x0)||1),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
   let o=''; for(let i=0;i<=4;i++){ const v=lo+(hi-lo)*i/4; o+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--edge)"/><text x="'+(L-5)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="11" fill="var(--dim)">'+v.toFixed(0)+'</text>'; }
   for(let i=0;i<=3;i++){ const v=x0+(x1-x0)*i/3; o+='<text x="'+X(v)+'" y="'+(H-6)+'" text-anchor="'+(i===0?'start':i===3?'end':'middle')+'" font-size="11" fill="var(--dim)">'+esc(lab(PLMODE==='demo'?Math.round(v):v))+'</text>'; }
+  o+=plPrevLine(TD.prev,X,Y,x0,x1);
   S.forEach(([k,,c])=>{ const s=series[k]||[]; if(s.length>1) o+='<polyline fill="none" stroke="'+c+'" stroke-width="2.2" points="'+s.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')+'"/>'; });
   svg.innerHTML=o;
 }

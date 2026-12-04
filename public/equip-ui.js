@@ -279,7 +279,7 @@ async function eqOpen(id){
     '<div class="eqbig">'+(window.H3?H3.holder('eq',e.id,true):'')+eqSvg(e,true).replace('<svg ','<svg id="eqBigSvg" ')+'</div>'+
     '<div class="panel"><div class="eyebrow">Alarms</div><div id="eqDetAlm"></div></div>'+
     '<div class="panel"><div class="eyebrow">Readings</div><div class="pltiles" id="eqDetTiles"></div></div>'+
-    '<div class="panel"><div class="eyebrow">Last 4 hours</div><div class="pllegend" id="eqLeg"></div><div class="plchart" style="height:200px"><svg id="eqChart"></svg></div></div>'+
+    '<div class="panel"><div class="plbar" style="justify-content:space-between;margin-bottom:6px"><div class="eyebrow" style="margin:0">Trend</div>'+plRangeHtml('eqChart')+'</div><div class="pllegend" id="eqLeg"></div><div class="plstats" id="eqStats"></div><div class="plchart" style="height:200px"><svg id="eqChart"></svg></div></div>'+
     '<div class="panel"><div class="eyebrow">BAS points'+(typeof isMgr==='function'&&isMgr()?' and mapping':'')+'</div><div id="eqDetPts" class="dim" style="font-size:13px">'+(PLMODE==='demo'?'Shows every point on this device once the BAS scanner sends data.':'Loading…')+'</div></div>'+
     '<div class="acts" style="margin-bottom:12px">'+(wr?'<button class="btn" onclick="eqWo(\''+id+'\')">Make work order</button>':'')+'</div><div id="eqDet"></div>');
   eqDetRefresh(plAlarms()); eqChart(); if(PLMODE!=='demo') eqPts(id);
@@ -317,17 +317,21 @@ async function eqChart(){
   const S=({fcu:[['space','Space','#17325C'],['sat','Supply','#3d8fd6'],['space_sp','Setpoint','#9aa3ad']],ef:[['status','Status (on=1)','#1F7A56'],['temp','Room','#e2603a']],
     ref:[['temp','Box','#3d8fd6']],zone:[['space','Space','#17325C'],['sat','Supply','#e2603a'],['space_sp','Setpoint','#9aa3ad']]})[e.kind]||[['space','Space','#17325C']];
   $('eqLeg').innerHTML=S.map(([,n,c])=>'<span><i style="background:'+c+'"></i>'+n+'</span>').join('');
-  let series={}, lab;
-  if(PLMODE==='demo'){ const d=(EQHIST[e.id]||[]).slice(-240); S.forEach(([k])=>series[k]=d.map((r,i)=>[i,r[k]]).filter(p=>p[1]!=null&&p[1]>-100)); lab=i=>d[i]?plClock(d[i].t):''; }
-  else{ try{ const r=await api('/plant/trend?hours=4&keys='+S.map(([k])=>e.id+'.'+k).join(',')); S.forEach(([k])=>series[k]=(r.series[e.id+'.'+k]||[]).filter(p=>p[1]>-100)); }catch(_){} lab=ts=>plTime(ts); }
+  const TD=await plTrendData(S.map(([k])=>[k,e.id+'.'+k]),EQHIST[e.id],v=>v>-100);
+  if(!$('eqChart')) return;
+  const series=TD.series, lab=x=>plTLab(x);
+  if(TD.prev.length>1) $('eqLeg').innerHTML+='<span class="prev"><i></i>'+esc(S[0][1])+', '+esc(TD.prevName.toLowerCase())+'</span>';
+  if($('eqStats')) $('eqStats').innerHTML=plStatsHtml(S,series);
   const W=svg.clientWidth||600,H=svg.clientHeight||200,all=S.flatMap(([k])=>series[k]||[]);
   if(all.length<2){ svg.innerHTML='<text x="20" y="40" fill="var(--dim)" font-size="14">No readings in this window yet.</text>'; return; }
   const xs=all.map(p=>p[0]),x0=Math.min(...xs),x1=Math.max(...xs);
-  let lo=Math.min(...all.map(p=>p[1])),hi=Math.max(...all.map(p=>p[1])); if(e.hi){hi=Math.max(hi,e.hi+2)} const pad=(hi-lo)*.1||2; lo-=pad; hi+=pad;
+  const pv=TD.prev.filter(p=>p[0]>=x0&&p[0]<=x1);
+  let lo=Math.min(...all.map(p=>p[1]),...pv.map(p=>p[1])),hi=Math.max(...all.map(p=>p[1]),...pv.map(p=>p[1])); if(e.hi){hi=Math.max(hi,e.hi+2)} const pad=(hi-lo)*.1||2; lo-=pad; hi+=pad;
   const L=34,R=8,T=8,B=24,X=v=>L+(W-L-R)*(v-x0)/((x1-x0)||1),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
   let o=''; for(let i=0;i<=4;i++){ const v=lo+(hi-lo)*i/4; o+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--edge)"/><text x="'+(L-5)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="11" fill="var(--dim)">'+v.toFixed(0)+'</text>'; }
   if(e.hi) o+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(e.hi)+'" y2="'+Y(e.hi)+'" stroke="#e0a23a" stroke-dasharray="5 4"/>';
   for(let i=0;i<=3;i++){ const v=x0+(x1-x0)*i/3; o+='<text x="'+X(v)+'" y="'+(H-6)+'" text-anchor="'+(i===0?'start':i===3?'end':'middle')+'" font-size="11" fill="var(--dim)">'+esc(lab(PLMODE==='demo'?Math.round(v):v))+'</text>'; }
+  o+=plPrevLine(TD.prev,X,Y,x0,x1);
   S.forEach(([k,,c])=>{ const s=series[k]||[]; if(s.length>1) o+='<polyline fill="none" stroke="'+c+'" stroke-width="2.2" points="'+s.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')+'"/>'; });
   svg.innerHTML=o;
 }

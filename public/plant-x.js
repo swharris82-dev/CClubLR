@@ -93,13 +93,14 @@ function plxOpen(k){
   PLX_SEL=k;
   sheet(c.n,'Central plant'+(PLMODE==='demo'?' · demo':''),'<div class="plinsp"><div class="hero"><span class="st" id="plxSt">--</span><span class="dim" style="font-size:13px" id="plxWhen"></span></div>'+
     '<div id="plxAlm"></div><div class="pltiles" id="plxTiles"></div>'+
-    '<div class="panel" style="margin-top:12px"><div class="pllegend" id="plxLeg"></div><div class="plchart" style="height:170px" id="plxBox"><svg id="plxChart"></svg></div></div>'+
+    '<div class="panel" style="margin-top:12px"><div style="margin-bottom:6px">'+plRangeHtml('plxRe')+'</div><div class="pllegend" id="plxLeg"></div><div class="plchart" style="height:170px" id="plxBox"><svg id="plxChart"></svg></div></div>'+
     '<div class="panel"><div class="eyebrow">What to look at</div><ul style="margin:4px 0 0;padding-left:20px;font-size:14px">'+c.checks.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>'+
     '<div class="acts"><button class="btn" onclick="closeSheet();plxExitWall();PLVIEW=\'trends\';PLTREND=\''+c.trend+'\';plBuilt=\'\';drawPlant()">Full trend</button>'+
     (c.faults?'<button class="btn-2" onclick="closeSheet();plxExitWall();PLVIEW=\'faults\';plBuilt=\'\';drawPlant()">York faults</button>':'')+
     '<button class="btn-2" onclick="closeSheet();plxExitWall();PLVIEW=\'controls\';plBuilt=\'\';drawPlant()">Setpoints and overrides</button></div></div>');
   plxRefresh();
 }
+window.plxRe=function(){if(PLX_SEL&&PLX[PLX_SEL])plxChart(PLX[PLX_SEL])};
 function plxRefresh(){
   if(!PLX_SEL||!$('plxTiles')){PLX_SEL=$('plxTiles')?PLX_SEL:null;return}
   const c=PLX[PLX_SEL],V=plView(),st=c.st(V);
@@ -114,10 +115,9 @@ const PLX_LAB={lchwt:'Leaving CHW',chwr:'Return CHW',chws:'CHW supply',ecwt:'Con
 let PLX_LIVE={};
 async function plxChart(c){
   const svg=$('plxChart');if(!svg)return;
-  let ser={};
-  if(PLMODE==='demo'){const d=PLHIST.slice(-120);c.keys.forEach(k=>ser[k]=d.map((r,i)=>[i,r[k]]).filter(p=>p[1]!=null))}
-  else{const ck=c.keys.join(',');if(!PLX_LIVE[ck]||Date.now()-PLX_LIVE[ck].t>60000){try{const r=await api('/plant/trend?hours=2&keys='+ck);PLX_LIVE[ck]={t:Date.now(),s:r.series||{}}}catch(e){PLX_LIVE[ck]={t:Date.now(),s:{}}}}c.keys.forEach(k=>ser[k]=PLX_LIVE[ck].s[k]||[])}
-  $('plxLeg').innerHTML=c.keys.map(k=>'<span><i style="background:'+PLX_COL[k]+'"></i>'+PLX_LAB[k]+'</span>').join('')+'<span class="dim">last 2 hours</span>';
+  const TD=await plTrendData(c.keys.map(k=>[k,k]),PLHIST);if(!$('plxChart'))return;
+  const ser=TD.series;
+  $('plxLeg').innerHTML=c.keys.map(k=>'<span><i style="background:'+PLX_COL[k]+'"></i>'+PLX_LAB[k]+'</span>').join('')+(TD.prev.length>1?'<span class="prev"><i></i>'+PLX_LAB[c.keys[0]]+', '+TD.prevName.toLowerCase()+'</span>':'');
   // keys with different units get their own scale so each line uses the height
   const W=svg.clientWidth||500,H=svg.clientHeight||170,P=8;let o='',any=0;
   const grp=k=>/hz|fla|gpm/.test(k)?k:'temp',rng={};
@@ -125,6 +125,7 @@ async function plxChart(c){
   c.keys.forEach(k=>{const s=ser[k];if(!s||s.length<2)return;any=1;
     const xs=s.map(p=>p[0]),x0=Math.min(...xs),x1=Math.max(...xs);let[lo,hi]=rng[grp(k)];const mr=Math.max(1,Math.abs(hi)*.05);if(hi-lo<mr){const m=(hi+lo)/2;lo=m-mr/2;hi=m+mr/2}
     const X=v=>P+(W-2*P)*(v-x0)/((x1-x0)||1),Y=v=>P+(H-2*P)*(1-(v-lo)/(hi-lo));
+    if(k===c.keys[0])o+=plPrevLine(TD.prev,X,v=>Y(Math.max(lo-(hi-lo)*.05,Math.min(hi+(hi-lo)*.05,v))),x0,x1);
     o+='<polyline fill="none" stroke="'+PLX_COL[k]+'" stroke-width="2.2" stroke-linejoin="round" points="'+s.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')+'"/>';
     const e=s[s.length-1];o+='<circle class="now" cx="'+X(e[0]).toFixed(1)+'" cy="'+Y(e[1]).toFixed(1)+'" r="4" fill="'+PLX_COL[k]+'" stroke="#fff" stroke-width="1.5"/>';});
   svg.innerHTML=any?o:'<text x="12" y="30" fill="var(--dim)" font-size="13">No readings yet.</text>';
