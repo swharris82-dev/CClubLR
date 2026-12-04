@@ -136,7 +136,28 @@ CREATE TABLE IF NOT EXISTS plant_alarms (
   wo_id       INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_pa_open ON plant_alarms(cleared_at, rule);
+
+-- Newest value per key, kept current by a trigger on every insert (gateway,
+-- BAS scanner, mapped points). Before this, every plant screen load and every
+-- gateway post ran MAX(ts) GROUP BY key over up to 90 days of readings, which
+-- slows down as the history grows.
+CREATE TABLE IF NOT EXISTS plant_latest (
+  key   TEXT PRIMARY KEY,
+  value REAL,
+  text  TEXT,
+  ts    TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS trg_plant_latest AFTER INSERT ON plant_readings BEGIN
+  INSERT INTO plant_latest (key, value, text, ts) VALUES (NEW.key, NEW.value, NEW.text, NEW.ts)
+  ON CONFLICT(key) DO UPDATE SET value = excluded.value, text = excluded.text, ts = excluded.ts
+  WHERE excluded.ts >= plant_latest.ts;
+END;
 `);
+if (!db.prepare('SELECT 1 FROM plant_latest LIMIT 1').get()) {
+  db.exec(`INSERT OR REPLACE INTO plant_latest (key, value, text, ts)
+    SELECT r.key, r.value, r.text, r.ts FROM plant_readings r
+    JOIN (SELECT key, MAX(ts) ts FROM plant_readings GROUP BY key) m ON m.key = r.key AND m.ts = r.ts`);
+}
 
 /* ---------------- helpers ---------------- */
 const iso = d => (d || new Date()).toISOString();
@@ -144,9 +165,7 @@ const num = v => (v == null || v === '' || isNaN(+v)) ? null : +v;
 const f1 = v => v == null ? '?' : (+v).toFixed(1);
 
 function latest() {
-  const rows = db.prepare(`
-    SELECT r.key, r.value, r.text, r.ts FROM plant_readings r
-    JOIN (SELECT key, MAX(ts) ts FROM plant_readings GROUP BY key) m ON m.key = r.key AND m.ts = r.ts`).all();
+  const rows = db.prepare('SELECT key, value, text, ts FROM plant_latest').all();
   const v = {};
   for (const r of rows) v[r.key] = r;
   return v;
@@ -224,6 +243,8 @@ function prune() {
   // Air side and BAS equipment points are many; keep three weeks of those.
   db.prepare(`DELETE FROM plant_readings WHERE ts < ? AND (key LIKE 'ahu.%' OR key LIKE 'fcu.%' OR key LIKE 'ef.%' OR key LIKE 'ref.%' OR key LIKE 'zone.%' OR key LIKE 'dev.%')`)
     .run(iso(new Date(Date.now() - 21 * 86400e3)));
+  // Drop newest-value rows for points that have not reported in 90 days.
+  db.prepare(`DELETE FROM plant_latest WHERE ts < ?`).run(iso(new Date(Date.now() - 90 * 86400e3)));
 }
 
 function keyOk(req) {
@@ -306,6 +327,7 @@ function mount(app, auth) {
   });
 
   app.post('/api/plant/alarms/:id/ack', auth, (req, res) => {
+    if (req.user.role === 'staff' || req.user.role === 'viewer') return res.status(403).json({ error: 'Your role can view alarms but not change them' });
     const a = db.prepare('SELECT id FROM plant_alarms WHERE id=?').get(req.params.id);
     if (!a) return res.status(404).json({ error: 'Alarm not found' });
     db.prepare('UPDATE plant_alarms SET acked_by=?, acked_at=? WHERE id=?').run(req.user.name, iso(), a.id);
@@ -313,6 +335,7 @@ function mount(app, auth) {
   });
 
   app.post('/api/plant/alarms/:id/wo', auth, (req, res) => {
+    if (req.user.role === 'staff' || req.user.role === 'viewer') return res.status(403).json({ error: 'Your role can view alarms but not change them' });
     const a = db.prepare('SELECT id FROM plant_alarms WHERE id=?').get(req.params.id);
     const wo = parseInt((req.body || {}).wo_id, 10);
     if (!a || !wo) return res.status(400).json({ error: 'Alarm or work order missing' });

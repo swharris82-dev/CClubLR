@@ -185,7 +185,8 @@ document.addEventListener('visibilitychange',async()=>{if(document.visibilitySta
 let PLX_SEEN=null;
 function plxAlarmMotion(A){
   const box=$('plAlm');if(!box)return;
-  A=A.slice().sort((a,b)=>(a.level==='critical'?0:1)-(b.level==='critical'?0:1));
+  const rk=a=>(a.level==='critical'?0:2)+(/\./.test(String(a.rule))?1:0);
+  A=A.slice().sort((a,b)=>rk(a)-rk(b));
   const cards=box.querySelectorAll('.plalm'),first=PLX_SEEN===null;if(first)PLX_SEEN=new Set();
   let buzz=false;
   A.forEach((a,i)=>{const id=String(a.id||a.rule);if(!PLX_SEEN.has(id)){PLX_SEEN.add(id);if(cards[i])cards[i].classList.add('pl-new');if(!first&&a.level==='critical')buzz=true}});

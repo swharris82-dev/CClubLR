@@ -270,7 +270,6 @@ function plStep(warm){
   s.hwr=s.bLock?Math.max(58,s.hwr+(s.hws-4-s.hwr)*.1):s.hws-(6+s.b1*.08+s.b2*.06)+plR(.2);
   if(sc!=='phx'){s.phxIn=s.lchw+1.5;s.phxOut=s.lchw}
   else{s.phxIn=57.5;s.phxOut=52.7}
-  const ms=Date.now()-(PLHIST.length?0:0);
   PLHIST.push({t:s.t,lchwt:s.lchw,chwr:s.chwr,chws:s.chws,ecwt:s.ecwt,lcwt:s.lcwt,oa_wb:s.oaWb,tower_sig_hz:s.sig*.6,tower_hz:s.hz,fla_pct:s.fla,walkin_temp:s.walk,hws:s.hws,hwr:s.hwr,chw_gpm:s.flow});
   if(PLHIST.length>1440)PLHIST.shift();
   if(typeof ahuSimStep==='function')ahuSimStep(s);
@@ -667,15 +666,18 @@ function drawPlant(){
     '<div class="filters">'+groups[gi][1].map(([k,l])=>'<div class="'+(PLVIEW===k?'on':'')+'" onclick="PLVIEW=\''+k+'\';plBuilt=\'\';drawPlant()">'+l+'</div>').join('')+'</div>';
   h+='<div class="plbar">';
   if(PLMODE==='live')h+='<span class="plmode pl-live"><i></i>Live from the BAS</span><span class="dim" style="font-size:13px" id="plWhen"></span>';
-  else h+='<span class="plmode pl-demo"><i></i>Demo mode</span><span class="dim" style="font-size:13px" id="plWhen"></span>'+
-    '<select id="plScen" aria-label="Demo scenario" onchange="plScenario(this.value)">'+PL_SCEN.map(([k,n])=>'<option value="'+k+'"'+(k===PLSCEN?' selected':'')+'>'+n+'</option>').join('')+'</select>'+
+  else h+='<span class="plmode pl-demo"><i></i>Demo mode</span><span class="dim" style="font-size:13px" id="plWhen"></span>'+(PL&&PL.live?'<button class="btn-2" onclick="plSetMode(\'live\')">Back to live</button>':'');
+  const demoCtl='<div class="plbar" style="margin:8px 0 0"><select id="plScen" aria-label="Demo scenario" onchange="plScenario(this.value)">'+PL_SCEN.map(([k,n])=>'<option value="'+k+'"'+(k===PLSCEN?' selected':'')+'>'+n+'</option>').join('')+'</select>'+
     '<select aria-label="Speed" onchange="PLSPEED=+this.value">'+[[1,'1 min/sec'],[5,'5 min/sec'],[15,'15 min/sec']].map(([v,l])=>'<option value="'+v+'"'+(v===PLSPEED?' selected':'')+'>'+l+'</option>').join('')+'</select>'+
     '<button class="btn-2" id="plPauseB" onclick="PLPAUSE=!PLPAUSE;this.textContent=PLPAUSE?\'Resume\':\'Pause\'">'+(PLPAUSE?'Resume':'Pause')+'</button>'+
-    (PL&&PL.live?'<button class="btn-2" onclick="plSetMode(\'live\')">Back to live</button>':'');
-  if(PLVIEW==='plant'&&window.H3)h+=H3.toggleHtml();
+'</div>';
+  if(PLVIEW==='plant'&&typeof plOvSwitchHtml==='function')h+=plOvSwitchHtml();
+  if(PLVIEW==='plant'&&PLOV!=='sum'&&window.H3)h+=H3.toggleHtml();
   h+='</div>';
-  if(PLMODE==='demo')h+='<div class="note" style="background:#FBF1DC;color:#6B4A00"><b>Simulated data</b><span id="plScenNote">'+esc(PL_SCEN.find(s=>s[0]===PLSCEN)[2])+'</span> '+(PL&&PL.live?'':(PL&&PL.last_ts?'<b style="display:block;margin-top:4px">The plant gateway last sent data '+esc(plAgo(PL.last_ts))+' ('+esc(new Date(PL.last_ts).toLocaleString())+'). Check that the HVAC PC is on and the Clubhouse IQ Gateway task is running. This screen shows the demo until it reports again.</b>':'No gateway is sending plant data yet, so this screen runs a demo of the club\'s plant.'))+'</div>';
-  if(PLVIEW==='plant'){
+  if(PLMODE==='demo')h+='<details class="note pldemo" style="background:#FBF1DC;color:#6B4A00"><summary style="cursor:pointer"><b>Simulated data.</b> '+(PL&&PL.last_ts&&!PL.live?'The plant gateway is not reporting.':'No live plant data yet.')+' <span style="text-decoration:underline">Demo settings</span></summary><div style="margin-top:6px"><span id="plScenNote">'+esc(PL_SCEN.find(s=>s[0]===PLSCEN)[2])+'</span> '+(PL&&PL.live?'':(PL&&PL.last_ts?'<b style="display:block;margin-top:4px">The plant gateway last sent data '+esc(plAgo(PL.last_ts))+' ('+esc(new Date(PL.last_ts).toLocaleString())+'). Check that the HVAC PC is on and the Clubhouse IQ Gateway task is running. This screen shows the demo until it reports again.</b>':'No gateway is sending plant data yet, so this screen runs a demo of the club\'s plant.'))+demoCtl+'</div></details>';
+  if(PLVIEW==='plant'&&PLOV==='sum'&&typeof plSumHtml==='function'){
+    h+=plSumHtml();
+  }else if(PLVIEW==='plant'){
     const p3=window.H3&&H3.plantOn();
     h+='<div class="plfig'+(p3?' pl3on':'')+'" id="plFig">'+(p3?H3.holder('plant',null,true):'')+plSvg()+'</div><div class="plhint">Swipe the drawing sideways to see the whole plant.</div>'+
       '<div class="panel"><div class="eyebrow">Active alarms <span id="plAlmN"></span></div><div id="plAlm"></div></div>'+
@@ -715,25 +717,34 @@ function plRefresh(){
   if(!$('plantBody')||TAB!=='plant')return;
   const V=plView(),A=plAlarms();
   if($('plWhen')){const w=$('plWhen'),stale=PLMODE==='live'&&PL&&!PL.live;w.textContent=PLMODE==='demo'?'Plant time '+V.clock:V.clock+(stale?' · gateway not reporting':'');w.style.color=stale?'var(--rose)':'';w.style.fontWeight=stale?'700':''}
-  if(PLVIEW==='plant'){plUpdateSvg(V,A);plAlarmCards(A);plTiles(V);plLog();if(typeof ahuStrip==='function')ahuStrip(A)}
+  if(PLVIEW==='plant'&&PLOV==='sum'&&typeof plSumRefresh==='function'){plAlarmCards(A);plSumRefresh();plLog();if(typeof ahuStrip==='function')ahuStrip(A)}
+  else if(PLVIEW==='plant'){plUpdateSvg(V,A);plAlarmCards(A);plTiles(V);plLog();if(typeof ahuStrip==='function')ahuStrip(A)}
   if(PLVIEW==='ahus')ahuRefresh(V,A);
   if(PLVIEW==='floors'&&typeof fpRefresh==='function')fpRefresh();
   if((PLVIEW==='boilers'||PLVIEW==='dhw')&&typeof blrRefresh==='function')blrRefresh();
   if(typeof eqRefresh==='function'&&['fcus','efs','refs','zones'].includes(PLVIEW))eqRefresh(PLVIEW,A);
   if(PLVIEW==='trends'&&PLMODE==='demo'&&PLRANGE<=24&&!(document.querySelector('.pltip')&&document.querySelector('.pltip').style.display==='block'))plChart();
 }
+let PLALM_ALL=false;const PLALM_OPEN=new Set();
 function plAlarmCards(A){
+  if(!$('plAlm'))return;
   $('plAlmN').textContent=A.length?'· '+A.length:'';
-  if(!A.length){$('plAlm').innerHTML='<div class="dim" style="font-size:14px">No active alarms. The plant is running inside its limits.</div>';return}
+  if(!A.length){$('plAlm').innerHTML='<div class="dim" style="font-size:14px">Nothing needs attention. The plant is running inside its limits.</div>';return}
   const wr=!(ME&&(ME.role==='viewer'||ME.role==='staff'));
-  $('plAlm').innerHTML=A.sort((a,b)=>(a.level==='critical'?0:1)-(b.level==='critical'?0:1)).map(a=>{
+  const rk=a=>(a.level==='critical'?0:2)+(/\./.test(String(a.rule))?1:0);
+  A=A.slice().sort((a,b)=>rk(a)-rk(b));
+  const MAX=6,list=PLALM_ALL?A:A.slice(0,MAX);
+  /* remember which rows are open so the 1-second demo refresh does not close them */
+  $('plAlm').querySelectorAll('details.plalm').forEach(d=>{if(d.open)PLALM_OPEN.add(d.dataset.id);else PLALM_OPEN.delete(d.dataset.id)});
+  $('plAlm').innerHTML=list.map(a=>{
     const f=a.fault?PL_FAULTS.find(x=>x[0]===a.fault):null, checks=PL_CHECKS[a.rule]||(typeof plAhuChecks==='function'&&plAhuChecks(a.rule))||(typeof plEqChecks==='function'&&plEqChecks(a.rule))||(f?f[3]:[]);
-    return '<div class="plalm '+(a.level==='critical'?'':'pl-warn')+'"><h4>'+esc(a.title)+'</h4><p>'+esc(a.detail)+'</p>'+
-      '<div class="m">'+esc(a.equipment||'')+' · since '+esc(a.since||'')+(a.acked?' · acknowledged'+(a.acked_by?' by '+esc(a.acked_by):''):'')+(a.wo_id?' · work order #'+a.wo_id:'')+'</div>'+
-      (f?'<p>'+esc(f[2])+'</p>':'')+(checks.length?'<ul>'+checks.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul>':'')+
-      (wr?'<div class="acts">'+(a.acked?'':'<button class="btn-2" onclick="plAck(\''+a.id+'\')">Acknowledge</button>')+
-        (a.wo_id?'':'<button class="btn" onclick="plWo(\''+a.id+'\')">Make work order</button>')+'</div>':'')+'</div>';
-  }).join('');
+    const id=String(a.id);
+    return '<details class="plalm '+(a.level==='critical'?'':'pl-warn')+'" data-id="'+esc(id)+'"'+(PLALM_OPEN.has(id)?' open':'')+'><summary><span class="sev"></span><span class="ti"><b>'+esc(a.title)+'</b>'+
+      '<div class="m">'+esc(a.equipment||'')+' · since '+esc(a.since||'')+(a.acked?' · acknowledged'+(a.acked_by?' by '+esc(a.acked_by):''):'')+(a.wo_id?' · work order #'+a.wo_id:'')+'</div></span><span class="chev">›</span></summary>'+
+      '<div class="bd"><p>'+esc(a.detail)+'</p>'+(f?'<p>'+esc(f[2])+'</p>':'')+(checks.length?'<ul>'+checks.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul>':'')+
+      (wr?'<div class="acts">'+(a.acked?'':'<button class="btn-2" onclick="plAck(\''+id+'\')">Acknowledge</button>')+
+        (a.wo_id?'':'<button class="btn" onclick="plWo(\''+id+'\')">Make work order</button>')+'</div>':'')+'</div></details>';
+  }).join('')+(A.length>MAX?'<button class="btn-2 psmore" onclick="PLALM_ALL=!PLALM_ALL;plRefresh()">'+(PLALM_ALL?'Show fewer':'Show all '+A.length)+'</button>':'');
 }
 function plTile(l,v,u,cls){return '<div class="pltile '+(cls?'pl-'+cls:'')+'"><div class="l">'+l+'</div><span class="v">'+v+'</span><span class="u">'+(u||'')+'</span></div>'}
 /* Tiles are built once, then updated in place so numbers can count and a
