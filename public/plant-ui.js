@@ -671,12 +671,14 @@ function drawPlant(){
     '<select aria-label="Speed" onchange="PLSPEED=+this.value">'+[[1,'1 min/sec'],[5,'5 min/sec'],[15,'15 min/sec']].map(([v,l])=>'<option value="'+v+'"'+(v===PLSPEED?' selected':'')+'>'+l+'</option>').join('')+'</select>'+
     '<button class="btn-2" id="plPauseB" onclick="PLPAUSE=!PLPAUSE;this.textContent=PLPAUSE?\'Resume\':\'Pause\'">'+(PLPAUSE?'Resume':'Pause')+'</button>'+
 '</div>';
-  if(PLVIEW==='plant'&&typeof plOvSwitchHtml==='function')h+=plOvSwitchHtml();
-  if(PLVIEW==='plant'&&PLOV!=='sum'&&window.H3)h+=H3.toggleHtml();
+  if(PLVIEW==='plant'&&window.H3)h+=H3.toggleHtml();
   h+='</div>';
   if(PLMODE==='demo')h+='<details class="note pldemo" style="background:#FBF1DC;color:#6B4A00"><summary style="cursor:pointer"><b>Simulated data.</b> '+(PL&&PL.last_ts&&!PL.live?'The plant gateway is not reporting.':'No live plant data yet.')+' <span style="text-decoration:underline">Demo settings</span></summary><div style="margin-top:6px"><span id="plScenNote">'+esc(PL_SCEN.find(s=>s[0]===PLSCEN)[2])+'</span> '+(PL&&PL.live?'':(PL&&PL.last_ts?'<b style="display:block;margin-top:4px">The plant gateway last sent data '+esc(plAgo(PL.last_ts))+' ('+esc(new Date(PL.last_ts).toLocaleString())+'). Check that the HVAC PC is on and the Clubhouse IQ Gateway task is running. This screen shows the demo until it reports again.</b>':'No gateway is sending plant data yet, so this screen runs a demo of the club\'s plant.'))+demoCtl+'</div></details>';
-  if(PLVIEW==='plant'&&PLOV==='sum'&&typeof plSumHtml==='function'){
-    h+=plSumHtml();
+  if(PLVIEW==='plant'&&typeof plSumHtml==='function'){
+    /* 12/4: the plant drawing is back on top of the Overview, with the
+       summary rows (status, needs attention, loop readings) under it. */
+    const p3=window.H3&&H3.plantOn();
+    h+='<div class="plfig'+(p3?' pl3on':'')+'" id="plFig">'+(p3?H3.holder('plant',null,true):'')+plSvg()+'</div><div class="plhint">'+(p3?'Drag the drawing to turn it. Tap a piece of equipment for its readings.':'Swipe the drawing sideways to see the whole plant.')+'</div>'+plSumHtml();
   }else if(PLVIEW==='plant'){
     const p3=window.H3&&H3.plantOn();
     h+='<div class="plfig'+(p3?' pl3on':'')+'" id="plFig">'+(p3?H3.holder('plant',null,true):'')+plSvg()+'</div><div class="plhint">Swipe the drawing sideways to see the whole plant.</div>'+
@@ -717,7 +719,7 @@ function plRefresh(){
   if(!$('plantBody')||TAB!=='plant')return;
   const V=plView(),A=plAlarms();
   if($('plWhen')){const w=$('plWhen'),stale=PLMODE==='live'&&PL&&!PL.live;w.textContent=PLMODE==='demo'?'Plant time '+V.clock:V.clock+(stale?' · gateway not reporting':'');w.style.color=stale?'var(--rose)':'';w.style.fontWeight=stale?'700':''}
-  if(PLVIEW==='plant'&&PLOV==='sum'&&typeof plSumRefresh==='function'){plAlarmCards(A);plSumRefresh();plLog();if(typeof ahuStrip==='function')ahuStrip(A)}
+  if(PLVIEW==='plant'&&typeof plSumRefresh==='function'){if($('plFig'))plUpdateSvg(V,A);plAlarmCards(A);plSumRefresh();plLog();if(typeof ahuStrip==='function')ahuStrip(A)}
   else if(PLVIEW==='plant'){plUpdateSvg(V,A);plAlarmCards(A);plTiles(V);plLog();if(typeof ahuStrip==='function')ahuStrip(A)}
   if(PLVIEW==='ahus')ahuRefresh(V,A);
   if(PLVIEW==='floors'&&typeof fpRefresh==='function')fpRefresh();

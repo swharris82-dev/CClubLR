@@ -11,7 +11,7 @@
     'background:radial-gradient(120% 90% at 50% 42%,#21457a 0%,#14294a 46%,#081429 100%);color:#fff;overflow:hidden;cursor:pointer;'+
     'transition:opacity .6s ease,transform .6s ease,filter .6s ease}'+
   '#ciqSplash.out{opacity:0;transform:scale(1.04);filter:blur(6px);pointer-events:none}'+
-  '#ciqSplash video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.1);transition:opacity 1.4s ease,transform 7s cubic-bezier(.2,.6,.3,1)}'+
+  '#ciqSplash video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.1);transition:opacity 1.4s ease,transform 8.5s cubic-bezier(.2,.6,.3,1)}'+
   '#ciqSplash video.on{opacity:1;transform:scale(1)}'+
   '#ciqSplash .sp-shade{position:absolute;inset:0;opacity:0;transition:opacity 1.4s;background:radial-gradient(70% 60% at 50% 44%,rgba(8,20,41,.78) 0%,rgba(8,20,41,.35) 55%,rgba(8,20,41,.7) 100%),linear-gradient(180deg,rgba(8,20,41,.5),transparent 35%,transparent 65%,rgba(8,20,41,.85))}'+
   '#ciqSplash.vid .sp-shade{opacity:1}#ciqSplash .sp-stage,#ciqSplash .sp-word,#ciqSplash .sp-rule,#ciqSplash .sp-sub{position:relative}'+
@@ -83,7 +83,7 @@
     d.addEventListener('click',end);
     (document.body||document.documentElement).appendChild(d);
     flyover(d,reduce);
-    setTimeout(end,reduce?700:3300);
+    setTimeout(end,reduce?700:4800); // 12/4: about 1.5 s longer so the flyover gets more screen time
   }
   window.ciqSplash=play;
   play(false);

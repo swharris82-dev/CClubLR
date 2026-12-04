@@ -110,7 +110,7 @@ function plSumHtml(){
     '<div class="pshead"><span></span><span>Now</span><span>Setpoint</span><span>Normal range</span><span>Last 4 hrs</span></div><div id="psR-'+id+'"></div></div>';
   return '<div class="panel"><div class="pshd"><div><div class="big" id="psTitle">Plant status</div><div class="sub" id="psSub"></div></div><span class="psbadge" id="psBadge">--</span></div></div>'+
     '<div class="panel" id="psAlmP"><div class="eyebrow">Needs attention <span id="plAlmN"></span></div><div id="plAlm"></div></div>'+
-    sec('chw','Chilled water',"plSetOv('draw')")+sec('cw','Condenser water and tower',"plSetOv('draw')")+
+    sec('chw','Chilled water',"plxOpen('chiller')")+sec('cw','Condenser water and tower',"plxOpen('tower')")+
     sec('hw','Heating hot water',"PLVIEW='boilers';plBuilt='';drawPlant()")+sec('oth','Walk-in and free cooling',null)+
     (typeof ahuStripHtml==='function'?ahuStripHtml():'')+
     '<div class="panel"><details><summary class="eyebrow" style="cursor:pointer;margin:0">'+(PLMODE==='demo'?'Demo event log':'Alarm history')+'</summary><div class="pllog" id="plLog" style="margin-top:8px"></div></details></div>';
@@ -129,7 +129,7 @@ async function plSumFetch(){
   try{
     const out={};
     for(let i=0;i<PLS_KEYS.length;i+=6){const r=await api('/plant/trend?hours=4&keys='+PLS_KEYS.slice(i,i+6).join(','));Object.assign(out,r.series||{})}
-    PLS_HIST={t:Date.now(),series:out,busy:false};if(PLVIEW==='plant'&&PLOV==='sum')plSumRefresh();
+    PLS_HIST={t:Date.now(),series:out,busy:false};if(PLVIEW==='plant')plSumRefresh();
   }catch(e){PLS_HIST.busy=false;PLS_HIST.t=Date.now()}
 }
 function plSpark(ys,cls){
