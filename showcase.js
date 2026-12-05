@@ -26,18 +26,24 @@ const swap = s => SWAPS.reduce((t, [a, b]) => t.replace(a, b), s);
 function mount(app) {
   if (process.env.SHOWCASE_BRAND !== '1') return false;
   const pub = path.join(__dirname, 'public');
+  const mockAi = require('./showcase-ai').mount(app);
   // No Google flyover of the real course.
   app.get('/api/public/flyover', (req, res) => res.json({ state: 'OFF', url: null }));
   app.get('/crest.png', (req, res) => res.sendFile(path.join(__dirname, 'showcase', 'crest.png')));
   // Every JSON answer and every page or script goes out with the demo name.
   app.use((req, res, next) => {
     const json = res.json.bind(res);
-    res.json = body => { try { return json(JSON.parse(swap(JSON.stringify(body)))); } catch (e) { return json(body); } };
+    res.json = body => {
+      if (mockAi && req.path === '/api/config' && body && typeof body === 'object') body = Object.assign({}, body, { ai: true, live: true });
+      try { return json(JSON.parse(swap(JSON.stringify(body)))); } catch (e) { return json(body); }
+    };
     if (req.method === 'GET' && /\.(html|js)$|\/$/.test(req.path) && !req.path.startsWith('/api/')) {
       const f = path.join(pub, req.path.endsWith('/') ? req.path + 'index.html' : req.path);
       if (f.startsWith(pub) && fs.existsSync(f) && fs.statSync(f).isFile()) {
         res.type(path.extname(f)).set('Cache-Control', 'no-cache');
-        return res.send(swap(fs.readFileSync(f, 'utf8')));
+        let out = swap(fs.readFileSync(f, 'utf8'));
+        if (mockAi && /index\.html$/.test(f)) out = out.replace('</head>', '<script src="/showcase-live.js"></script>\n</head>');
+        return res.send(out);
       }
     }
     next();
