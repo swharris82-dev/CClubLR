@@ -121,16 +121,16 @@ function pmLink(id,sl,rl,pump){
     '<div class="pm-pipe r" id="pmP-'+id+'-r"><i class="bar"></i><span class="pm-v" id="pmV-'+id+'-r"><span class="ar"></span><b>--</b> '+esc(rl)+'</span></div></div>';
 }
 function plMapHtml(){
-  return '<div class="pm-grid" id="pmGrid">'+
+  return '<div class="pmap3">'+(window.H3&&H3.holder?H3.holder('pmap'):'')+'<div class="pm-grid h3hide" id="pmGrid">'+
     '<div class="pm-sec pm-g-cool">Cooling</div>'+
     pmNode('tower','Cooling tower')+pmLink('cw','to chiller','to tower','CW pump')+pmNode('chiller','Chiller · York YK')+
     pmLink('chw','supply','return','CHW pump')+pmNode('bld','Building cooling')+
     pmNode('walk','Walk-in cooler',1)+pmNode('phx','PHX-1 free cooling',1)+
     '<div class="pm-sec pm-g-heat">Heating</div>'+
     pmNode('boil','Boilers B-1 / B-2')+pmLink('hw','supply','return','HW pump')+pmNode('bldh','Building heating')+
-    '</div>'+
+    '</div></div>'+
     '<div class="pm-leg"><span><i style="background:'+plTc(44)+'"></i>Chilled water</span><span><i style="background:'+plTc(72)+'"></i>Condenser water</span>'+
-    '<span><i style="background:'+plHc(150)+'"></i>Hot water</span><span><i style="background:#CBD3DD"></i>Stopped</span><span>Tap any equipment for its trend.</span></div>';
+    '<span><i style="background:'+plHc(150)+'"></i>Hot water</span><span><i style="background:#CBD3DD"></i>Stopped</span><span>Tap any equipment or label for its trend.</span></div>';
 }
 
 /* ---------- refresh (in place, so the motion never restarts) ---------- */
