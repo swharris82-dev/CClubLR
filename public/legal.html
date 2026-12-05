@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clubhouse IQ</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/app.css">
+<style>main{max-width:760px;padding-bottom:50px}main h1{margin-top:20px}main h2{text-transform:none;letter-spacing:0;font-size:18px;color:var(--text)}main p,main li{color:var(--mid)}</style></head>
+<body><header><div class="hdr"><a class="brand" href="/" style="text-decoration:none;color:inherit"><img src="/icon.svg" alt=""><div><div class="nm">Clubhouse IQ</div><div class="sub">Starter</div></div></a></div></header>
+<main id="m"></main>
+<script>
+const page=location.pathname.slice(1);
+fetch('/api/config').then(r=>r.json()).then(c=>{
+const co=c.company||'Clubhouse IQ',mail=c.support||'',ml=mail?`<a href="mailto:${mail}">${mail}</a>`:'the address on our website';
+const P={
+privacy:`<h1>Privacy policy</h1><p>Last updated December 5, 2026.</p>
+<p>${co} ("we") runs Clubhouse IQ, a maintenance app that clubs use to track buildings, equipment, work orders and preventive maintenance. This policy explains what we collect and why.</p>
+<h2>What we collect</h2><ul>
+<li><b>Account details:</b> name, email address, password (stored only as a one-way hash), role and language.</li>
+<li><b>Club records:</b> what your club enters: buildings, equipment details, work orders, notes, maintenance schedules, and photos attached to them.</li>
+<li><b>Staff request page:</b> the name, optional phone or email, and problem description someone submits, plus any photo.</li>
+<li><b>Billing:</b> handled by Stripe. We keep the Stripe customer and subscription IDs and the subscription status. We never see or store card numbers.</li>
+<li><b>Technical:</b> server logs with IP address and request times, kept for security and troubleshooting.</li></ul>
+<h2>How we use it</h2><p>Only to run the app for your club: signing in, showing and saving records, sending sign-in and urgent-work emails, billing, and support. We don't sell data, we don't show ads, and we don't use your records to train AI models.</p>
+<h2>Who can see it</h2><p>People your club adds to its team, by role. Each club's data is kept separate from every other club's. Our hosting and service providers (web hosting, email delivery, Stripe) process data for us under their own security terms.</p>
+<h2>Camera and photos</h2><p>The app asks for the camera only when you choose to attach a photo to a work order or upload a logo. Photos are stored with that record.</p>
+<h2>Keeping and deleting data</h2><p>Records are kept while your club's account is open. Any user can delete their own account in the app under More, My account. A club admin can delete the whole club and all of its data there too, or ask us at ${ml}. Deleted data is removed from the live database right away and from backups within 30 days.</p>
+<h2>Security</h2><p>Traffic is encrypted (HTTPS). Passwords are hashed. Access is checked on the server for every request.</p>
+<h2>Children</h2><p>Clubhouse IQ is a workplace tool and is not meant for anyone under 16.</p>
+<h2>Contact</h2><p>${ml}</p>`,
+terms:`<h1>Terms of service</h1><p>Last updated December 5, 2026.</p>
+<p>These terms are between your club and ${co}. By creating an account you agree to them on behalf of your club.</p>
+<h2>The service</h2><p>Clubhouse IQ Starter helps your club track equipment, work orders and preventive maintenance. It is a record-keeping tool. It does not replace the judgment of qualified technicians, manufacturer instructions, or inspections required by law.</p>
+<h2>Trial and billing</h2><p>New clubs get a free trial. After it ends, a paid subscription keeps the club able to add and change records. Subscriptions renew each month or year until cancelled, and are billed through Stripe on our website. If a subscription lapses, your records stay viewable and exportable.</p>
+<h2>Your data</h2><p>Your club owns its records. You can export them at any time. We handle them as described in the <a href="/privacy">privacy policy</a>.</p>
+<h2>Acceptable use</h2><p>Don't use the app to break the law, to store payment card or government ID numbers, or to try to reach another club's data.</p>
+<h2>Availability and liability</h2><p>We work to keep the app available and your data safe, but the service is provided as is. To the extent the law allows, our liability is limited to the amount your club paid in the 12 months before a claim.</p>
+<h2>Changes</h2><p>We'll give notice in the app or by email before material changes to these terms.</p>
+<h2>Contact</h2><p>${ml}</p>`,
+'delete-account':`<h1>Delete your account or club</h1>
+<p><b>In the app:</b> sign in, open <b>More</b>, then <b>My account</b>. Enter your password and tap <b>Delete my account</b>. A club admin can also tap <b>Delete the club and all data</b>, which removes every record for that club.</p>
+<p><b>Without the app:</b> email ${ml} from the address on the account and say which you want deleted. We confirm and delete within 7 days.</p>
+<p><b>What is deleted:</b> your sign-in and profile. Work orders and notes you logged belong to your club and stay with it under your name, unless the whole club is deleted. Deleted data leaves backups within 30 days.</p>`,
+support:`<h1>Help and support</h1>
+<h2>Getting started</h2><ol><li>Start a free trial from the sign-in screen.</li><li>The setup guide walks you through your logo, colors, buildings and a first equipment count.</li><li>Add your team under More, Team.</li><li>Print the QR request signs under More, Request page and signs.</li></ol>
+<h2>Moving up to Pro or Plant</h2><p>Open <b>Upgrade</b> from Today or More, try any feature in the live showcase, and send a request. Your records come with you.</p>
+<h2>Contact</h2><p>${ml}</p><p><a href="/privacy">Privacy policy</a> · <a href="/terms">Terms</a> · <a href="/delete-account">Delete an account</a></p>`};
+document.getElementById('m').innerHTML=P[page]||P.support;document.title=(document.querySelector('h1')||{}).textContent+' · Clubhouse IQ';});
+</script></body></html>

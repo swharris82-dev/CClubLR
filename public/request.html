@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Report a problem</title><link rel="icon" href="/icon.svg"><meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/app.css">
+<style>main{padding-bottom:40px}.hero{background:var(--c1);color:var(--c1-ink);padding:26px 16px 22px;text-align:center}.hero img{height:72px;margin-bottom:8px}.hero h1{margin:0;font-size:24px}.hero p{margin:4px 0 0;opacity:.8}</style></head>
+<body><div class="hero"><div id="lg"></div><h1 id="cn">…</h1><p id="sub">Tell maintenance what's wrong</p></div>
+<main id="m"></main>
+<script>
+const ES={"Tell maintenance what's wrong":"Avise a mantenimiento qué está mal","Your name":"Su nombre","Phone or email (optional)":"Teléfono o correo (opcional)","Building":"Edificio","Pick one":"Elija uno","Where exactly?":"¿Dónde exactamente?","What's wrong?":"¿Qué está mal?","More details":"Más detalles","Photo (optional)":"Foto (opcional)","It's urgent (leak, no heat or cooling, safety)":"Es urgente (fuga, sin calefacción o aire, seguridad)","Send to maintenance":"Enviar a mantenimiento","Sent. Maintenance has it.":"Enviado. Mantenimiento ya lo tiene.","Your tracking code":"Su código de seguimiento","Check on it any time with this code.":"Revise el estado cuando quiera con este código.","Report another problem":"Reportar otro problema","Check a request":"Revisar una solicitud","Tracking code":"Código de seguimiento","Check":"Revisar","Open":"Abierta","In progress":"En proceso","On hold":"En espera","Done":"Terminada","Cancelled":"Cancelada","Sending...":"Enviando...","Ice machine not making ice":"La máquina de hielo no hace hielo","Requests are paused for this club. Tell a manager.":"Las solicitudes están pausadas. Avise a un gerente.","This request link is not valid":"Este enlace no es válido"};
+let L=(navigator.language||'').startsWith('es')?'es':'en';try{L=localStorage.getItem('ciqs_lang')||L}catch(e){}
+const t=s=>L==='es'&&ES[s]||s,esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const code=location.pathname.split('/').pop();let C=null,photo=null;
+const ST={open:'Open',in_progress:'In progress',on_hold:'On hold',done:'Done',cancelled:'Cancelled'};
+function img(file){return new Promise(r=>{const i=new Image(),u=URL.createObjectURL(file);i.onload=()=>{const s=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.72))};i.src=u})}
+function form(){document.getElementById('sub').textContent=t("Tell maintenance what's wrong");
+ document.getElementById('m').innerHTML=`<div style="text-align:right;margin-bottom:8px"><a href="#" id="lt">${L==='es'?'English':'Español'}</a></div>
+ ${C.open?`<form class="card" id="f">
+ <label class="f"><span>${t('Your name')}</span><input type="text" name="name" required></label>
+ <label class="f"><span>${t('Phone or email (optional)')}</span><input type="text" name="contact"></label>
+ ${C.buildings.length?`<label class="f"><span>${t('Building')}</span><select name="building_id"><option value="">${t('Pick one')}</option>${C.buildings.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></label>`:''}
+ <label class="f"><span>${t('Where exactly?')}</span><input type="text" name="location"></label>
+ <label class="f"><span>${t("What's wrong?")}</span><input type="text" name="title" required maxlength="160" placeholder="${t('Ice machine not making ice')}"></label>
+ <label class="f"><span>${t('More details')}</span><textarea name="description"></textarea></label>
+ <label class="f"><span>${t('Photo (optional)')}</span><div class="photo-in"><img id="pv" class="hide"><input type="file" accept="image/*" capture="environment" id="ph"></div></label>
+ <label class="check" style="margin-bottom:12px"><input type="checkbox" name="urgent"> ${t("It's urgent (leak, no heat or cooling, safety)")}</label>
+ <input type="text" name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px">
+ <div class="err" id="e"></div><button class="btn full">${t('Send to maintenance')}</button></form>`:`<div class="card">${t('Requests are paused for this club. Tell a manager.')}</div>`}
+ <div class="card"><b>${t('Check a request')}</b><div class="row" style="margin-top:8px"><input type="text" id="tc" placeholder="${t('Tracking code')}" class="grow" style="text-transform:uppercase"><button class="btn alt" id="tb">${t('Check')}</button></div><div id="tr" class="sm" style="margin-top:8px"></div></div>`;
+ document.getElementById('lt').onclick=e=>{e.preventDefault();L=L==='es'?'en':'es';try{localStorage.setItem('ciqs_lang',L)}catch(x){}form()};
+ document.getElementById('tb').onclick=track;
+ if(!C.open)return;
+ document.getElementById('ph').onchange=async e=>{photo=await img(e.target.files[0]);const p=document.getElementById('pv');p.src=photo;p.classList.remove('hide')};
+ document.getElementById('f').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;b.textContent=t('Sending...');
+  const d=Object.fromEntries(new FormData(e.target));d.urgent=!!d.urgent;d.photo=photo;
+  const r=await fetch('/api/public/request/'+code,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});const j=await r.json();
+  if(!r.ok){document.getElementById('e').textContent=t(j.error);b.disabled=false;b.textContent=t('Send to maintenance');return}
+  photo=null;document.getElementById('m').innerHTML=`<div class="card" style="text-align:center"><div style="font-size:46px">✓</div><h1>${t('Sent. Maintenance has it.')}</h1>
+  <div class="dim">${t('Your tracking code')}</div><div style="font-size:34px;font-weight:800;letter-spacing:2px;color:var(--c1)">${esc(j.track)}</div><p class="dim sm">${t('Check on it any time with this code.')}</p>
+  <button class="btn" onclick="form()">${t('Report another problem')}</button></div>`;window.scrollTo(0,0)}}
+async function track(){const v=document.getElementById('tc').value.trim();if(!v)return;const r=await fetch(`/api/public/track/${code}/${encodeURIComponent(v)}`);const j=await r.json();
+ document.getElementById('tr').innerHTML=r.ok?`<b>${esc(j.title)}</b> · <span class="pill ${j.status}">${t(ST[j.status]||j.status)}</span>${j.resolution&&j.status==='done'?`<div class="mid">${esc(j.resolution)}</div>`:''}`:`<span class="err">${esc(j.error)}</span>`}
+fetch('/api/public/club/'+code).then(r=>r.json().then(j=>({ok:r.ok,j}))).then(({ok,j})=>{
+ if(!ok){document.getElementById('cn').textContent=t('This request link is not valid');return}C=j;
+ const s=document.documentElement.style;s.setProperty('--c1',j.color1);s.setProperty('--c2',j.color2);
+ document.getElementById('cn').textContent=j.name;document.title=j.name+' · '+t("Tell maintenance what's wrong");
+ if(j.logo)document.getElementById('lg').innerHTML=`<img src="${esc(j.logo)}" alt="">`;form()});
+</script></body></html>

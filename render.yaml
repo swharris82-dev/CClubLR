@@ -1,0 +1,55 @@
+# Render Blueprint for Clubhouse IQ Starter (one server, every club).
+# Render > New > Blueprint > pick this repo and the starter-edition branch.
+services:
+  - type: web
+    name: clubhouse-iq-starter
+    runtime: node
+    plan: starter              # the disk needs a paid plan
+    branch: starter-edition
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    disk:
+      name: starter-data
+      mountPath: /var/data
+      sizeGB: 5
+    envVars:
+      - key: DATA_DIR
+        value: /var/data
+      - key: JWT_SECRET
+        generateValue: true
+      - key: TRIAL_DAYS
+        value: "30"
+      - key: OWNER_EMAILS          # your sign-in email(s); unlocks the Owner console
+        sync: false
+      - key: SALES_EMAIL           # where new trials and upgrade requests are emailed
+        sync: false
+      - key: SUPPORT_EMAIL         # shown on the privacy, terms and help pages
+        sync: false
+      - key: SHOWCASE_URL          # the full Clubhouse IQ running with DEMO_MODE=true
+        sync: false
+      - key: PUBLIC_URL            # this service's address, for Stripe return links
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_PRICE_MONTHLY
+        sync: false
+      - key: STRIPE_PRICE_ANNUAL
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: PRICE_LABEL_MONTHLY   # shown on the button, e.g. $149/mo
+        sync: false
+      - key: PRICE_LABEL_ANNUAL
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false

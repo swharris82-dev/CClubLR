@@ -1,0 +1,41 @@
+# Builds the Play Store bundle (.aab) on every push that touches android/,
+# or by hand from the Actions tab. Download it from the run's Artifacts.
+# Signing (needed for Play): add these repository secrets once:
+#   UPLOAD_KEYSTORE_B64  the upload key .jks file, base64 encoded
+#   UPLOAD_KEYSTORE_PASS its password
+#   UPLOAD_KEY_ALIAS     its alias (default clubhouseiq-starter)
+# And a repository variable APP_URL with the Starter server address.
+name: Android bundle
+on:
+  workflow_dispatch:
+    inputs:
+      versionCode: { description: 'Version code (raise by 1 every upload)', required: true, default: '1' }
+      versionName: { description: 'Version name', required: true, default: '1.0.0' }
+  push:
+    paths: ['android/**']
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.14.3' }
+      - name: Keystore
+        if: ${{ env.KS != '' }}
+        env: { KS: '${{ secrets.UPLOAD_KEYSTORE_B64 }}' }
+        run: echo "$KS" | base64 -d > $RUNNER_TEMP/upload.jks && echo "CIQ_KEYSTORE=$RUNNER_TEMP/upload.jks" >> $GITHUB_ENV
+      - name: Build
+        working-directory: android
+        env:
+          CIQ_KEYSTORE_PASS: ${{ secrets.UPLOAD_KEYSTORE_PASS }}
+          CIQ_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+        run: gradle --no-daemon bundleRelease assembleRelease -PappUrl="${{ vars.APP_URL || 'https://clubhouse-iq-starter.onrender.com/' }}" -PversionCode="${{ inputs.versionCode || github.run_number }}" -PversionName="${{ inputs.versionName || '1.0.0' }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clubhouse-iq-starter-android
+          path: |
+            android/app/build/outputs/bundle/release/*.aab
+            android/app/build/outputs/apk/release/*.apk

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#17325C">
+<title>Clubhouse IQ</title>
+<meta name="description" content="Equipment, work orders and preventive maintenance for golf and country clubs.">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="authView" class="hide"></div>
+<div id="appView" class="hide">
+  <header><div class="hdr">
+    <div class="brand" onclick="go('today')"><span id="logo"></span>
+      <div class="grow"><div class="nm" id="clubName"></div><div class="sub">Clubhouse <b>IQ</b> <span id="edition">Starter</span></div></div>
+    </div>
+    <button class="av" id="avBtn" onclick="go('more')" aria-label="Menu"></button>
+  </div></header>
+  <div id="banner"></div>
+  <main id="view"></main>
+  <nav class="bar" id="bar"></nav>
+</div>
+<div id="sheets"></div>
+<div id="toast" class="hide"></div>
+<script src="/i18n.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
