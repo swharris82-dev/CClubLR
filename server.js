@@ -150,16 +150,20 @@ require('./plant').mount(app, auth);
 require('./zones').mount(app, auth);
 langs.mount(app, auth);
 
+// CCLR's own equipment lists. A new club's Pro/Plant server (moved up from
+// Starter) sets SITE_DATA=none so it starts with only its own records.
+const LOAD_CCLR_LISTS = process.env.SITE_DATA !== 'none';
+
 // Air handling units from the club's AHU sheet. Adds any that are missing,
 // never overwrites ones already edited in the app.
-try {
+if (LOAD_CCLR_LISTS) try {
   const n = require('./ahus').loadAhus();
   if (n) console.log(`  Added ${n} air handling unit(s) from the AHU sheet.`);
 } catch (e) { console.log('  Could not load AHU list: ' + e.message); }
 
 // Filters: every unit that takes a filter, with sizes from the filter survey.
 require('./filters').mount(app, auth);
-try {
+if (LOAD_CCLR_LISTS) try {
   const r = require('./filters').loadFilters();
   if (r.added || r.sized) console.log(`  Filters: added ${r.added} unit(s), filled in ${r.sized} filter size(s).`);
 } catch (e) { console.log('  Could not load the filter list: ' + e.message); }
