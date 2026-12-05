@@ -1,4 +1,7 @@
 /* Plant map (12/5). The centerpiece of Plant > Overview.
+   Side-view equipment drawn with depth (lit tops, shaded sides, round
+   shells) on modular cards, joined by round pipes. The full 3D scene lives
+   under "Full drawing".
    A plain schematic of the central plant, top of the screen, readable on a
    phone without swiping:
      Cooling:  tower  <=CW=>  chiller  <=CHW=>  building
@@ -17,10 +20,15 @@
 '.pm-sec{grid-column:1/-1;font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);display:flex;align-items:center;gap:8px}'+
 '.pm-sec::after{content:"";flex:1;height:1px;background:var(--edge)}'+
 /* equipment */
-'.pm-node{position:relative;background:var(--deep);border:1.5px solid var(--edge);border-radius:14px;padding:10px 8px;text-align:center;cursor:pointer;min-width:0;transition:border-color .3s,box-shadow .3s}'+
+'.pm-node{position:relative;background:linear-gradient(180deg,#fff 0,#F3F6FA 100%);border:1.5px solid var(--edge);border-radius:14px;padding:10px 8px;box-shadow:inset 0 1px 0 #fff,0 8px 18px -12px rgba(23,50,92,.45);text-align:center;cursor:pointer;min-width:0;transition:border-color .3s,box-shadow .3s}'+
 '.pm-node:hover{border-color:var(--edge-lit)}.pm-node:focus-visible{outline:2px solid var(--ice);outline-offset:2px}'+
 '.pm-node.alm{border-color:var(--rose);box-shadow:0 0 0 3px rgba(184,50,42,.12)}.pm-node.almw{border-color:#D99A06;box-shadow:0 0 0 3px rgba(217,154,6,.12)}'+
-'.pm-ic{height:56px;display:flex;justify-content:center}.pm-ic svg{height:56px;width:64px;overflow:visible}'+
+'.pm-ic{height:84px;display:flex;justify-content:center}.pm-ic svg{height:84px;width:112px;overflow:visible}.pm-node.sm .pm-ic,.pm-node.sm .pm-ic svg{height:70px}.pm-node.sm .pm-ic svg{width:94px}'+
+'.pm-rain path{stroke:#5FA5E0;stroke-width:1.6;stroke-linecap:round;animation:pmrain .7s linear infinite}.pm-rain.off{opacity:0}'+
+'@keyframes pmrain{from{transform:translateY(0);opacity:0}25%{opacity:1}to{transform:translateY(13px);opacity:0}}'+
+'.pm-plume circle{fill:#fff;opacity:0;animation:pmplume 2.4s ease-out infinite}.pm-plume.off circle{animation:none;opacity:0}'+
+'@keyframes pmplume{0%{transform:translate(0,0) scale(.5);opacity:0}30%{opacity:.75}100%{transform:translate(4px,-14px) scale(1.5);opacity:0}}'+
+'.pm-plume circle{transform-box:fill-box;transform-origin:center}'+
 '.pm-nm{font-size:12.5px;font-weight:700;color:var(--mid);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
 '.pm-cap{font-size:11px;color:var(--dim);margin-top:5px}'+
 '.pm-big{font-size:22px;font-weight:800;color:var(--text);line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}'+
@@ -38,16 +46,17 @@
 /* pipes */
 '.pm-link{display:flex;flex-direction:column;justify-content:center;gap:6px;min-width:0;padding:0 2px}'+
 '.pm-pipe{display:flex;flex-direction:column;gap:3px;min-width:0}'+
-'.pm-pipe .bar{display:block;height:10px;border-radius:5px;--c:#9AA6B4;background:repeating-linear-gradient(90deg,rgba(255,255,255,0) 0 14px,rgba(255,255,255,.55) 14px 20px),var(--c);background-size:20px 100%,auto;animation:pmR 1.2s linear infinite;transition:background-color .6s}'+
+'.pm-pipe .bar{display:block;position:relative;height:16px;border-radius:8px;--c:#9AA6B4;background:linear-gradient(180deg,rgba(11,30,58,.18) 0,rgba(255,255,255,.7) 22%,rgba(255,255,255,.08) 45%,rgba(11,30,58,0) 62%,rgba(11,30,58,.35) 100%),repeating-linear-gradient(90deg,rgba(255,255,255,0) 0 18px,rgba(255,255,255,.5) 18px 26px),var(--c);background-size:auto,26px 100%,auto;animation:pmR 1.2s linear infinite;transition:background-color .6s;box-shadow:0 5px 8px -5px rgba(11,30,58,.45)}'+
+'.pm-pipe .bar::before,.pm-pipe .bar::after{content:"";position:absolute;top:-3px;bottom:-3px;width:6px;border-radius:2px;background:linear-gradient(180deg,#E6EDF5,#7D8A9B);box-shadow:inset 0 0 0 1px rgba(23,50,92,.35)}.pm-pipe .bar::before{left:6px}.pm-pipe .bar::after{right:6px}'+
 '.pm-pipe.r .bar{animation-name:pmL}'+
-'@keyframes pmR{from{background-position:0 0,0 0}to{background-position:20px 0,0 0}}'+
-'@keyframes pmL{from{background-position:0 0,0 0}to{background-position:-20px 0,0 0}}'+
-'.pm-pipe.off .bar{--c:#CBD3DD!important;animation:none;background:#CBD3DD}'+
+'@keyframes pmR{from{background-position:0 0,0 0,0 0}to{background-position:0 0,26px 0,0 0}}'+
+'@keyframes pmL{from{background-position:0 0,0 0,0 0}to{background-position:0 0,-26px 0,0 0}}'+
+'.pm-pipe.off .bar{animation:none;background:linear-gradient(180deg,rgba(11,30,58,.12) 0,rgba(255,255,255,.7) 22%,rgba(255,255,255,.08) 45%,rgba(11,30,58,.3) 100%),#CBD3DD}'+
 '.pm-v{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}'+
 '.pm-v b{font-size:16px;color:var(--text);font-variant-numeric:tabular-nums}.pm-v.warn b{color:#A66A00}.pm-v.bad b{color:var(--rose)}'+
 '.pm-v .ar::before{content:"\\2192";margin-right:3px;color:var(--mid)}.pm-pipe.r .pm-v .ar::before{content:"\\2190"}'+
 '.pm-pump{align-self:center;display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;color:var(--dim);background:var(--panel);border:1px solid var(--edge);border-radius:99px;padding:2px 9px 2px 3px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}'+
-'.pm-pump svg{width:20px;height:20px;flex:none;color:#9AA6B4}.pm-pump.on{color:var(--text)}.pm-pump.on svg{color:var(--mint)}'+
+'.pm-pump svg{width:24px;height:24px;flex:none;color:#9AA6B4}.pm-pump.on{color:var(--text)}.pm-pump.on svg{color:var(--mint)}'+
 '.pm-leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--dim);margin-top:12px;align-items:center}'+
 '.pm-leg i{display:inline-block;width:18px;height:6px;border-radius:3px;margin-right:5px;vertical-align:2px}'+
 /* wide placement */
@@ -60,53 +69,123 @@
 '.pm-grid>*{grid-column:1/-1!important;grid-row:auto!important}.pm-grid>.pm-walk{grid-column:1!important;margin-top:10px}.pm-grid>.pm-phx{grid-column:2!important;margin-top:10px}'+
 '.pm-sec{margin:12px 0 8px}.pm-g-cool{margin-top:0}'+
 '.pm-node{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 12px}'+
-'.pm-node .pm-ic{flex:none;height:48px}.pm-node .pm-ic svg{height:48px;width:56px}.pm-node .pm-tx{flex:1;min-width:0}'+
+'.pm-node .pm-ic{flex:none;height:64px}.pm-node .pm-ic svg{height:64px;width:86px}.pm-node .pm-tx{flex:1;min-width:0}'+
 '.pm-node .pm-nm{margin-top:0}.pm-node .pm-cap{margin-top:2px}'+
-'.pm-node.sm{flex-direction:column;align-items:stretch;text-align:center;gap:2px;padding:8px}.pm-node.sm .pm-ic{height:40px}.pm-node.sm .pm-ic svg{height:40px;width:48px}'+
+'.pm-node.sm{flex-direction:column;align-items:stretch;text-align:center;gap:2px;padding:8px}.pm-node.sm .pm-ic,.pm-node.sm .pm-ic svg{height:54px}.pm-node.sm .pm-ic svg{width:72px}'+
 '.pm-link{flex-direction:row;justify-content:center;align-items:stretch;gap:10px;height:84px;padding:0}'+
 '.pm-pipe{flex-direction:row;align-items:center;gap:8px;flex:1;min-width:0}.pm-pipe.s{justify-content:flex-end}.pm-pipe.r{justify-content:flex-start}'+
-'.pm-pipe .bar{width:10px;height:auto;align-self:stretch;background:repeating-linear-gradient(180deg,rgba(255,255,255,0) 0 14px,rgba(255,255,255,.55) 14px 20px),var(--c);background-size:100% 20px,auto;animation-name:pmD}'+
-'.pm-pipe.r .bar{animation-name:pmU}.pm-pipe.off .bar{background:#CBD3DD}'+
-'@keyframes pmD{from{background-position:0 0,0 0}to{background-position:0 20px,0 0}}'+
-'@keyframes pmU{from{background-position:0 0,0 0}to{background-position:0 -20px,0 0}}'+
+'.pm-pipe .bar{width:16px;height:auto;align-self:stretch;background:linear-gradient(90deg,rgba(11,30,58,.18) 0,rgba(255,255,255,.7) 22%,rgba(255,255,255,.08) 45%,rgba(11,30,58,0) 62%,rgba(11,30,58,.35) 100%),repeating-linear-gradient(180deg,rgba(255,255,255,0) 0 18px,rgba(255,255,255,.5) 18px 26px),var(--c);background-size:auto,100% 26px,auto;animation-name:pmD}'+
+'.pm-pipe .bar::before,.pm-pipe .bar::after{top:auto;bottom:auto;left:-3px!important;right:-3px!important;width:auto;height:6px;background:linear-gradient(90deg,#E6EDF5,#7D8A9B)}.pm-pipe .bar::before{top:6px}.pm-pipe .bar::after{bottom:6px}'+
+'.pm-pipe.r .bar{animation-name:pmU}.pm-pipe.off .bar{background:linear-gradient(90deg,rgba(11,30,58,.12) 0,rgba(255,255,255,.7) 22%,rgba(255,255,255,.08) 45%,rgba(11,30,58,.3) 100%),#CBD3DD}'+
+'@keyframes pmD{from{background-position:0 0,0 0,0 0}to{background-position:0 0,0 26px,0 0}}'+
+'@keyframes pmU{from{background-position:0 0,0 0,0 0}to{background-position:0 0,0 -26px,0 0}}'+
 '.pm-v{white-space:normal;line-height:1.2}.pm-node{padding:8px 12px}.pm-pipe.s .pm-v{text-align:right}.pm-pipe.r .pm-v{text-align:left}'+
 '.pm-v .ar::before{content:"\\2193"}.pm-pipe.r .pm-v .ar::before{content:"\\2191"}'+
 '.pm-pump{align-self:center;flex-direction:column;padding:4px 3px;border-radius:12px;gap:2px;font-size:10.5px;max-width:74px;white-space:normal;text-align:center;line-height:1.15}'+
 '}'+
-'@media(prefers-reduced-motion:reduce){.pm-pipe .bar,.pm-spin,.pm-flame{animation:none!important}}';
+'@media(prefers-reduced-motion:reduce){.pm-pipe .bar,.pm-spin,.pm-flame,.pm-rain path,.pm-plume circle{animation:none!important}}';
 document.head.appendChild(s)})();
 
-/* ---------- icons (light theme, navy ink) ---------- */
+/* ---------- icons: side elevations with depth (12/5) ----------
+   Each piece of equipment is drawn as a side view with a lit top face, a
+   shaded side face and round shells, so it reads as a solid object but the
+   layout stays a flat, readable schematic. Shading comes from shared
+   gradient overlays (pmDefs), so live color changes keep the 3D look. */
 const PM_INK='#17325C';
+const PM_DX=.62,PM_DY=.42; /* oblique depth direction */
+function pmP(a){return a.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}
+/* solid box: front face, top face, right side face */
+function pmBox(x,y,w,h,d,fill,o){o=o||{};const dx=d*PM_DX,dy=d*PM_DY,id=o.id?' id="'+o.id+'"':'',cl=o.cls?' class="'+o.cls+'"':'';
+  return '<polygon points="'+pmP([[x,y],[x+dx,y-dy],[x+w+dx,y-dy],[x+w,y]])+'" fill="'+fill+'"/><polygon points="'+pmP([[x,y],[x+dx,y-dy],[x+w+dx,y-dy],[x+w,y]])+'" fill="#fff" opacity=".45"/>'+
+    '<polygon points="'+pmP([[x+w,y],[x+w+dx,y-dy],[x+w+dx,y+h-dy],[x+w,y+h]])+'" fill="'+fill+'"/><polygon points="'+pmP([[x+w,y],[x+w+dx,y-dy],[x+w+dx,y+h-dy],[x+w,y+h]])+'" fill="url(#pmgSide)"/>'+
+    '<rect'+id+cl+' x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'"/><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="url(#pmgFace)"/>'+
+    '<path d="M'+x+' '+y+' l'+dx.toFixed(1)+' '+(-dy).toFixed(1)+' h'+w+' v'+h+' l'+(-dx).toFixed(1)+' '+dy.toFixed(1)+' h'+(-w)+' z M'+(x+w)+' '+y+' l'+dx.toFixed(1)+' '+(-dy).toFixed(1)+' M'+(x+w)+' '+y+' v'+h+'" fill="none" stroke="'+PM_INK+'" stroke-opacity=".55" stroke-width="1.1" stroke-linejoin="round"/>';
+}
+/* horizontal shell lying left to right, with a visible round end */
+function pmCylH(x,y,w,h,fill,id){const r=h/2,e=r*.42;
+  return '<rect'+(id?' id="'+id+'" class="pm-lit"':'')+' x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+(e*.6).toFixed(1)+'" fill="'+fill+'"/>'+
+    '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+(e*.6).toFixed(1)+'" fill="url(#pmgCylH)"/>'+
+    '<ellipse cx="'+(x+w)+'" cy="'+(y+r)+'" rx="'+e.toFixed(1)+'" ry="'+r+'" fill="'+fill+'"/><ellipse cx="'+(x+w)+'" cy="'+(y+r)+'" rx="'+e.toFixed(1)+'" ry="'+r+'" fill="url(#pmgCap)"/>'+
+    '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+(e*.6).toFixed(1)+'" fill="none" stroke="'+PM_INK+'" stroke-opacity=".55" stroke-width="1.1"/>'+
+    '<ellipse cx="'+(x+w)+'" cy="'+(y+r)+'" rx="'+e.toFixed(1)+'" ry="'+r+'" fill="none" stroke="'+PM_INK+'" stroke-opacity=".55" stroke-width="1.1"/>';
+}
+/* upright round stack with an elliptical top */
+function pmCylV(x,y,w,h,fill){const e=w*.2;
+  return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'"/><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="url(#pmgCylV)"/>'+
+    '<ellipse cx="'+(x+w/2)+'" cy="'+y+'" rx="'+(w/2)+'" ry="'+e.toFixed(1)+'" fill="#3A4656"/>'+
+    '<path d="M'+x+' '+y+' v'+h+' M'+(x+w)+' '+y+' v'+h+'" stroke="'+PM_INK+'" stroke-opacity=".55" stroke-width="1.1"/>'+
+    '<ellipse cx="'+(x+w/2)+'" cy="'+y+'" rx="'+(w/2)+'" ry="'+e.toFixed(1)+'" fill="none" stroke="'+PM_INK+'" stroke-opacity=".55" stroke-width="1.1"/>';
+}
+function pmGnd(cx,w){return '<ellipse cx="'+cx+'" cy="85" rx="'+w+'" ry="4.5" fill="url(#pmgGnd)"/>'}
+function pmSvg(b){return '<svg viewBox="0 0 120 90" aria-hidden="true">'+b+'</svg>'}
+
+const PM_DEFS='<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>'+
+  '<linearGradient id="pmgFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#0B1E3A" stop-opacity=".12"/></linearGradient>'+
+  '<linearGradient id="pmgSide" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0B1E3A" stop-opacity=".22"/><stop offset="1" stop-color="#0B1E3A" stop-opacity=".38"/></linearGradient>'+
+  '<linearGradient id="pmgCylH" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B1E3A" stop-opacity=".1"/><stop offset=".22" stop-color="#fff" stop-opacity=".75"/><stop offset=".45" stop-color="#fff" stop-opacity=".1"/><stop offset=".8" stop-color="#0B1E3A" stop-opacity=".18"/><stop offset="1" stop-color="#0B1E3A" stop-opacity=".38"/></linearGradient>'+
+  '<linearGradient id="pmgCylV" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0B1E3A" stop-opacity=".25"/><stop offset=".3" stop-color="#fff" stop-opacity=".6"/><stop offset=".55" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#0B1E3A" stop-opacity=".4"/></linearGradient>'+
+  '<radialGradient id="pmgCap" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#0B1E3A" stop-opacity=".3"/></radialGradient>'+
+  '<radialGradient id="pmgGnd"><stop offset="0" stop-color="#0B1E3A" stop-opacity=".28"/><stop offset="1" stop-color="#0B1E3A" stop-opacity="0"/></radialGradient>'+
+  '<radialGradient id="pmgVol" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#DDE5EE"/><stop offset="1" stop-color="#9FB0C4"/></radialGradient>'+
+  '<linearGradient id="pmgGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>'+
+'</defs></svg>';
+
 const PM_IC={
-  tower:'<svg viewBox="0 0 64 56" aria-hidden="true"><path d="M14 52 L19 20 L45 20 L50 52 Z" fill="#E6EDF5" stroke="'+PM_INK+'" stroke-width="2" stroke-linejoin="round"/>'+
-    '<path d="M17 30 H47 M16 38 H48 M15 46 H49" stroke="'+PM_INK+'" stroke-opacity=".35" stroke-width="1.6"/>'+
-    '<rect x="17" y="15" width="30" height="6" rx="2" fill="#D3DDE9" stroke="'+PM_INK+'" stroke-width="2"/>'+
-    '<ellipse cx="32" cy="9" rx="13" ry="6" fill="#fff" stroke="'+PM_INK+'" stroke-width="2"/>'+
-    '<g id="pmFan" class="pm-spin"><path d="M32 9 L42 7.5 M32 9 L22 10.5 M32 9 L33.5 4 M32 9 L30.5 14" stroke="'+PM_INK+'" stroke-width="2.4" stroke-linecap="round"/></g></svg>',
-  chiller:'<svg viewBox="0 0 64 56" aria-hidden="true"><rect id="pmMotor" class="pm-lit" x="22" y="2" width="22" height="11" rx="3" fill="#C9D3DF" stroke="'+PM_INK+'" stroke-width="2"/>'+
-    '<rect x="5" y="15" width="54" height="15" rx="7.5" fill="#D9EFEC" stroke="'+PM_INK+'" stroke-width="2"/>'+
-    '<rect x="5" y="32" width="54" height="15" rx="7.5" fill="#DCEAF8" stroke="'+PM_INK+'" stroke-width="2"/>'+
-    '<path d="M12 47 V53 M52 47 V53" stroke="'+PM_INK+'" stroke-width="2.4" stroke-linecap="round"/>'+
-    '<circle id="pmLamp" class="pm-lit" cx="52" cy="7.5" r="3.4" fill="#9AA6B4"/></svg>',
-  bld:'<svg viewBox="0 0 64 56" aria-hidden="true"><path d="M5 26 L32 8 L59 26" fill="#E6EDF5" stroke="'+PM_INK+'" stroke-width="2" stroke-linejoin="round"/>'+
-    '<rect x="10" y="25" width="44" height="27" fill="#fff" stroke="'+PM_INK+'" stroke-width="2"/>'+
-    '<rect class="pm-win-c pm-lit" x="15" y="31" width="8" height="8" rx="1" fill="#DCEAF8" stroke="'+PM_INK+'" stroke-width="1.4"/><rect class="pm-win-c pm-lit" x="41" y="31" width="8" height="8" rx="1" fill="#DCEAF8" stroke="'+PM_INK+'" stroke-width="1.4"/>'+
-    '<rect x="28" y="36" width="8" height="16" fill="#D3DDE9" stroke="'+PM_INK+'" stroke-width="1.4"/></svg>',
-  bldh:'<svg viewBox="0 0 64 56" aria-hidden="true"><path d="M5 26 L32 8 L59 26" fill="#E6EDF5" stroke="'+PM_INK+'" stroke-width="2" stroke-linejoin="round"/>'+
-    '<rect x="10" y="25" width="44" height="27" fill="#fff" stroke="'+PM_INK+'" stroke-width="2"/>'+
-    '<rect class="pm-win-h pm-lit" x="15" y="31" width="8" height="8" rx="1" fill="#F8E3D2" stroke="'+PM_INK+'" stroke-width="1.4"/><rect class="pm-win-h pm-lit" x="41" y="31" width="8" height="8" rx="1" fill="#F8E3D2" stroke="'+PM_INK+'" stroke-width="1.4"/>'+
-    '<rect x="28" y="36" width="8" height="16" fill="#D3DDE9" stroke="'+PM_INK+'" stroke-width="1.4"/></svg>',
-  boil:'<svg viewBox="0 0 64 56" aria-hidden="true">'+[[4,1],[34,2]].map(([x,n])=>
-    '<rect x="'+x+'" y="10" width="26" height="42" rx="3" fill="#E6EDF5" stroke="'+PM_INK+'" stroke-width="2"/><rect x="'+(x+5)+'" y="30" width="16" height="15" rx="2" fill="#fff" stroke="'+PM_INK+'" stroke-width="1.4"/>'+
-    '<path id="pmFl'+n+'" class="pm-flame" d="M'+(x+13)+' 44 C'+(x+7)+' 41 '+(x+9)+' 35 '+(x+13)+' 31 C'+(x+14)+' 35 '+(x+19)+' 38 '+(x+13)+' 44 Z" fill="#E8692E" opacity="0"/>'+
-    '<text x="'+(x+13)+'" y="23" text-anchor="middle" font-size="9" font-weight="800" fill="'+PM_INK+'">B-'+n+'</text>').join('')+'</svg>',
-  phx:'<svg viewBox="0 0 64 56" aria-hidden="true"><rect x="10" y="6" width="44" height="6" rx="2" fill="#C9D3DF" stroke="'+PM_INK+'" stroke-width="2"/><rect x="10" y="44" width="44" height="6" rx="2" fill="#C9D3DF" stroke="'+PM_INK+'" stroke-width="2"/>'+
-    [16,22,28,34,40,46].map((x,i)=>'<rect class="pm-plate pm-lit" x="'+(x-2)+'" y="12" width="4" height="32" fill="'+(i%2?'#DCEAF8':'#D9EFEC')+'" stroke="'+PM_INK+'" stroke-width="1.2"/>').join('')+'</svg>',
-  walk:'<svg viewBox="0 0 64 56" aria-hidden="true"><rect x="8" y="6" width="48" height="46" rx="3" fill="#EEF4FA" stroke="'+PM_INK+'" stroke-width="2"/><rect x="14" y="12" width="24" height="40" fill="#fff" stroke="'+PM_INK+'" stroke-width="1.6"/><rect x="33" y="28" width="3" height="9" rx="1.5" fill="'+PM_INK+'"/>'+
-    '<g id="pmSnow" stroke="#3B83C8" stroke-width="2" stroke-linecap="round"><path d="M47 18 V34 M40 26 H54 M42 21 L52 31 M52 21 L42 31"/></g></svg>'
+  tower:pmSvg(pmGnd(58,48)+
+    pmBox(20,34,64,48,16,'#DCE5EF')+
+    /* louvers on the lower front, rain through the fill above */
+    [64,69,74,79].map(y=>'<path d="M24 '+y+' h56" stroke="'+PM_INK+'" stroke-opacity=".3" stroke-width="1.6"/>').join('')+
+    '<rect x="25" y="39" width="54" height="21" rx="1.5" fill="#C7D5E4"/><rect x="25" y="39" width="54" height="21" fill="url(#pmgFace)"/>'+
+    '<g id="pmRain" class="pm-rain">'+[0,1,2,3,4,5,6,7,8].map(i=>'<path d="M'+(29+i*6)+' 40 v6" style="animation-delay:-'+((i*.23)%.7).toFixed(2)+'s"/>').join('')+'</g>'+
+    /* fan stack and fan seen from a little above */
+    pmCylV(43,18,30,13,'#C9D5E2')+
+    '<g transform="translate(58 18) scale(1 .3)"><circle r="14" fill="#263547"/><g id="pmFan" class="pm-spin"><path d="M0 0 L13 -3 L13 3 Z M0 0 L-13 3 L-13 -3 Z M0 0 L3 13 L-3 13 Z M0 0 L-3 -13 L3 -13 Z" fill="#B9C7D8"/><circle r="3" fill="#E6EDF5"/></g></g>'+
+    '<g id="pmPlume" class="pm-plume">'+[0,1,2].map(i=>'<circle cx="'+(52+i*6)+'" cy="12" r="5" style="animation-delay:-'+(i*.8).toFixed(1)+'s"/>').join('')+'</g>'),
+  chiller:pmSvg(pmGnd(58,52)+
+    '<rect x="10" y="78" width="92" height="5" rx="1" fill="#4B5A6E"/>'+
+    '<path d="M18 74 v5 M90 74 v5" stroke="#4B5A6E" stroke-width="4"/>'+
+    pmCylH(8,52,86,22,'#CFE3F7')+   /* evaporator */
+    pmCylH(8,29,86,21,'#CFEDE7')+   /* condenser */
+    /* motor and compressor on top */
+    pmCylH(24,11,38,15,'#C9D3DF','pmMotor')+
+    '<path d="M62 18 h8 v11" fill="none" stroke="#7D8A9B" stroke-width="5"/>'+
+    /* OptiView panel */
+    pmBox(76,6,20,18,6,'#E6EDF5')+'<rect x="79" y="9" width="11" height="7" rx="1" fill="#1D3B66"/><rect x="79" y="9" width="11" height="7" fill="url(#pmgGlass)"/>'+
+    '<circle id="pmLamp" class="pm-lit" cx="92" cy="20" r="2.6" fill="#9AA6B4"/>'),
+  bld:'',bldh:'',
+  boil:pmSvg(pmGnd(58,50)+[[10,1],[60,2]].map(([x,n])=>
+    pmCylV(x+22,10,8,22,'#8C99AA')+
+    pmBox(x,32,38,50,12,'#E3E9F1')+
+    '<rect x="'+(x+7)+'" y="54" width="22" height="18" rx="2.5" fill="#1C2735"/>'+
+    '<path id="pmFl'+n+'" class="pm-flame" d="M'+(x+18)+' 71 C'+(x+9)+' 67 '+(x+12)+' 60 '+(x+18)+' 55 C'+(x+20)+' 60 '+(x+27)+' 64 '+(x+18)+' 71 Z" fill="#E8692E" opacity="0"/>'+
+    '<rect x="'+(x+7)+'" y="54" width="22" height="18" rx="2.5" fill="url(#pmgGlass)"/>'+
+    '<text x="'+(x+18)+'" y="46" text-anchor="middle" font-size="10" font-weight="800" fill="'+PM_INK+'">B-'+n+'</text>').join('')),
+  phx:pmSvg(pmGnd(60,50)+
+    '<rect x="12" y="79" width="94" height="4" rx="1" fill="#4B5A6E"/>'+
+    pmCylH(18,16,76,6,'#AEB9C7')+
+    pmBox(12,18,12,62,14,'#7D8A9B')+
+    [0,1,2,3,4,5,6,7].map(i=>{const x=29+i*7.2;return pmBox(x,24,4,52,12,i%2?'#DCEAF8':'#D9EFEC',{cls:'pm-plate pm-lit'})}).join('')+
+    pmBox(88,20,10,60,14,'#7D8A9B')+
+    '<circle cx="18" cy="32" r="4" fill="#3B83C8" stroke="'+PM_INK+'" stroke-width="1"/><circle cx="18" cy="66" r="4" fill="#E8692E" opacity=".85" stroke="'+PM_INK+'" stroke-width="1"/>'),
+  walk:pmSvg(pmGnd(56,50)+
+    pmBox(52,16,22,10,10,'#C9D3DF')+'<g transform="translate(63 21)"><circle r="3.6" fill="#263547"/></g>'+
+    pmBox(10,28,76,54,16,'#EEF4FA')+
+    '<rect x="18" y="38" width="30" height="44" fill="#F8FBFE" stroke="'+PM_INK+'" stroke-opacity=".55" stroke-width="1.1"/><rect x="18" y="38" width="30" height="44" fill="url(#pmgFace)"/>'+
+    '<rect x="42" y="56" width="3.5" height="11" rx="1.5" fill="'+PM_INK+'"/>'+
+    '<g id="pmSnow" stroke="#3B83C8" stroke-width="2.4" stroke-linecap="round"><path d="M68 44 V64 M58 54 H78 M61 47 L75 61 M75 47 L61 61"/></g>')
 };
-const PM_IMP='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#fff" stroke="currentColor" stroke-width="2"/><g class="pm-spin stop"><path d="M12 12 L12 4.5 M12 12 L18.5 15.8 M12 12 L5.5 15.8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></g></svg>';
+function pmHouse(cls,win){return pmSvg(pmGnd(56,52)+
+  pmBox(12,40,72,42,20,'#F4F7FB')+
+  /* gable roof */
+  '<polygon points="'+pmP([[48,18],[48+20*PM_DX,18-20*PM_DY],[84+20*PM_DX,40-20*PM_DY],[84,40]])+'" fill="#7D8A9B"/>'+
+  '<polygon points="'+pmP([[48,18],[48+20*PM_DX,18-20*PM_DY],[84+20*PM_DX,40-20*PM_DY],[84,40]])+'" fill="url(#pmgSide)"/>'+
+  '<polygon points="'+pmP([[8,41],[48,18],[88,41]])+'" fill="#E6EDF5" stroke="'+PM_INK+'" stroke-opacity=".55" stroke-width="1.1" stroke-linejoin="round"/>'+
+  '<circle cx="48" cy="32" r="4" fill="#fff" stroke="'+PM_INK+'" stroke-opacity=".5"/>'+
+  [[18,48],[34,48],[56,48],[70,48],[18,64],[70,64]].map(([x,y])=>'<rect class="'+cls+' pm-lit" x="'+x+'" y="'+y+'" width="9" height="10" rx="1" fill="'+win+'" stroke="'+PM_INK+'" stroke-opacity=".55" stroke-width="1"/><rect x="'+x+'" y="'+y+'" width="9" height="10" fill="url(#pmgGlass)"/>').join('')+
+  '<rect x="40" y="62" width="14" height="20" fill="#C9D3DF" stroke="'+PM_INK+'" stroke-opacity=".55" stroke-width="1.1"/><rect x="40" y="62" width="14" height="20" fill="url(#pmgFace)"/>')}
+PM_IC.bld=pmHouse('pm-win-c','#DCEAF8');
+PM_IC.bldh=pmHouse('pm-win-h','#F8E3D2');
+const PM_IMP='<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="21.5" rx="8" ry="1.6" fill="#0B1E3A" opacity=".18"/><circle cx="12" cy="12" r="10" fill="url(#pmgVol)" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="6.4" fill="#fff" stroke="currentColor" stroke-opacity=".5"/><g class="pm-spin stop"><path d="M12 12 L12 6 M12 12 L17.2 15 M12 12 L6.8 15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></g><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>';
 
 /* ---------- html ---------- */
 function pmNode(id,name,sm){
@@ -121,16 +200,16 @@ function pmLink(id,sl,rl,pump){
     '<div class="pm-pipe r" id="pmP-'+id+'-r"><i class="bar"></i><span class="pm-v" id="pmV-'+id+'-r"><span class="ar"></span><b>--</b> '+esc(rl)+'</span></div></div>';
 }
 function plMapHtml(){
-  return '<div class="pmap3">'+(window.H3&&H3.holder?H3.holder('pmap'):'')+'<div class="pm-grid h3hide" id="pmGrid">'+
+  return PM_DEFS+'<div class="pm-grid" id="pmGrid">'+
     '<div class="pm-sec pm-g-cool">Cooling</div>'+
     pmNode('tower','Cooling tower')+pmLink('cw','to chiller','to tower','CW pump')+pmNode('chiller','Chiller · York YK')+
     pmLink('chw','supply','return','CHW pump')+pmNode('bld','Building cooling')+
     pmNode('walk','Walk-in cooler',1)+pmNode('phx','PHX-1 free cooling',1)+
     '<div class="pm-sec pm-g-heat">Heating</div>'+
     pmNode('boil','Boilers B-1 / B-2')+pmLink('hw','supply','return','HW pump')+pmNode('bldh','Building heating')+
-    '</div></div>'+
+    '</div>'+
     '<div class="pm-leg"><span><i style="background:'+plTc(44)+'"></i>Chilled water</span><span><i style="background:'+plTc(72)+'"></i>Condenser water</span>'+
-    '<span><i style="background:'+plHc(150)+'"></i>Hot water</span><span><i style="background:#CBD3DD"></i>Stopped</span><span>Tap any equipment or label for its trend.</span></div>';
+    '<span><i style="background:'+plHc(150)+'"></i>Hot water</span><span><i style="background:#CBD3DD"></i>Stopped</span><span>Tap any equipment for its trend.</span></div>';
 }
 
 /* ---------- refresh (in place, so the motion never restarts) ---------- */
@@ -163,6 +242,8 @@ function plMapRefresh(V,A){
   pmPipe('cw','s',deg(V.ecwt),cw,plTc(V.ecwt),S.ecwt);
   pmPipe('cw','r',deg(V.lcwt),cw,plTc(V.lcwt),S.lcwt);
   pmPump('cw',cw,'CW pump'+(cw?'':' off'));
+  const rn=$('pmRain');if(rn)rn.classList.toggle('off',!cw);
+  const pl=$('pmPlume');if(pl)pl.classList.toggle('off',!(hz>=1&&cw));
 
   /* chiller */
   const mo=$('pmMotor');if(mo)mo.setAttribute('fill',V.fault?'#F2C4BE':run?'#BFE5D2':'#C9D3DF');
