@@ -12,6 +12,8 @@ const app = express();
 // Data plate photos arrive as base64 in the request body, so this has to be
 // larger than the 1mb an all-text API would need.
 app.use(express.json({ limit: '12mb' }));
+// Demo club name and crest for the public showcase (SHOWCASE_BRAND=1). Off on the club's server.
+require('./showcase').mount(app);
 
 // Language: the app sends X-Lang: es when a user picks Spanish.
 const langs = require('./langs');
