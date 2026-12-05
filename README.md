@@ -6,6 +6,7 @@ The entry-level Clubhouse IQ that any golf or country club can download, set up 
 |---|---|---|---|
 | Runs on | This server, shared by all clubs | Full Clubhouse IQ, one server per club | Same as Pro, plus the gateway PC on site |
 | How a club gets it | Self-serve: Play Store or website, 30-day trial, Stripe | You set it up after an upgrade request | You set it up, survey the BAS, install the gateway |
+| Price | $99/mo or $990/yr per club | $249/mo or $2,490/yr | By consultation, plus gateway install |
 | Features | Buildings, equipment, work orders with photos, staff request page with QR signs, recurring PM, logo and colors, English and Spanish, 10 users, 250 assets | + AI diagnosis, plate scanner, live video, PM readings and rounds, life safety, kitchen logs, parts, vendors, capital plan, unlimited | + live central plant, AHU/FCU/zone readings and alarms, 3D map, floor plans, remote setpoints and dampers |
 
 ## What's in it
@@ -23,6 +24,16 @@ The entry-level Clubhouse IQ that any golf or country club can download, set up 
 - **Export.** CSV of equipment, work orders and PM. A full backup in the **full Clubhouse IQ's database format**, which is how a club moves up (below).
 - **Owner console** (More > Owner console, for `OWNER_EMAILS`). Every club with users, assets, work orders, last sign-in and trial status. Extend a trial, comp a club, set its plan, and set the "moved to" address that shows the club a banner pointing to its new server. Upgrade requests with a Mark handled button.
 - **App store must-haves.** In-app account and club deletion, `/privacy`, `/terms`, `/delete-account`, `/support`.
+
+## Live services (Render, workspace "My Workspace")
+
+| Service | Address | Plan | From |
+|---|---|---|---|
+| clubhouse-iq (CCLR, unchanged) | clubhouse-iq.onrender.com | Starter + disk | CClubLR `main` |
+| clubhouse-iq-starter-6lgd | https://clubhouse-iq-starter-6lgd.onrender.com | Starter + 5 GB disk, about $8.25/mo | CClubLR `starter-edition` (Blueprint, auto-syncs on push) |
+| clubhouse-iq-showcase | https://clubhouse-iq-showcase.onrender.com | Free (sleeps when idle, first load takes about a minute) | CClubLR `showcase`, demo mode, "Demo Country Club", scripted AI |
+
+The showcase runs scripted AI answers (written diagnosis, equipment brief, plate reader and a full live video call) because it has no AI key. Add `GEMINI_API_KEY` to that service to switch it to the real AI. Anyone with the link would then use your Gemini quota.
 
 ## Deploy the Starter server (Render)
 

@@ -33,7 +33,7 @@ jobs:
         env:
           CIQ_KEYSTORE_PASS: ${{ secrets.UPLOAD_KEYSTORE_PASS }}
           CIQ_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
-        run: gradle --no-daemon bundleRelease assembleRelease -PappUrl="${{ vars.APP_URL || 'https://clubhouse-iq-starter.onrender.com/' }}" -PversionCode="${{ inputs.versionCode || github.run_number }}" -PversionName="${{ inputs.versionName || '1.0.0' }}"
+        run: gradle --no-daemon bundleRelease assembleRelease -PappUrl="${{ vars.APP_URL || 'https://clubhouse-iq-starter-6lgd.onrender.com/' }}" -PversionCode="${{ inputs.versionCode || github.run_number }}" -PversionName="${{ inputs.versionName || '1.0.0' }}"
       - uses: actions/upload-artifact@v4
         with:
           name: clubhouse-iq-starter-android

@@ -3,7 +3,7 @@
 ## Checklist before the first upload
 1. Starter server live, with `SUPPORT_EMAIL` set, and `/privacy` and `/delete-account` opening.
 2. Google Play developer account. Register it as an organization if you can: it avoids the 12-tester, 14-day closed test that new personal accounts must run first.
-3. Upload key made (`README.md`, Android app). GitHub secrets set. Run "Android bundle" from the Actions tab and download the `.aab`.
+3. Upload key: on your PC, run `android/make-upload-key.bat`. It makes `upload.jks` and tells you the three GitHub secrets to add. Then GitHub > CClubLR > Actions > "Android bundle" > Run workflow (branch `starter-edition`, version code 1) and download the `.aab` from the run.
 4. Play Console > Create app: name "Clubhouse IQ", default language English (US), App, Free. Accept the declarations.
 5. Fill in the sections below, upload the `.aab` to Internal testing, try it on your phone, then promote it to Production.
 6. Raise `versionCode` by 1 on every upload.
@@ -49,24 +49,24 @@ Clubs that want AI diagnosis, a life safety program, kitchen compliance logs, a 
 Clubhouse IQ needs a club account. Start a free trial from the sign-in screen.
 
 **Category:** Business. **Tags:** maintenance, facilities, work orders.
-**Contact email:** your `SUPPORT_EMAIL`. **Website:** the Starter address. **Privacy policy:** `https://<address>/privacy`
+**Contact email:** swharris82@gmail.com (or a business address once you have one). **Website:** https://clubhouse-iq-starter-6lgd.onrender.com **Privacy policy:** `https://clubhouse-iq-starter-6lgd.onrender.com/privacy`
 
-**Graphics:**
-- App icon 512 x 512: `android/play-icon-512.png`
-- Feature graphic 1024 x 500: still to make.
-- Phone screenshots, 2 to 8, at least 1080 px on the short side: take them from a demo club on the live server (Today, a work order, Equipment, PM, the request page, Upgrade).
+**Graphics (ready in `docs/play/`):**
+- App icon 512 x 512: `icon-512.png`
+- Feature graphic 1024 x 500: `feature-graphic-1024x500.png`
+- Phone screenshots 1082 x 1922, in this order: `phone-1-today`, `phone-2-work`, `phone-3-equip`, `phone-4-pm`, `phone-6-request`, `phone-5-upgrade`. All use the sample "Demo Country Club" with the generic crest.
 
 ## App content answers
-- **Privacy policy:** `https://<address>/privacy`
+- **Privacy policy:** `https://clubhouse-iq-starter-6lgd.onrender.com/privacy`
 - **Ads:** No ads.
-- **App access:** Restricted. Give the reviewer a demo login: make a club named "Play Review Club", fill it with sample equipment, and give its admin email and password. Note: "Sign in with the account below. New clubs can also start a free trial from the sign-in screen."
+- **App access:** Restricted. Give the reviewer a demo login: on the live server, start a trial for a club named "Play Review Club", run the setup guide, and give its admin email and password. Then extend its trial 90 days from the Owner console so the reviewer never hits the paywall. Note: "Sign in with the account below. New clubs can also start a free trial from the sign-in screen."
 - **Content rating:** questionnaire, category Utility/Productivity. No violence, sexual content, gambling or user-to-user chat with strangers. Expected rating: Everyone.
 - **Target audience:** 18 and over.
 - **News app:** No. **Government app:** No. **Financial features:** None.
 - **Health:** No. **Data safety:** below.
 
 ## Data safety form
-Data is encrypted in transit: **Yes.** Users can ask for deletion: **Yes** (in the app, plus `https://<address>/delete-account`).
+Data is encrypted in transit: **Yes.** Users can ask for deletion: **Yes** (in the app, plus `https://clubhouse-iq-starter-6lgd.onrender.com/delete-account`).
 
 | Data type | Collected | Shared | Required? | Why |
 |---|---|---|---|---|

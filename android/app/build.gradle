@@ -4,7 +4,7 @@ plugins {
 
 // The server this app opens. Override at build time:
 //   gradle bundleRelease -PappUrl=https://your-address/
-def appUrl = (project.findProperty('appUrl') ?: System.getenv('CIQ_APP_URL') ?: 'https://clubhouse-iq-starter.onrender.com/').toString()
+def appUrl = (project.findProperty('appUrl') ?: System.getenv('CIQ_APP_URL') ?: 'https://clubhouse-iq-starter-6lgd.onrender.com/').toString()
 if (!appUrl.endsWith('/')) appUrl = appUrl + '/'
 def appHost = new URI(appUrl).host
 
