@@ -1004,6 +1004,25 @@ function drawWoFilters(c){
     loadWos();
   });
 }
+function aiTag(w){ return (w.priority_source==='ai'||w.priority_source==='ai_pending')?'<span class="tag" title="'+esc(w.ai_reason||'AI is setting the priority')+'" style="border-color:#B9A15E;color:#8A6D1F">AI</span>':''; }
+// The AI sets priority a few seconds after a work order is created. Reload
+// once it has had time so the list and any open sheet show the real priority.
+function woAiRefresh(w){
+  if(!w||w.priority_source!=='ai_pending') return;
+  setTimeout(async()=>{
+    try{ if(TAB==='work'&&WORKVIEW==='wo') loadWos();
+      if(WO&&WO.id===w.id&&$('sheetBg')&&!$('cmR')){ const d=await api('/workorders/'+w.id); WO=d.workorder; drawWoSheet(); } }catch(e){}
+  },7000);
+}
+// One way to open a work order made from an alarm or equipment screen: show
+// it, and make sure the Work list will have it the next time it is opened.
+function woMadeFromAlert(w){
+  if(!w) return;
+  WOFILTER='open'; WOUNIT=''; WOS=[];
+  toast('Work order #'+w.id+' opened'+(w.priority_source==='ai_pending'?'. AI is setting the priority.':''));
+  if(TAB==='work') loadWos();
+  openWo(w.id); woAiRefresh(w);
+}
 function drawWos(t){
   if(!WOS.length){
     const msg={open:'Nothing open. Nice.',new:'No new requests.',mine:'Nothing assigned to you.',pm:'No PM work due.',done:'Nothing closed yet.'}[WOFILTER];
@@ -1016,7 +1035,7 @@ function drawWos(t){
     return '<div class="woc pr-'+esc(w.priority)+'" style="animation-delay:'+Math.min(i*.03,.3)+'s" onclick="openWo('+w.id+')">'+
       '<div class="t">'+esc(w.title)+'</div>'+
       '<div class="m">#'+w.id+(where?' · '+esc(where):'')+(who?' · '+esc(who):'')+' · '+esc(WOFILTER==='done'?('closed '+ago(w.completed_at)):ago(w.created_at))+'</div>'+
-      '<div class="r">'+stTag(w.status)+prTag(w.priority)+(w.source==='pm'?'<span class="tag tpm">PM</span>':'')+
+      '<div class="r">'+stTag(w.status)+prTag(w.priority)+aiTag(w)+(w.source==='pm'?'<span class="tag tpm">PM</span>':'')+
         (w.apt?'<span class="tag eq">'+esc(w.apt)+'</span>':'')+
         (late?'<span class="tag late">overdue '+esc(fmtDate(w.due_date))+'</span>':(w.due_date&&WOFILTER!=='done'?'<span class="tag">due '+esc(fmtDate(w.due_date))+'</span>':''))+
         (w.has_photo?'<span class="tag">photo</span>':'')+
@@ -1038,11 +1057,11 @@ function newWoForm(apt){
     '<div><label class="fl">Equipment tag</label><input id="nwA" list="tagList" value="'+esc(apt||'')+'" placeholder="Optional" style="font-family:var(--mono);text-transform:uppercase"></div></div>'+
     '<label class="fl">Location</label><input id="nwL" maxlength="120" placeholder="Room, area, fixture">'+
     '<label class="fl">Details</label><textarea id="nwD" placeholder="What is wrong, what you know so far"></textarea>'+
-    '<div class="row"><div><label class="fl">Priority</label><select id="nwP">'+META.priorities.map(p=>'<option'+(p==='normal'?' selected':'')+'>'+p+'</option>').join('')+'</select></div>'+
+    '<div class="row"><div><label class="fl">Priority</label><select id="nwP"><option value="auto" selected>Let AI decide</option>'+META.priorities.map(p=>'<option>'+p+'</option>').join('')+'</select></div>'+
     '<div><label class="fl">Category</label><select id="nwC">'+(META.categories||['General']).map(c=>'<option'+(c==='General'?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div></div>'+
     '<div class="row"><div><label class="fl">Assign to</label><select id="nwS">'+staffOptions(ME?ME.name:'')+'</select></div>'+
     '<div><label class="fl">Due</label><input type="date" id="nwDue"></div></div>'+
-    '<div class="dim" style="margin-top:6px;font-size:12px;">Leave due blank and it is set from priority: emergency today, high tomorrow, normal a week, low a month.</div>'+
+    '<div class="dim" style="margin-top:6px;font-size:12px;">Leave priority on Let AI decide and the AI reads the work order and sets it. Leave due blank and it is set from priority: emergency today, high tomorrow, normal a week, low a month.</div>'+
     '<div class="row" style="margin-top:12px;"><button class="btn-2" onclick="$(\'woNewBox\').innerHTML=\'\'">Cancel</button><button class="btn" onclick="saveNewWo()">Create</button></div>'+
     '<div class="dim" id="nwMsg" style="margin-top:8px;"></div>'+tagList()+bldgList()+'</div>';
   $('nwT').focus();
@@ -1056,7 +1075,7 @@ function staffRequestForm(){
     '<div class="row"><div><label class="fl">Building</label><input id="nwB" list="woBldgList" placeholder="Clubhouse"></div>'+
     '<div><label class="fl">Where exactly</label><input id="nwL" maxlength="120" placeholder="Main kitchen, back wall"></div></div>'+
     '<label class="fl">Details</label><textarea id="nwD" placeholder="When it started, anything you noticed"></textarea>'+
-    '<label class="fl">How urgent</label><select id="nwP"><option value="emergency">Emergency: water, gas smell, no heat or cooling in use, safety</option><option value="high">Today</option><option value="normal" selected>This week</option><option value="low">Whenever</option></select>'+
+    '<label class="fl">How urgent</label><select id="nwP"><option value="auto" selected>Not sure, let maintenance decide</option><option value="emergency">Emergency: water, gas smell, no heat or cooling in use, safety</option><option value="high">Today</option><option value="normal">This week</option><option value="low">Whenever</option></select>'+
     '<label class="fl">Photo</label><input type="file" accept="image/*" id="nwPh" onchange="nwPhoto(this)"><div class="dim" id="nwPhMsg" style="margin-top:4px"></div>'+
     '<div class="row" style="margin-top:12px;"><button class="btn-2" onclick="$(\'woNewBox\').innerHTML=\'\'">Cancel</button><button class="btn" onclick="saveNewWo()">Send to maintenance</button></div>'+
     '<div class="dim" id="nwMsg" style="margin-top:8px;"></div>'+bldgList()+'</div>';
@@ -1077,7 +1096,7 @@ async function saveNewWo(){
     }});
     NW_PHOTO=null;
     $('woNewBox').innerHTML=''; toast((isStaff()?'Request #':'Work order #')+d.workorder.id+(isStaff()?' sent':' created')); refreshAlerts();
-    WOFILTER='open'; loadWos(); refreshUnitIfOpen();
+    WOFILTER='open'; WOUNIT=''; loadWos(); refreshUnitIfOpen(); woAiRefresh(d.workorder);
   }catch(e){ $('nwMsg').innerHTML='<span style="color:var(--rose)">'+esc(e.message)+'</span>'; }
 }
 async function refreshUnitIfOpen(){
@@ -1099,7 +1118,7 @@ function drawWoSheet(scrollTo){
   const where=[w.building,w.location].filter(Boolean).join(' · ');
   let h='<div class="sheet"><div class="sheet-hd"><div class="no">Work order #'+w.id+(w.source==='request'?' · staff request':w.source==='pm'?' · preventive maintenance':'')+'</div>'+
         '<div class="tt">'+esc(w.title)+'</div><button class="x" onclick="closeSheet()">✕</button>'+
-        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">'+stTag(w.status)+prTag(w.priority)+(w.apt?'<span class="tag eq" style="background:#fff">'+esc(w.apt)+'</span>':'')+'</div></div><div class="sheet-bd">';
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">'+stTag(w.status)+prTag(w.priority)+aiTag(w)+(w.apt?'<span class="tag eq" style="background:#fff">'+esc(w.apt)+'</span>':'')+'</div></div><div class="sheet-bd">';
 
   // actions
   if(open && canWork()){
@@ -1124,6 +1143,8 @@ function drawWoSheet(scrollTo){
   h+='<div class="k">Opened</div><div>'+esc(fmtWhen(w.created_at))+(w.created_by&&w.source!=='request'?' by '+esc(w.created_by):'')+'</div>';
   if(w.completed_at) h+='<div class="k">Closed</div><div>'+esc(fmtWhen(w.completed_at))+'</div>';
   h+='</div>';
+  if(w.ai_reason&&w.priority_source!=='user') h+='<div class="note" style="margin-top:12px;font-size:13px"><b>Why '+esc(w.priority)+'</b> '+esc(w.ai_reason)+'</div>';
+  else if(w.priority_source==='ai_pending') h+='<div class="dim" style="margin-top:12px;font-size:13px">AI is setting the priority…</div>';
   if(w.description) h+='<div style="margin-top:12px;font-size:14px;white-space:pre-wrap;line-height:1.55;">'+esc(w.description)+'</div>';
   if(w.has_photo) h+='<div style="margin-top:12px;"><img class="wo-photo" id="woImg" alt="Photo from the request"></div>';
   if(open && canWork()){
@@ -1200,7 +1221,27 @@ function completeForm(){
   partsPicker(); signaturePad();
   box.scrollIntoView({behavior:'smooth',block:'start'});
 }
+// Before closing: a blank close-out used to fail with a message under the
+// button that was easy to miss on a phone, so it looked like Complete did
+// nothing. Now it asks once, and closes with a short note if you say yes.
+async function cmpCheck(){
+  const r=$('cmR'); if(!r) return true;
+  const anyCk=[...document.querySelectorAll('#ckList input')].some(el=>el.checked);
+  const anyRd=[...document.querySelectorAll('.rdIn')].some(el=>el.value!=='');
+  if(r.value.trim()||anyCk||anyRd) return true;
+  if(confirm('Close this work order without a note on what was done?\n\nOK closes it now. Cancel lets you add a note first.')){ r.value='Completed. No notes entered.'; return true; }
+  r.focus(); r.scrollIntoView({behavior:'smooth',block:'center'}); r.style.borderColor='var(--rose)';
+  return false;
+}
+// Shows a close-out failure where it can be seen, not just under the button.
+function cmpFail(e){
+  const off=/No signal/.test(e.message);
+  toast(off?'No signal. It will close when the phone is back online.':e.message);
+  const m=$('cmMsg'); if(m){ m.innerHTML='<span style="color:var(--rose)">'+esc(e.message)+'</span>'; m.scrollIntoView({behavior:'smooth',block:'center'}); }
+  if(off) closeSheet();
+}
 async function submitComplete(){
+  if(!(await cmpCheck())) return;
   const done=[],skip=[];
   document.querySelectorAll('#ckList input').forEach(el=>(el.checked?done:skip).push(el.dataset.c));
   try{
@@ -1210,7 +1251,7 @@ async function submitComplete(){
       parts_stock:PICKED.filter(x=>x.qty>0).map(x=>({part_id:x.part_id,qty:x.qty})), ...sigPayload()
     }});
     WO=d.workorder; PICKED=[]; PARTS=[]; toast('Work order #'+WO.id+' closed'); drawWoSheet(); afterWoChange(); refreshUnitIfOpen(); refreshAlerts();
-  }catch(e){ $('cmMsg').innerHTML='<span style="color:var(--rose)">'+esc(e.message)+'</span>'; }
+  }catch(e){ cmpFail(e); }
 }
 
 /* =================== PM SCHEDULE =================== */

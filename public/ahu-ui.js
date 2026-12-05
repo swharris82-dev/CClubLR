@@ -354,16 +354,16 @@ function ahuRecord(tag){ closeSheet(); if($('aptIn')){ $('aptIn').value=tag; sho
 async function ahuWo(dev){
   const a=ahuVals().find(x=>x.dev===dev); if(!a) return;
   const mine=plAlarms().filter(r=>String(r.rule||'').startsWith('ahu.'+dev+'.'));
-  if(PLMODE==='demo'){ toast('Demo data. No work order made.'); return; }
+  const demo=PLMODE==='demo';
   const x=a.v;
   const desc=(mine.length?mine.map(r=>r.title+': '+r.detail+'\nChecks:\n'+(plAhuChecks(r.rule)||[]).map(c=>'- '+c).join('\n')).join('\n\n')+'\n\n':'')+
-    'Readings: '+(a.mz?'cold deck '+plF(x.cd)+'°F, hot deck '+plF(x.hd)+'°F':'supply '+plF(x.cd)+'°F')+', mixed air '+plF(x.mat)+'°F, CHW valve '+(x.chw_vlv==null?'?':Math.round(x.chw_vlv))+'%'+(a.mz?', HW valve '+(x.hw_vlv==null?'?':Math.round(x.hw_vlv))+'%':'')+', OA damper '+(x.oa_dmp==null?'?':Math.round(x.oa_dmp))+'%.';
+    'Readings: '+(a.mz?'cold deck '+plF(x.cd)+'°F, hot deck '+plF(x.hd)+'°F':'supply '+plF(x.cd)+'°F')+', mixed air '+plF(x.mat)+'°F, CHW valve '+(x.chw_vlv==null?'?':Math.round(x.chw_vlv))+'%'+(a.mz?', HW valve '+(x.hw_vlv==null?'?':Math.round(x.hw_vlv))+'%':'')+', OA damper '+(x.oa_dmp==null?'?':Math.round(x.oa_dmp))+'%.'+(demo?'\n\n(Raised from simulated plant data. The plant gateway was not reporting when this was made.)':'');
   try{
     const r=await api('/workorders',{method:'POST',body:{title:(mine[0]?mine[0].title:a.tag+' '+a.name+' check').slice(0,160),building:a.building,location:a.tag+' · '+a.name,
-      category:'HVAC',priority:mine.some(m=>m.level==='critical')?'high':'normal',description:desc}});
+      category:'HVAC',priority:'auto',priority_hint:mine.length?(mine.some(m=>m.level==='critical')?'high':'normal'):'',description:desc}});
     const wo=r.workorder&&r.workorder.id;
-    for(const m of mine) if(!m.wo_id) try{ await api('/plant/alarms/'+m.id+'/wo',{method:'POST',body:{wo_id:wo}}); }catch(e){}
-    toast('Work order #'+wo+' opened');
+    if(!demo) for(const m of mine) if(!m.wo_id) try{ await api('/plant/alarms/'+m.id+'/wo',{method:'POST',body:{wo_id:wo}}); }catch(e){}
+    woMadeFromAlert(r.workorder);
   }catch(e){ toast(e.message); }
 }
 

@@ -337,16 +337,16 @@ async function eqChart(){
 }
 async function eqWo(id){
   const e=eqVals().find(x=>x.id===id); if(!e) return;
-  if(PLMODE==='demo'){ toast('Demo data. No work order made.'); return; }
+  const demo=PLMODE==='demo';
   const mine=plAlarms().filter(a=>String(a.rule||'').startsWith(id+'.'));
   const desc=(mine.length?mine.map(r=>r.title+': '+r.detail+'\nChecks:\n'+(plEqChecks(r.rule)||[]).map(c=>'- '+c).join('\n')).join('\n\n')+'\n\n':'')+
-    'BAS readings: '+eqRoles(e.kind).map(([k,l,u])=>e.v[k]==null?'':l+' '+plF(e.v[k],u==='%'?0:1)+(u||'')).filter(Boolean).join(', ')+'.';
+    'BAS readings: '+eqRoles(e.kind).map(([k,l,u])=>e.v[k]==null?'':l+' '+plF(e.v[k],u==='%'?0:1)+(u||'')).filter(Boolean).join(', ')+'.'+(demo?'\n\n(Raised from simulated plant data. The plant gateway was not reporting when this was made.)':'');
   try{
     const r=await api('/workorders',{method:'POST',body:{title:(mine[0]?mine[0].title:e.tag+' '+e.name+' check').slice(0,160),building:e.building||'',location:e.tag+' · '+e.name,
-      category:e.kind==='ref'?'Kitchen':'HVAC',priority:mine.some(m=>m.level==='critical')?'high':'normal',description:desc}});
+      category:e.kind==='ref'?'Kitchen':'HVAC',priority:'auto',priority_hint:mine.length?(mine.some(m=>m.level==='critical')?'high':'normal'):'',description:desc}});
     const wo=r.workorder&&r.workorder.id;
-    for(const m of mine) if(!m.wo_id) try{ await api('/plant/alarms/'+m.id+'/wo',{method:'POST',body:{wo_id:wo}}); }catch(_){}
-    toast('Work order #'+wo+' opened');
+    if(!demo) for(const m of mine) if(!m.wo_id) try{ await api('/plant/alarms/'+m.id+'/wo',{method:'POST',body:{wo_id:wo}}); }catch(_){}
+    woMadeFromAlert(r.workorder);
   }catch(err){ toast(err.message); }
 }
 

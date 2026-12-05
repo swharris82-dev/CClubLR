@@ -11,6 +11,7 @@ const { db } = require('./db');
 const { getProfile } = require('./profiles');
 const ops = require('./ops');
 const hooks = require('./pm2');
+const woai = require('./woai');
 
 const STATUSES = ['new', 'open', 'in_progress', 'on_hold', 'done', 'cancelled'];
 const OPEN_STATUSES = ['new', 'open', 'in_progress', 'on_hold'];
@@ -430,6 +431,7 @@ module.exports = function mount(app, auth) {
   /* ----- work orders ----- */
   app.get('/api/workorders', auth, (req, res) => {
     ensurePmWorkOrders();
+    woai.backfill();
     const view = req.query.view || 'open';
     const where = [];
     const args = [];
@@ -449,13 +451,15 @@ module.exports = function mount(app, auth) {
     if (req.query.building) { where.push(`COALESCE(NULLIF(w.building,''), u.building)=?`); args.push(req.query.building); }
     const order = view === 'done'
       ? 'ORDER BY w.completed_at DESC, w.id DESC LIMIT 100'
-      : `ORDER BY CASE w.status WHEN 'new' THEN 0 ELSE 1 END,
-                 CASE w.priority WHEN 'emergency' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,
+      : `ORDER BY CASE w.priority WHEN 'emergency' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,
+                 COALESCE(w.ai_score, CASE w.priority WHEN 'emergency' THEN 90 WHEN 'high' THEN 70 WHEN 'normal' THEN 45 ELSE 20 END) DESC,
+                 CASE w.status WHEN 'new' THEN 0 ELSE 1 END,
                  COALESCE(date(w.due_date),'9999-12-31'), w.id`;
     const rows = db.prepare(`
       SELECT w.id, w.title, w.description, w.category, w.priority, w.status, w.source, w.pm_id,
              w.location, w.requested_by, w.requester_dept, w.assigned_to, w.due_date,
              w.created_at, w.updated_at, w.completed_at, w.hours,
+             w.priority_source, w.ai_score, w.ai_reason,
              COALESCE(NULLIF(w.building,''), u.building, '') building,
              u.apt, u.system_type, v.name vendor_name,
              (w.photo IS NOT NULL AND w.photo != '') has_photo
@@ -501,7 +505,11 @@ module.exports = function mount(app, auth) {
       unit = unitByTag(b.apt);
       if (!unit) return res.status(400).json({ error: `No equipment tagged ${String(b.apt).toUpperCase()}. Check the tag or leave it blank.` });
     }
-    const priority = PRIORITIES.includes(b.priority) ? b.priority : 'normal';
+    // A priority the person picked is kept. Anything else ("auto", blank, or
+    // raised from an alarm) gets a quick guess now and the AI sets it after.
+    const picked = PRIORITIES.includes(b.priority);
+    const hint = PRIORITIES.includes(b.priority_hint) ? b.priority_hint : '';
+    const priority = picked ? b.priority : woai.guess({ title: b.title, description: b.description, category: b.category, location: b.location, priority_hint: hint });
     const due = isDate(b.due_date) ? b.due_date : addDays(today(), PRIORITY_DAYS[priority]);
     const staff = req.user.role === 'staff';
     const assigned = staff ? '' : clip(b.assigned_to, 80);
@@ -516,8 +524,12 @@ module.exports = function mount(app, auth) {
         priority, staff ? 'new' : 'open', staff ? 'request' : 'tech', assigned, due,
         staff ? req.user.name : clip(b.requested_by, 80), staff ? (req.user.dept || '') : '', req.user.name, req.user.id,
         staff ? null : (parseInt(b.vendor_id, 10) || null), photo);
-    addNote(info.lastInsertRowid, (staff ? 'Submitted by ' + req.user.name : 'Created') + (assigned ? `, assigned to ${assigned}` : '') + '.', req.user.name, 'status');
+    const newId = info.lastInsertRowid;
+    db.prepare('UPDATE work_orders SET priority_source=?, priority_hint=? WHERE id=?').run(picked ? 'user' : 'ai_pending', hint, newId);
+    addNote(newId, (staff ? 'Submitted by ' + req.user.name : 'Created') + (assigned ? `, assigned to ${assigned}` : '') + '.', req.user.name, 'status');
     ops.kick();
+    if (picked) woai.rank(newId, { setPriority: false }).catch(() => {});
+    else woai.rank(newId, { addNote, onEmergency: id => { db.prepare('UPDATE work_orders SET alerted_at=NULL WHERE id=?').run(id); ops.kick(); } }).catch(() => {});
     if (assigned && assigned !== req.user.name) ops.announceAssignment(woRow(info.lastInsertRowid), assigned).catch(() => {});
     res.json({ workorder: woFull(info.lastInsertRowid) });
   });
@@ -545,6 +557,7 @@ module.exports = function mount(app, auth) {
     }
     if (b.priority !== undefined) {
       if (!PRIORITIES.includes(b.priority)) return res.status(400).json({ error: 'Unknown priority' });
+      if (b.priority !== w.priority || w.priority_source !== 'user') { set.push(`priority_source='user'`); }
       field('priority', b.priority, `Priority: ${b.priority}`);
     }
     if (b.assigned_to !== undefined) field('assigned_to', clip(b.assigned_to, 80), b.assigned_to ? `Assigned to ${clip(b.assigned_to, 80)}` : 'Unassigned');

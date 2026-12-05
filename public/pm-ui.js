@@ -457,6 +457,8 @@ window.completeForm = async function () {
   box.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 window.submitComplete = async function () {
+  if (window._CMP_BUSY) return;
+  if (!(await cmpCheck())) return;
   const done = [], skip = [];
   document.querySelectorAll('#ckList input').forEach(el => (el.checked ? done : skip).push(el.dataset.c));
   const readings = [...document.querySelectorAll('.rdIn')].filter(el => el.value !== '').map(el => ({ step: window._READS[+el.dataset.i].label, value: el.value }));
@@ -464,13 +466,23 @@ window.submitComplete = async function () {
     parts_used: $('cmP').value.trim(), checklist_done: done, checklist_skipped: skip, readings,
     parts_stock: PICKED.filter(x => x.qty > 0).map(x => ({ part_id: x.part_id, qty: x.qty })), ...sigPayload() };
   if ($('cmRT') && $('cmRT').value !== '') body.runtime = $('cmRT').value;
+  const btn = document.querySelector('#cmpBox .btn-good'); window._CMP_BUSY = true;
+  if (btn) { btn.disabled = true; btn.textContent = 'Closing…'; }
   try {
-    const d = await api('/workorders/' + WO.id + '/complete', { method: 'POST', body });
+    let d;
+    try { d = await api('/workorders/' + WO.id + '/complete', { method: 'POST', body }); }
+    catch (e) {
+      // A double tap or a slow first try can close it on the server while the
+      // phone shows an error. If it is closed, treat that as success.
+      if (!/Already completed/.test(e.message)) throw e;
+      d = await api('/workorders/' + WO.id);
+    }
     WO = d.workorder; PICKED = []; PARTS = [];
     const bad = (WO.notes || []).filter(n => /out of range\. Opened work order/.test(n.body)).length;
     toast('Work order #' + WO.id + ' closed' + (bad ? ', ' + bad + ' repair' + (bad > 1 ? 's' : '') + ' opened' : ''));
     drawWoSheet(); afterWoChange(); refreshUnitIfOpen(); refreshAlerts(); refreshBadge();
-  } catch (e) { $('cmMsg').innerHTML = '<span style="color:var(--rose)">' + esc(e.message) + '</span>'; }
+  } catch (e) { cmpFail(e); }
+  finally { window._CMP_BUSY = false; if (btn && document.body.contains(btn)) { btn.disabled = false; btn.textContent = 'Mark complete'; } }
 };
 
 /* ================= Equipment record: readings, hour meter, walk ================= */

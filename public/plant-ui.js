@@ -804,16 +804,17 @@ async function plAck(id){
 }
 async function plWo(id){
   const a=plAlarms().find(x=>String(x.id)===String(id));if(!a)return;
-  if(String(id).startsWith('d-')){toast('Demo alarm. No work order made.');return}
+  const demo=String(id).startsWith('d-');
   const f=a.fault?PL_FAULTS.find(x=>x[0]===a.fault):null, checks=PL_CHECKS[a.rule]||(typeof plAhuChecks==='function'&&plAhuChecks(a.rule))||(typeof plEqChecks==='function'&&plEqChecks(a.rule))||(f?f[3]:[]);
   const ahu=String(a.rule).startsWith('ahu.')&&typeof ahuMeta==='function'?ahuMeta().find(x=>'ahu.'+x.dev===String(a.rule).split('.').slice(0,2).join('.')):null;
   try{
     const r=await api('/workorders',{method:'POST',body:{title:a.title.slice(0,160),building:ahu?ahu.building:'Central plant',location:ahu?ahu.tag+' · '+ahu.name:(a.equipment||''),
-      category:a.rule==='tower'||a.rule==='coldcw'?'Cooling tower':'HVAC',priority:a.level==='critical'?'high':'normal',
-      description:'From plant alarm at '+(a.since||'')+'.\n'+a.detail+'\n\nChecks:\n'+checks.map(c=>'- '+c).join('\n')}});
+      category:a.rule==='tower'||a.rule==='coldcw'?'Cooling tower':'HVAC',priority:'auto',priority_hint:a.level==='critical'?'high':'normal',
+      description:'From plant alarm at '+(a.since||'')+'.\n'+a.detail+'\n\nChecks:\n'+checks.map(c=>'- '+c).join('\n')+(demo?'\n\n(Raised from simulated plant data. The plant gateway was not reporting when this was made.)':'')}});
     const wo=r.workorder&&r.workorder.id;
-    if(wo)await api('/plant/alarms/'+id+'/wo',{method:'POST',body:{wo_id:wo}});
-    toast('Work order #'+wo+' opened');PL=await api('/plant');plRefresh();
+    if(wo&&!demo)try{await api('/plant/alarms/'+id+'/wo',{method:'POST',body:{wo_id:wo}})}catch(e){}
+    if(demo)PLDEMO_ACK.add(id);
+    woMadeFromAlert(r.workorder);try{PL=await api('/plant')}catch(e){}plRefresh();
   }catch(e){toast(e.message)}
 }
 function plFaults(){
