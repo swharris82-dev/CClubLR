@@ -3,10 +3,11 @@
    - problems first, one line each, tap for the checks
    - gray by default; color only on values outside their normal range
    - every reading shows actual, setpoint, a normal-range bar and a 4-hour trace
-   - the 2D / 3D drawing is one tap away under "Drawing"
+   - the plant map (plant-map.js) sits on top as the centerpiece (12/5)
+   - the full 2D / 3D drawing is one tap away under "Full drawing"
    Reads the same view model as the drawing (plView / plAlarms), so it works
    in demo and live. */
-let PLOV=(()=>{try{return localStorage.getItem('plOv')||'sum'}catch(e){return'sum'}})();
+let PLOV=(()=>{try{return localStorage.getItem('plOv2')||'sum'}catch(e){return'sum'}})();
 let PLS_HIST={t:0,series:{},busy:false};
 
 (function(){const s=document.createElement('style');s.textContent=
@@ -51,9 +52,9 @@ let PLS_HIST={t:0,series:{},busy:false};
 document.head.appendChild(s)})();
 
 function plOvSwitchHtml(){
-  return '<span class="plsw" role="group" aria-label="Plant view"><button class="'+(PLOV==='sum'?'on':'')+'" onclick="plSetOv(\'sum\')">Summary</button><button class="'+(PLOV==='draw'?'on':'')+'" onclick="plSetOv(\'draw\')">Drawing</button></span>';
+  return '<span class="plsw" role="group" aria-label="Plant view"><button class="'+(PLOV==='sum'?'on':'')+'" onclick="plSetOv(\'sum\')">Plant</button><button class="'+(PLOV==='draw'?'on':'')+'" onclick="plSetOv(\'draw\')">Full drawing</button></span>';
 }
-function plSetOv(v){PLOV=v;try{localStorage.setItem('plOv',v)}catch(e){}plBuilt='';drawPlant()}
+function plSetOv(v){PLOV=v;try{localStorage.setItem('plOv2',v)}catch(e){}plBuilt='';drawPlant()}
 
 /* ---------- row definitions ----------
    Each row: label, value, unit, setpoint (or null), normal band [lo,hi],
@@ -108,9 +109,9 @@ function plSumChips(V){
 function plSumHtml(){
   const sec=(id,t,tap)=>'<div class="panel psloop" id="psL-'+id+'"><div class="eyebrow"><span'+(tap?' style="cursor:pointer" onclick="'+tap+'"':'')+'>'+t+(tap?' <span style="color:var(--ice)">›</span>':'')+'</span><span class="pschips" id="psC-'+id+'"></span></div>'+
     '<div class="pshead"><span></span><span>Now</span><span>Setpoint</span><span>Normal range</span><span>Last 4 hrs</span></div><div id="psR-'+id+'"></div></div>';
-  return '<div class="panel"><div class="pshd"><div><div class="big" id="psTitle">Plant status</div><div class="sub" id="psSub"></div></div><span class="psbadge" id="psBadge">--</span></div></div>'+
+  return '<div class="panel pmap"><div class="pshd"><div><div class="big" id="psTitle">Central plant</div><div class="sub" id="psSub"></div></div><span class="psbadge" id="psBadge">--</span></div>'+(typeof plMapHtml==='function'?plMapHtml():'')+'</div>'+
     '<div class="panel" id="psAlmP"><div class="eyebrow">Needs attention <span id="plAlmN"></span></div><div id="plAlm"></div></div>'+
-    sec('chw','Chilled water',"plSetOv('draw')")+sec('cw','Condenser water and tower',"plSetOv('draw')")+
+    sec('chw','Chilled water',"plSumTap('lchwt')")+sec('cw','Condenser water and tower',"plSumTap('ecwt')")+
     sec('hw','Heating hot water',"PLVIEW='boilers';plBuilt='';drawPlant()")+sec('oth','Walk-in and free cooling',null)+
     (typeof ahuStripHtml==='function'?ahuStripHtml():'')+
     '<div class="panel"><details><summary class="eyebrow" style="cursor:pointer;margin:0">'+(PLMODE==='demo'?'Demo event log':'Alarm history')+'</summary><div class="pllog" id="plLog" style="margin-top:8px"></div></details></div>';
@@ -159,6 +160,7 @@ function plSumTap(k){if(!k||!PLS_TREND[k])return;PLTREND=PLS_TREND[k];PLVIEW='tr
 function plSumRefresh(){
   if(!$('psR-chw'))return;
   const V=plView(),A=plAlarms(),R=plSumRows(V),C=plSumChips(V);
+  if(typeof plMapRefresh==='function')plMapRefresh(V,A);
   ['chw','cw','hw','oth'].forEach(id=>{
     $('psR-'+id).innerHTML=R[id].map(plSumRowHtml).join('');
     $('psC-'+id).innerHTML=C[id].map(c=>'<span class="pschip'+(c.cls?' '+c.cls:'')+'">'+esc(c.t)+'</span>').join('');
