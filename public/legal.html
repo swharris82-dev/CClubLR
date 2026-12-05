@@ -1,45 +1,89 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Clubhouse IQ</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/app.css">
-<style>main{max-width:760px;padding-bottom:50px}main h1{margin-top:20px}main h2{text-transform:none;letter-spacing:0;font-size:18px;color:var(--text)}main p,main li{color:var(--mid)}</style></head>
+<style>main{max-width:760px;padding-bottom:50px}main h1{margin-top:20px}main h2{text-transform:none;letter-spacing:0;font-size:18px;color:var(--text);margin-top:26px}main p,main li{color:var(--mid)}main table{border-collapse:collapse;width:100%;font-size:14px}main td,main th{border:1px solid var(--edge);padding:7px 9px;text-align:left;vertical-align:top;color:var(--mid)}.nav-l{font-size:14px;margin-top:30px}</style></head>
 <body><header><div class="hdr"><a class="brand" href="/" style="text-decoration:none;color:inherit"><img src="/icon.svg" alt=""><div><div class="nm">Clubhouse IQ</div><div class="sub">Starter</div></div></a></div></header>
 <main id="m"></main>
 <script>
 const page=location.pathname.slice(1);
 fetch('/api/config').then(r=>r.json()).then(c=>{
-const co=c.company||'Clubhouse IQ',mail=c.support||'',ml=mail?`<a href="mailto:${mail}">${mail}</a>`:'the address on our website';
+const co=c.company||'Harris Services LLC',st=c.state||'Arkansas',mail=c.support||'',ml=mail?`<a href="mailto:${mail}">${mail}</a>`:'the contact address on our website';
+const upd='December 5, 2026';
+const nav=`<p class="nav-l"><a href="/privacy">Privacy policy</a> · <a href="/terms">Terms of service</a> · <a href="/delete-account">Delete an account</a> · <a href="/support">Help</a></p>`;
 const P={
-privacy:`<h1>Privacy policy</h1><p>Last updated December 5, 2026.</p>
-<p>${co} ("we") runs Clubhouse IQ, a maintenance app that clubs use to track buildings, equipment, work orders and preventive maintenance. This policy explains what we collect and why.</p>
-<h2>What we collect</h2><ul>
-<li><b>Account details:</b> name, email address, password (stored only as a one-way hash), role and language.</li>
-<li><b>Club records:</b> what your club enters: buildings, equipment details, work orders, notes, maintenance schedules, and photos attached to them.</li>
-<li><b>Staff request page:</b> the name, optional phone or email, and problem description someone submits, plus any photo.</li>
-<li><b>Billing:</b> handled by Stripe. We keep the Stripe customer and subscription IDs and the subscription status. We never see or store card numbers.</li>
-<li><b>Technical:</b> server logs with IP address and request times, kept for security and troubleshooting.</li></ul>
-<h2>How we use it</h2><p>Only to run the app for your club: signing in, showing and saving records, sending sign-in and urgent-work emails, billing, and support. We don't sell data, we don't show ads, and we don't use your records to train AI models.</p>
-<h2>Who can see it</h2><p>People your club adds to its team, by role. Each club's data is kept separate from every other club's. Our hosting and service providers (web hosting, email delivery, Stripe) process data for us under their own security terms.</p>
-<h2>Camera and photos</h2><p>The app asks for the camera only when you choose to attach a photo to a work order or upload a logo. Photos are stored with that record.</p>
-<h2>Keeping and deleting data</h2><p>Records are kept while your club's account is open. Any user can delete their own account in the app under More, My account. A club admin can delete the whole club and all of its data there too, or ask us at ${ml}. Deleted data is removed from the live database right away and from backups within 30 days.</p>
-<h2>Security</h2><p>Traffic is encrypted (HTTPS). Passwords are hashed. Access is checked on the server for every request.</p>
-<h2>Children</h2><p>Clubhouse IQ is a workplace tool and is not meant for anyone under 16.</p>
-<h2>Contact</h2><p>${ml}</p>`,
-terms:`<h1>Terms of service</h1><p>Last updated December 5, 2026.</p>
-<p>These terms are between your club and ${co}. By creating an account you agree to them on behalf of your club.</p>
-<h2>The service</h2><p>Clubhouse IQ Starter helps your club track equipment, work orders and preventive maintenance. It is a record-keeping tool. It does not replace the judgment of qualified technicians, manufacturer instructions, or inspections required by law.</p>
-<h2>Trial and billing</h2><p>New clubs get a free trial. After it ends, a paid subscription keeps the club able to add and change records. Subscriptions renew each month or year until cancelled, and are billed through Stripe on our website. If a subscription lapses, your records stay viewable and exportable.</p>
-<h2>Your data</h2><p>Your club owns its records. You can export them at any time. We handle them as described in the <a href="/privacy">privacy policy</a>.</p>
-<h2>Acceptable use</h2><p>Don't use the app to break the law, to store payment card or government ID numbers, or to try to reach another club's data.</p>
-<h2>Availability and liability</h2><p>We work to keep the app available and your data safe, but the service is provided as is. To the extent the law allows, our liability is limited to the amount your club paid in the 12 months before a claim.</p>
-<h2>Changes</h2><p>We'll give notice in the app or by email before material changes to these terms.</p>
-<h2>Contact</h2><p>${ml}</p>`,
-'delete-account':`<h1>Delete your account or club</h1>
-<p><b>In the app:</b> sign in, open <b>More</b>, then <b>My account</b>. Enter your password and tap <b>Delete my account</b>. A club admin can also tap <b>Delete the club and all data</b>, which removes every record for that club.</p>
-<p><b>Without the app:</b> email ${ml} from the address on the account and say which you want deleted. We confirm and delete within 7 days.</p>
-<p><b>What is deleted:</b> your sign-in and profile. Work orders and notes you logged belong to your club and stay with it under your name, unless the whole club is deleted. Deleted data leaves backups within 30 days.</p>`,
+privacy:`<h1>Privacy policy</h1><p>Effective ${upd}</p>
+<p>Clubhouse IQ is a maintenance app for golf and country clubs, provided by ${co} ("${co}," "we," "us"). This policy explains what information we collect through the Clubhouse IQ website, the Android app and the staff request pages, how we use it, and the choices you have.</p>
+<p>Clubhouse IQ is used by clubs to run their maintenance. For the records a club enters, the club decides what goes in and who sees it, and we handle those records on the club's behalf.</p>
+<h2>Information we collect</h2>
+<table><tr><th>What</th><th>Examples</th><th>Where it comes from</th></tr>
+<tr><td>Account information</td><td>Name, email address, role, language, password (stored only as a one-way hash)</td><td>You, or the club admin who adds you</td></tr>
+<tr><td>Club records</td><td>Buildings, equipment details, work orders, notes, preventive maintenance schedules, and photos attached to them</td><td>The club's team</td></tr>
+<tr><td>Staff request submissions</td><td>Name, optional phone or email, the problem described, an optional photo</td><td>Anyone who uses a club's request page</td></tr>
+<tr><td>Club branding</td><td>Club name, city, logo, colors</td><td>The club admin</td></tr>
+<tr><td>Billing information</td><td>Stripe customer and subscription IDs, plan, subscription status. Card numbers go directly to Stripe and never reach us.</td><td>Stripe</td></tr>
+<tr><td>Technical information</td><td>IP address, browser or device type, pages requested, time of each request</td><td>Your browser or device, in server logs</td></tr></table>
+<p>We don't collect location, contacts, or anything from your device beyond what you choose to upload. The Android app asks for the camera only when you take a photo for a work order or a logo.</p>
+<h2>How we use it</h2><ul>
+<li>To provide the service: sign-in, showing and saving records, opening scheduled maintenance, and the staff request page.</li>
+<li>To send service email: sign-in details for new team members, urgent work alerts to managers, and account notices.</li>
+<li>To bill the club's subscription.</li>
+<li>To keep the service secure, prevent abuse, and fix problems.</li>
+<li>To reply when you contact us.</li></ul>
+<p>We don't sell personal information, we don't use it for advertising, and we don't use club records to train AI models.</p>
+<h2>Who we share it with</h2><ul>
+<li><b>Your club's team</b>, according to the roles the club sets.</li>
+<li><b>Service providers</b> that run parts of the service for us under contract: Render (hosting and storage, United States), Stripe (payments), and our email delivery provider. They can use the information only to provide their service to us.</li>
+<li><b>Moving up to another Clubhouse IQ plan.</b> If a club moves up to Pro or Plant, we move its records to the club's new Clubhouse IQ server at the club's request.</li>
+<li><b>Legal reasons</b>, when required by law or to protect the rights, safety or property of users, clubs, or ${co}.</li>
+<li><b>A business transfer</b>, if ${co} or Clubhouse IQ is sold or merged, under the same promises made here.</li></ul>
+<h2>How long we keep it</h2><p>Club records and accounts are kept while the club's account is open. If a subscription ends, records stay available for the club to view and export for at least 90 days. After a club is deleted, its data leaves the live database right away and our backups within 30 days. Server logs are kept for up to 90 days.</p>
+<h2>Your choices and rights</h2><ul>
+<li><b>See and export:</b> club managers can export equipment, work orders and maintenance schedules at any time, and admins can download a full backup.</li>
+<li><b>Correct:</b> you can change your name and password in the app. Ask your club's admin to correct other records.</li>
+<li><b>Delete:</b> any user can delete their own account in the app (More, My account). A club admin can delete the whole club. You can also ask us; see <a href="/delete-account">Delete an account</a>.</li>
+<li>Depending on where you live, you may have other rights over your personal information, such as access, correction, deletion or portability. Email ${ml} and we'll respond within 30 days. If your information is part of a club's records, we may refer you to that club.</li></ul>
+<h2>Security</h2><p>All traffic uses encryption (HTTPS). Passwords are stored as one-way hashes. Each club's records are kept separate, and every request is checked on the server against the user's club and role. No system is perfectly secure, so we can't promise that information will never be accessed without permission. If a breach affects your information, we will notify you as the law requires.</p>
+<h2>Children</h2><p>Clubhouse IQ is a workplace tool for adults. It is not meant for anyone under 16, and we don't knowingly collect information from children.</p>
+<h2>Changes</h2><p>If we change this policy in a way that matters, we'll post the new version here with a new date and tell club admins in the app or by email before it takes effect.</p>
+<h2>Contact</h2><p>${co}, ${st}, United States. Email: ${ml}</p>`,
+terms:`<h1>Terms of service</h1><p>Effective ${upd}</p>
+<p>These terms are an agreement between ${co} ("${co}," "we," "us") and the club or organization that creates a Clubhouse IQ account (the "Club"). The person who signs up agrees to these terms for the Club and confirms they have authority to do so. Each person who uses the Club's account must also follow them.</p>
+<h2>1. The service</h2><p>Clubhouse IQ Starter is an online service, with an Android app, for tracking buildings, equipment, work orders and preventive maintenance (the "Service"). Clubhouse IQ Pro and Plant are separate plans set up under a separate order with us.</p>
+<p>The Service is a record-keeping and scheduling tool. It does not replace qualified technicians, manufacturer instructions, or inspections, tests and records required by law, code or insurers. The Club is responsible for its maintenance decisions and for meeting those requirements.</p>
+<h2>2. Accounts</h2><p>The Club controls who has access and in what role. Keep passwords private and tell us right away if you think an account was used without permission. The Club is responsible for activity under its accounts.</p>
+<h2>3. Free trial</h2><p>New Clubs get a free trial for the period shown at signup (currently 30 days). No payment card is needed to start. When the trial ends without a subscription, the account becomes read-only: records stay viewable and exportable, but can't be added or changed, and the Club's staff request page pauses.</p>
+<h2>4. Subscription, renewal and cancellation</h2><ul>
+<li><b>Price.</b> Starter is billed per Club, monthly or yearly, at the price shown when the Club subscribes. Taxes may be added where required.</li>
+<li><b>Automatic renewal.</b> Subscriptions renew automatically at the end of each monthly or yearly term and are charged to the payment method on file through Stripe, until cancelled.</li>
+<li><b>Cancelling.</b> A Club admin can cancel at any time from Billing on the website. Cancellation takes effect at the end of the current paid term, and the account becomes read-only after that.</li>
+<li><b>Refunds.</b> Fees already paid are non-refundable, except where the law requires a refund or where we say otherwise in writing.</li>
+<li><b>Failed payments.</b> If a payment fails, we give 7 days to fix it before the account becomes read-only.</li>
+<li><b>Price changes.</b> We'll give at least 30 days' notice before a price change takes effect at the Club's next renewal.</li>
+<li><b>Purchases through the Android app.</b> The Android app does not sell subscriptions. Subscriptions are bought only on our website.</li></ul>
+<h2>5. The Club's data</h2><p>The Club owns the records it puts into the Service ("Club Data"). The Club gives us permission to host, process and display Club Data only to provide and support the Service. We handle personal information as described in the <a href="/privacy">privacy policy</a>. The Club can export Club Data at any time, including after cancellation for at least 90 days. The Club confirms it has the right to put Club Data into the Service, including any photos and information about its staff.</p>
+<h2>6. Acceptable use</h2><p>Don't use the Service to break the law or anyone's rights; to store payment card numbers, government ID numbers or health records; to try to reach another Club's data or test our security without written permission; to overload or disrupt the Service; or to copy, resell or reverse engineer it.</p>
+<h2>7. Our property</h2><p>The Service, the software, the Clubhouse IQ name and its design belong to ${co}. These terms give the Club a right to use the Service while its account is in good standing, and nothing more. If the Club sends us suggestions, we may use them without obligation.</p>
+<h2>8. Availability and changes</h2><p>We work to keep the Service available and backed up, but it may sometimes be down for maintenance or for reasons outside our control. We may improve or change features. If we remove a major feature of a paid plan, we'll tell the Club and it can cancel.</p>
+<h2>9. Suspension and termination</h2><p>We may suspend or close an account that breaks these terms or puts the Service or other Clubs at risk, with notice where reasonable. The Club may stop using the Service and delete its account at any time.</p>
+<h2>10. Disclaimer</h2><p>Except as stated in these terms, the Service is provided "as is" and "as available." To the extent the law allows, we disclaim all implied warranties, including merchantability, fitness for a particular purpose and non-infringement. Alerts, schedules and suggestions in the Service are aids. The Club should not rely on them as its only safety or compliance measure.</p>
+<h2>11. Limitation of liability</h2><p>To the extent the law allows: (a) neither party is liable for indirect, incidental, special, consequential or punitive damages, or for lost profits, revenue or data; and (b) our total liability for any claim relating to the Service is limited to the fees the Club paid us in the 12 months before the claim arose.</p>
+<h2>12. Indemnity</h2><p>The Club will defend and hold ${co} harmless from third-party claims arising from Club Data or from the Club's breach of section 6.</p>
+<h2>13. Law and disputes</h2><p>These terms are governed by the laws of the State of ${st}, without regard to its conflict-of-law rules. Any dispute will be resolved in the state or federal courts located in Pulaski County, ${st}, and both parties consent to those courts.</p>
+<h2>14. Changes to these terms</h2><p>We may update these terms. We'll post the new version here with a new date and give Club admins at least 30 days' notice of material changes. Continuing to use the Service after the change takes effect means the Club accepts it.</p>
+<h2>15. General</h2><p>These terms, together with the privacy policy and any separate order for Pro or Plant, are the whole agreement about the Service. If a part is found unenforceable, the rest stays in effect. Neither party may transfer these terms without the other's consent, except as part of a merger or sale of the business.</p>
+<h2>Contact</h2><p>${co}, ${st}, United States. Email: ${ml}</p>`,
+'delete-account':`<h1>Delete your Clubhouse IQ account</h1><p>This page explains how to delete a Clubhouse IQ account or a whole club, and what happens to the data. Clubhouse IQ is provided by ${co}.</p>
+<h2>In the app or on the website</h2><ol><li>Sign in.</li><li>Open <b>More</b>, then <b>My account</b>.</li><li>Enter your password and tap <b>Delete my account</b>.</li></ol>
+<p>A club admin can also tap <b>Delete the club and all data</b>. That removes every record for that club and cancels its subscription.</p>
+<h2>Without signing in</h2><p>Email ${ml} from the address on the account. Say whether you want your own account deleted or the whole club (club admins only). We confirm and delete within 7 days.</p>
+<h2>What is deleted, and what is kept</h2><ul>
+<li><b>Deleting your account</b> removes your sign-in, name, email, role and language setting. Work orders and notes you logged are club records, so they stay with the club and still show your name, unless the whole club is deleted.</li>
+<li><b>Deleting a club</b> removes all of its accounts, buildings, equipment, work orders, notes, photos, maintenance schedules, branding and staff request submissions.</li>
+<li>Deleted data leaves our live database right away and our backups within 30 days. Stripe keeps its own payment records as the law requires.</li></ul>`,
 support:`<h1>Help and support</h1>
-<h2>Getting started</h2><ol><li>Start a free trial from the sign-in screen.</li><li>The setup guide walks you through your logo, colors, buildings and a first equipment count.</li><li>Add your team under More, Team.</li><li>Print the QR request signs under More, Request page and signs.</li></ol>
-<h2>Moving up to Pro or Plant</h2><p>Open <b>Upgrade</b> from Today or More, try any feature in the live showcase, and send a request. Your records come with you.</p>
-<h2>Contact</h2><p>${ml}</p><p><a href="/privacy">Privacy policy</a> · <a href="/terms">Terms</a> · <a href="/delete-account">Delete an account</a></p>`};
-document.getElementById('m').innerHTML=P[page]||P.support;document.title=(document.querySelector('h1')||{}).textContent+' · Clubhouse IQ';});
+<h2>Getting started</h2><ol><li>Start a free trial from the sign-in screen.</li><li>The setup guide walks you through your logo, colors, buildings and a first count of your equipment.</li><li>Add your team under More, then Team.</li><li>Print the QR request signs under More, then Request page and signs.</li></ol>
+<h2>Billing</h2><p>Club admins subscribe and manage billing under More, then Billing, on the website.</p>
+<h2>Moving up to Pro or Plant</h2><p>Open <b>Upgrade</b> from Today or More. You can try any feature in the live showcase, then send a request or book a Plant consultation. Your records come with you.</p>
+<h2>Contact</h2><p>${ml}</p><p>${co}, ${st}</p>`};
+document.getElementById('m').innerHTML=(P[page]||P.support)+nav;document.title=(document.querySelector('h1')||{}).textContent+' · Clubhouse IQ';});
 </script></body></html>

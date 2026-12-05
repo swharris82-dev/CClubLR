@@ -180,7 +180,7 @@ async function Today(v) {
       ${isMgr() ? `<button class="btn alt" onclick="go('request')">${t('Staff request page')}</button>` : ''}
     </div>
     <div class="card between" style="cursor:pointer" onclick="go('upgrade')">
-      <div><b>${t('See what Pro and Plant add')}</b><div class="dim sm">${t('AI diagnosis, life safety, live central plant, 3D map. Try them in the live showcase.')}</div></div><span class="pill pro">${t('Upgrade')}</span>
+      <div><b>${t('Catch it before anyone feels it')}</b><div class="dim sm">${t('Plant connects your building automation system, so a boiler or chiller alarm reaches your phone and becomes a work order in one tap. Pro adds AI diagnosis and life safety.')}</div></div><span class="pill pro">${t('Upgrade')}</span>
     </div>
     <div class="dim xs" style="text-align:center;margin-top:8px">${d.assets} ${t('assets')} · ${d.buildings} ${t('buildings')} · ${d.users} ${t('people')} · ${Math.round(d.hours_30 * 10) / 10} ${t('hours logged in 30 days')}</div>`;
 }
@@ -622,15 +622,17 @@ function Upgrade(v) {
     <div class="tiers">${tiers.map(ti => `<div class="tier ${ti.key === cur ? 'cur' : ti.key === 'pro' ? 'hi' : ''}">
       <div class="between"><h3>${esc(ti.name)}</h3>${ti.key === cur ? pill('done', 'Your plan') : ti.key !== 'starter' ? pill(ti.key, ti.key === 'pro' ? 'Pro' : 'Plant') : ''}</div>
       <div class="tl">${esc(t(ti.tagline))}</div>
+      ${IN_APP_BILLING && ti.price ? `<div style="margin:-6px 0 10px"><b style="font-size:20px">${esc(t(ti.price))}</b> <span class="dim xs">${esc(t(ti.priceYear))}</span></div>` : ''}
+      ${ti.story ? `<div class="sm" style="background:var(--soft);border-left:3px solid var(--c2);padding:9px 11px;border-radius:8px;margin-bottom:10px">${esc(t(ti.story))}</div>` : ''}
       ${ti.key !== 'starter' ? `<div class="dim xs" style="margin:-6px 0 8px">${t(ti.key === 'pro' ? 'Everything in Starter, plus:' : 'Everything in Pro, plus:')}</div>` : ''}
       <ul>${ti.features.map(f => { const x = typeof f === 'string' ? { t: f } : f; return `<li><span class="ck">✓</span><span>${esc(t(x.t))}</span>${show && x.demo ? `<a href="${esc(show)}/#${esc(x.demo)}" target="_blank" rel="noopener">${t('See it')} ›</a>` : ''}</li>`; }).join('')}</ul>
-      ${ti.key === 'starter' ? '' : `<button class="btn full ${ti.key === 'pro' ? 'acc' : ''}" data-tier="${ti.key}">${t('Talk to us about')} ${esc(ti.name)}</button>`}
+      ${ti.key === 'starter' ? '' : `<button class="btn full ${ti.key === 'pro' ? 'acc' : ''}" data-tier="${ti.key}">${ti.key === 'plant' ? t('Book a consultation') : t('Talk to us about') + ' ' + esc(ti.name)}</button>`}
       ${show && ti.key !== 'starter' ? `<a class="btn ghost full sm" style="margin-top:4px" href="${esc(show)}/#${ti.key === 'plant' ? 'plant' : 'today'}" target="_blank" rel="noopener">${t('Open the live showcase')}</a>` : ''}
     </div>`).join('')}</div>
     <div class="card" style="margin-top:14px"><b>${t('How moving up works')}</b><ol class="sm mid" style="margin:8px 0 0;padding-left:20px">
       <li>${t('Send a request. We set up your club on the full app.')}</li><li>${t('Everything you entered here comes with you: buildings, equipment, work orders, PM, history and logins.')}</li>
       <li>${t('For Plant, we survey your building automation system and install the gateway on site.')}</li></ol></div>`;
-  v.querySelectorAll('[data-tier]').forEach(b => b.onclick = () => sheet(t('Talk to us about') + ' ' + (b.dataset.tier === 'pro' ? 'Pro' : 'Plant'), `
+  v.querySelectorAll('[data-tier]').forEach(b => b.onclick = () => sheet(b.dataset.tier === 'plant' ? t('Book a consultation') : t('Talk to us about') + ' Pro', `
     <p class="mid" style="margin-top:0">${t('We will reach out to')} <b>${esc(ME.email)}</b>.</p>
     <label class="f"><span>${t('Phone (optional)')}</span><input type="tel" id="uph"></label>
     <label class="f"><span>${t('Anything we should know?')}</span><textarea id="unt" placeholder="${t(b.dataset.tier === 'plant' ? 'BAS brand, chiller and boiler, how many buildings' : 'What you want to do that Starter can\'t')}"></textarea></label>

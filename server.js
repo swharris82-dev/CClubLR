@@ -97,7 +97,7 @@ function limit(max, windowMs) {
 setInterval(() => { const now = Date.now(); for (const [k, a] of hits) if (!a.some(t => now - t < 3600e3)) hits.delete(k); }, 600e3).unref();
 
 app.get('/api/config', (req, res) => res.json({
-  app: APP_NAME, edition: 'Starter', support: process.env.SUPPORT_EMAIL || SALES_EMAIL, company: process.env.COMPANY_NAME || 'Clubhouse IQ', trialDays: TRIAL_DAYS, showcase: SHOWCASE_URL, billing: billing.ready(),
+  app: APP_NAME, edition: 'Starter', support: process.env.SUPPORT_EMAIL || SALES_EMAIL, company: process.env.COMPANY_NAME || 'Harris Services LLC', state: process.env.COMPANY_STATE || 'Arkansas', trialDays: TRIAL_DAYS, showcase: SHOWCASE_URL, billing: billing.ready(),
   tiers: TIERS, limits: LIMITS, types: EQUIPMENT_TYPES.map(t => t.name), buildingTemplates: BUILDING_TEMPLATES
 }));
 

@@ -121,6 +121,7 @@ const PM_TEMPLATES = {
 const TIERS = [
   {
     key: 'starter', name: 'Starter', tagline: 'Get the shop organized',
+    price: '$99/mo', priceYear: 'or $990/yr, 2 months free',
     features: [
       'Buildings and an equipment registry with tags',
       'Work orders with photos, notes and sign-off',
@@ -133,10 +134,11 @@ const TIERS = [
   },
   {
     key: 'pro', name: 'Pro', tagline: 'Run maintenance like a program',
+    price: '$249/mo', priceYear: 'or $2,490/yr, 2 months free',
     features: [
       { t: 'AI diagnosis that knows your equipment and its history', demo: 'diagnose' },
       { t: 'Data plate scanner and live video troubleshooting', demo: 'record' },
-      { t: 'PM with readings, normal ranges, rounds, QR tags and parts kits', demo: 'pm' },
+      { t: 'PM with readings, normal ranges, rounds, QR tags and parts kits', demo: 'work' },
       { t: 'Life safety program and fire marshal binder', demo: 'lifesafety' },
       { t: 'Kitchen temperature logs and inspector binder', demo: 'kitchen' },
       { t: 'Parts, vendors, insurance and contract tracking', demo: 'parts' },
@@ -145,14 +147,17 @@ const TIERS = [
     ]
   },
   {
-    key: 'plant', name: 'Plant', tagline: 'See the whole building system live',
+    key: 'plant', name: 'Plant', tagline: 'Catch it before anyone feels it',
+    price: 'By consultation', priceYear: 'Priced to your building system',
+    story: 'A boiler went down on a weekend. The alarm hit the tech\'s phone, he opened a work order from the alarm, and the crew had it running again before anyone in the clubhouse noticed the temperature dropping.',
     features: [
-      { t: 'Live central plant monitor from your BAS', demo: 'plant' },
-      { t: 'Air handler, fan coil and zone readings with automatic alarms', demo: 'plant' },
-      { t: '3D property map with live status', demo: 'map' },
-      { t: 'Floor plans with live temperatures', demo: 'plant' },
+      { t: 'Your building automation system (BAS) feeds the app live', demo: 'plant' },
+      { t: 'Boiler, chiller, tower and pump alarms on your phone, day or night', demo: 'plant' },
+      { t: 'Turn any alarm into a work order with one tap', demo: 'plant' },
+      { t: 'Air handler, fan coil and zone readings with trends', demo: 'plant' },
       { t: 'Remote setpoint and damper control', demo: 'plant' },
-      { t: 'Gateway install and BAS survey on site', demo: '' }
+      { t: '3D property map and floor plans with live temperatures', demo: 'map' },
+      { t: 'We survey your BAS and install the gateway on site', demo: '' }
     ]
   }
 ];

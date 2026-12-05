@@ -27,10 +27,12 @@ services:
         sync: false
       - key: SUPPORT_EMAIL         # shown on the privacy, terms and help pages
         sync: false
-      - key: SHOWCASE_URL          # the full Clubhouse IQ running with DEMO_MODE=true
-        sync: false
-      - key: PUBLIC_URL            # this service's address, for Stripe return links
-        sync: false
+      - key: SHOWCASE_URL          # the full Clubhouse IQ in showcase mode (CClubLR branch showcase)
+        value: https://clubhouse-iq-showcase.onrender.com
+      - key: COMPANY_NAME
+        value: Harris Services LLC
+      - key: COMPANY_STATE
+        value: Arkansas
       - key: STRIPE_SECRET_KEY
         sync: false
       - key: STRIPE_PRICE_MONTHLY
@@ -39,10 +41,10 @@ services:
         sync: false
       - key: STRIPE_WEBHOOK_SECRET
         sync: false
-      - key: PRICE_LABEL_MONTHLY   # shown on the button, e.g. $149/mo
-        sync: false
+      - key: PRICE_LABEL_MONTHLY   # shown on the subscribe button (website only)
+        value: $99/mo
       - key: PRICE_LABEL_ANNUAL
-        sync: false
+        value: $990/yr
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT

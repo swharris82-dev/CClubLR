@@ -1,6 +1,22 @@
 /* Spanish for every screen. English on the left, Spanish on the right.
    To fix a translation, change the right side. Anything missing shows in English. */
 window.ES = {
+"Catch it before anyone feels it":"Atrápelo antes de que alguien lo sienta",
+"Plant connects your building automation system, so a boiler or chiller alarm reaches your phone and becomes a work order in one tap. Pro adds AI diagnosis and life safety.":"Plant conecta su sistema de automatización, así una alarma de caldera o chiller llega a su teléfono y se vuelve orden de trabajo con un toque. Pro agrega diagnóstico con IA y seguridad humana.",
+"A boiler went down on a weekend. The alarm hit the tech's phone, he opened a work order from the alarm, and the crew had it running again before anyone in the clubhouse noticed the temperature dropping.":"Una caldera falló un fin de semana. La alarma llegó al teléfono del técnico, abrió una orden de trabajo desde la alarma y el equipo la tuvo funcionando antes de que alguien en la casa club notara que bajaba la temperatura.",
+"Your building automation system (BAS) feeds the app live":"Su sistema de automatización (BAS) alimenta la app en vivo",
+"Boiler, chiller, tower and pump alarms on your phone, day or night":"Alarmas de caldera, chiller, torre y bombas en su teléfono, de día o de noche",
+"Turn any alarm into a work order with one tap":"Convierta cualquier alarma en orden de trabajo con un toque",
+"Air handler, fan coil and zone readings with trends":"Lecturas de manejadoras, fan coils y zonas con tendencias",
+"3D property map and floor plans with live temperatures":"Mapa 3D y planos con temperaturas en vivo",
+"We survey your BAS and install the gateway on site":"Revisamos su BAS e instalamos el gateway en sitio",
+"Book a consultation":"Agendar una consulta",
+"By consultation":"Por consulta",
+"Priced to your building system":"Precio según su sistema",
+"or $990/yr, 2 months free":"o $990/año, 2 meses gratis",
+"or $2,490/yr, 2 months free":"o $2,490/año, 2 meses gratis",
+"$99/mo":"$99/mes",
+"$249/mo":"$249/mes",
 "-day trial":"días de prueba",
 "10-year capital plan and monthly board report":"Plan de capital a 10 años e informe mensual para la junta",
 "10-year replacement budget":"Presupuesto de reemplazo a 10 años",
