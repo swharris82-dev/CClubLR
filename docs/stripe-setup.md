@@ -1,36 +1,28 @@
 # Stripe setup for Clubhouse IQ Starter
 
-Account: Harris Services LLC. The Stripe connector in Claude only has read access, so these steps are yours (about 15 minutes). Or reconnect Stripe in Claude with write access and ask Claude to do steps 2 and 3.
+Account: Harris Services LLC (live mode).
 
-## 1. Activate the account (required before any club can pay)
-dashboard.stripe.com > Activate payments. Stripe still needs: business type, a representative (name, date of birth), product description, website, support phone, statement descriptor, and a bank account for payouts.
-- Website: https://clubhouse-iq-starter-6lgd.onrender.com
-- Product description: "Subscription software for golf and country club maintenance: work orders, equipment and preventive maintenance."
-- Statement descriptor: CLUBHOUSE IQ
+## Done (Dec 5, 2026)
+| Item | ID |
+|---|---|
+| Product: Clubhouse IQ Starter | prod_VktrnEHcPWOfol |
+| Starter $99/month | price_1UjO3IBnOFHuu4xG64VEUqkt (set as STRIPE_PRICE_MONTHLY on Render) |
+| Starter $990/year | price_1UjO3OBnOFHuu4xGxnNXFEFp (set as STRIPE_PRICE_ANNUAL on Render) |
+| Product: Clubhouse IQ Pro | prod_Vktr81TVK1W6ot |
+| Pro $249/month | price_1UjO3OBnOFHuu4xGUWKyQJ6U (for invoicing Pro clubs) |
+| Pro $2,490/year | price_1UjO3TBnOFHuu4xGW2gVxlEu |
+| Webhook to the Starter server, 5 events | we_1UjO3aBnOFHuu4xGBpjLAVaK |
+| Customer portal: cancel at period end, card, invoices, switch monthly/yearly | bpc_1UjO3hBnOFHuu4xGtkgQNgMt |
 
-## 2. Products and prices (Product catalog > Add product)
-| Product | Price | Billing |
-|---|---|---|
-| Clubhouse IQ Starter | $99.00 | Monthly, recurring |
-| Clubhouse IQ Starter | $990.00 | Yearly, recurring (add as a second price on the same product) |
-| Clubhouse IQ Pro | $249.00 and $2,490.00 | Monthly and yearly. For invoicing Pro clubs, not used by the Starter app |
+Plant has no fixed price. Quote it after the consultation and bill with a Stripe invoice. Put the gateway install on the same invoice as a one-time line.
 
-Plant has no fixed price. Quote it after the consultation and bill it with a Stripe invoice. The gateway install can go on the same invoice as a one-time line.
-
-Copy the two Starter price IDs (start with `price_`).
-
-## 3. Webhook (Developers > Webhooks > Add endpoint)
-- URL: `https://clubhouse-iq-starter-6lgd.onrender.com/api/stripe/webhook`
-- Events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`
-- Copy its signing secret (starts with `whsec_`).
-
-## 4. Customer portal
-Settings > Billing > Customer portal: turn on cancel subscription, update payment method, view invoices, and switching between the monthly and yearly Starter prices.
-
-## 5. Put the values into Render
-Render > clubhouse-iq-starter-6lgd > Environment > edit, then Save and deploy:
-- `STRIPE_SECRET_KEY`: Developers > API keys > Secret key (`sk_live_...`)
-- `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_ANNUAL`: the two Starter price IDs
-- `STRIPE_WEBHOOK_SECRET`: the `whsec_...` value
-
-Then test: start a trial on the website, open More > Billing as the admin, subscribe with a real card, check the club shows Active, and refund yourself in Stripe.
+## Still to do (yours)
+1. **Activate the account.** dashboard.stripe.com > Activate payments. Stripe needs: business type, a representative (name, date of birth), product description, website, support phone, statement descriptor, and a bank account for payouts.
+   - Website: https://clubhouse-iq-starter-6lgd.onrender.com
+   - Product description: "Subscription software for golf and country club maintenance: work orders, equipment and preventive maintenance."
+   - Statement descriptor: CLUBHOUSE IQ
+2. **Two secret values into Render.** Render > clubhouse-iq-starter-6lgd > Environment > Edit:
+   - `STRIPE_SECRET_KEY`: Stripe > Developers > API keys > Secret key (`sk_live_...`)
+   - `STRIPE_WEBHOOK_SECRET`: Stripe > Developers > Webhooks > the Clubhouse IQ endpoint > Signing secret > Reveal (`whsec_...`)
+   - Then Save, rebuild, and deploy.
+3. **Test.** Start a trial on the website, open More > Billing as the admin, subscribe with your own card, check the club shows Active, then refund yourself in Stripe.
