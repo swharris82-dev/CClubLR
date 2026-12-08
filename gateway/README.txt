@@ -111,3 +111,13 @@ Undo: double-click undo_gateway_port.bat (restores config.json from
 C:\ClubhouseIQ\Gateway\config.json.port-backup.json and restarts).
 If the result says a copy of the gateway is still on 47809, that's the
 one started by hand from the Desktop. Close it if it isn't needed.
+
+
+Tasks stopping after 3 days (fix 12/8/2026)
+===========================================
+- Windows stops a task made with schtasks after 3 days by default. That
+  stopped the BAS scanner and BAS control on 12/6 (app showed "HVAC PC
+  offline" and writes expired). The installers now remove the limit.
+- On a PC already installed: copy fix_task_limits.bat and
+  fix_task_limits.ps1 into C:\ClubhouseIQ\update, double-click the .bat,
+  click Yes. Each task should show time limit PT0S and state Running.

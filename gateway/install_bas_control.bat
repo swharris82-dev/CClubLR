@@ -63,6 +63,8 @@ echo test exit %RC% >> "%OUT%"
 
 schtasks /Create /F /TN "%TASK%" /SC ONSTART /DELAY 0003:00 /RU SYSTEM /RL HIGHEST ^
   /TR "\"%PYW%\" \"%GW%\ciq_bas_control.py\" run" >> "%OUT%" 2>&1
+REM no 3-day stop (schtasks default), restart if it stops
+powershell -NoProfile -Command "$t=Get-ScheduledTask -TaskName '%TASK%'; $s=$t.Settings; $s.ExecutionTimeLimit='PT0S'; $s.DisallowStartIfOnBatteries=$false; $s.StopIfGoingOnBatteries=$false; $s.RestartCount=999; $s.RestartInterval='PT1M'; Set-ScheduledTask -TaskName '%TASK%' -Settings $s | Out-Null" >> "%OUT%" 2>&1
 schtasks /Run /TN "%TASK%" >> "%OUT%" 2>&1
 echo task created and started >> "%OUT%"
 
