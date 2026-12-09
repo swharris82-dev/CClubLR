@@ -9,9 +9,14 @@
              hot and cold decks and every zone damper at its BAS position
      fcu, ef, zone, ref   fan coil, exhaust fan, zone mixing box, walk-in
      blr     boiler rooms: id "heat" (B-1/B-2 heating) or "dhw" (domestic)
-   12/3: the camera is fixed. Nothing turns, sways or zooms; the view is
-   framed to fit whatever size the card or screen is. Water and air move as
-   glowing streaks colored by their real temperature, dampers and valves stand
+   12/3: the camera is fixed. Nothing turns, sways or zooms on its own; the
+   view is framed to fit whatever size the card or screen is.
+   12/9: the big air handler view (the detail sheet) can be turned by hand.
+   Drag sideways to spin it (on a phone, up and down still scrolls the page);
+   with a mouse, drag up and down to tilt too. It coasts a little after a
+   flick and stays framed. "Reset view" or a double tap puts it back, and
+   it opens at the usual angle each time.
+   Water and air move as glowing streaks colored by their real temperature, dampers and valves stand
    at their BAS positions, fans and pumps spin when proven running.
    One WebGL renderer draws every view and copies each frame into that view's
    own canvas, so a grid of cards costs one GPU context. When the device can't
@@ -38,6 +43,9 @@ css.textContent=
 '.h3l.hot{border-color:rgba(255,140,90,.6)}.h3l.hot b{color:#ffc29a}.h3l.cold{border-color:rgba(120,190,255,.6)}.h3l.cold b{color:#a9d8ff}'+
 '.h3l.bad{border-color:#ff5a47;background:rgba(120,20,12,.82)}.h3l.ok b{color:#7CFF8E}.h3l.pick{pointer-events:auto;cursor:pointer}'+
 '.h3l.pick:hover{border-color:#DCC27C}.h3l.sel{border-color:#DCC27C;box-shadow:0 0 0 2px rgba(220,194,124,.5)}'+
+'.h3o{position:absolute;right:8px;bottom:8px;z-index:2;border:1px solid rgba(160,190,230,.35);border-radius:99px;background:rgba(7,15,30,.7);color:#cfe0f5;'+
+  'font:700 11.5px Figtree,system-ui,sans-serif;padding:5px 11px;pointer-events:none;opacity:.85;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:opacity .3s}'+
+'.h3o.rs{pointer-events:auto;cursor:pointer;opacity:1;color:#fff;border-color:#DCC27C;min-height:32px}'+
 '.h3tog{display:inline-flex;border:1.5px solid var(--edge-lit);border-radius:12px;overflow:hidden;vertical-align:middle}'+
 '.h3tog button{border:0;background:var(--panel);min-height:36px;padding:0 12px;font-weight:800;font-size:13px;color:var(--mid);cursor:pointer}'+
 '.h3tog button.sel{background:var(--ice);color:#fff}'+
@@ -483,10 +491,11 @@ class View{
     this.rig=lights(this.scene,this.big);
     this.root=grp(this.scene);
     this.cv.addEventListener('click',e=>this.pick(e));
+    this.orbit=!!o.orbit; if(this.orbit) this.wireOrbit();
     this.mount(host);
   }
   mount(host){
-    this.host=host; host.innerHTML=''; host.appendChild(this.cv); this.labels.forEach(l=>host.appendChild(l.el)); this.sz='';
+    this.host=host; host.innerHTML=''; host.appendChild(this.cv); this.labels.forEach(l=>host.appendChild(l.el)); if(this.hint){ host.appendChild(this.hint); this.az=this.az0; this.el=this.el0; this.vaz=0; this.homing=false; this.drag=null; this.turned(); } this.sz='';
     try{ (this.io=this.io||new IntersectionObserver(es=>es.forEach(e=>this.visible=e.isIntersecting))).observe(host); }catch(e){}
     host.parentElement&&host.parentElement.classList.add('h3on');
   }
@@ -514,7 +523,7 @@ class View{
     const big=this.big;
     this.root.traverse(o=>{ if(o.isMesh&&!o.isInstancedMesh){ const tr=o.material&&o.material.transparent; o.castShadow=big&&!tr&&!o.userData.nofit; o.receiveShadow=big&&!tr; } });
   }
-  fit(w,h){
+  fit(w,h,snap){
     const b=this.box; if(!b||b.isEmpty()) return;
     const c=b.getCenter(new THREE.Vector3()), ce=Math.cos(this.el);
     const dir=new THREE.Vector3(ce*Math.sin(this.az),Math.sin(this.el),ce*Math.cos(this.az));
@@ -527,12 +536,54 @@ class View{
     c.addScaledVector(right,(xs[0]+xs[1])/2).addScaledVector(up,(ys[0]+ys[1])/2+this.lift);
     corners.forEach(p=>{ const d=p.clone().sub(c), x=d.dot(right), y=d.dot(up), z=d.dot(dir); D=Math.max(D,z+Math.abs(x)/th,z+Math.abs(y)/tv); });
     D*=this.margin;
-    this.camera.aspect=w/h; this.camera.position.copy(c).addScaledVector(dir,D); this.camera.near=Math.max(.05,D*.02); this.camera.far=D*6; this.camera.lookAt(c); this.camera.updateProjectionMatrix();
+    this.tc=c; this.tD=D; if(snap!==false||!this.cc){ this.cc=c.clone(); this.cD=D; }
+    this.place(w,h);
     const k=this.rig.key, rad=b.getSize(new THREE.Vector3()).length()*.6;
     k.target.position.copy(b.getCenter(new THREE.Vector3())); k.position.copy(k.target.position).add(new THREE.Vector3(.45,.78,.55).multiplyScalar(rad*2.2));
     if(k.castShadow){ const sc=k.shadow.camera; sc.left=-rad; sc.right=rad; sc.top=rad; sc.bottom=-rad; sc.near=.1; sc.far=rad*5; sc.updateProjectionMatrix(); }
   }
+  place(w,h){
+    const ce=Math.cos(this.el), dir=new THREE.Vector3(ce*Math.sin(this.az),Math.sin(this.el),ce*Math.cos(this.az)), D=this.cD, c=this.cc;
+    this.camera.aspect=w/h; this.camera.position.copy(c).addScaledVector(dir,D); this.camera.near=Math.max(.05,D*.02); this.camera.far=D*6; this.camera.lookAt(c); this.camera.updateProjectionMatrix();
+  }
+  /* turn by hand (12/9): sideways drag spins, mouse drag also tilts */
+  wireOrbit(){
+    const cv=this.cv; this.az0=this.az; this.el0=this.el; this.vaz=0; this.drag=null; this.moved=false; this.homing=false;
+    cv.style.touchAction='pan-y'; cv.style.cursor='grab';
+    const h=this.hint=document.createElement('button'); h.type='button'; h.className='h3o'; h.textContent='Drag to turn'; h.tabIndex=-1;
+    h.addEventListener('click',ev=>{ ev.stopPropagation(); if(h.classList.contains('rs')) this.home(); });
+    cv.addEventListener('pointerdown',e=>{ if(e.button>0) return; this.drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:performance.now(),touch:e.pointerType==='touch'}; this.moved=false; this.vaz=0; this.homing=false; });
+    cv.addEventListener('pointermove',e=>{
+      const d=this.drag; if(!d||e.pointerId!==d.id) return;
+      if(!this.moved){ const tx=e.clientX-d.sx, ty=e.clientY-d.sy; if(Math.hypot(tx,ty)<6) return;
+        if(d.touch&&Math.abs(ty)>Math.abs(tx)){ this.drag=null; return; }
+        this.moved=true; d.x=e.clientX; d.y=e.clientY; try{ cv.setPointerCapture(e.pointerId); }catch(er){} cv.style.cursor='grabbing'; }
+      const W=this.host.clientWidth||300, H=this.host.clientHeight||300, now=performance.now();
+      const da=-(e.clientX-d.x)/W*Math.PI*1.25, sec=Math.max(.008,(now-d.t)/1000);
+      this.az+=da; this.vaz=clamp(this.vaz*.4+(da/sec)*.6,-6,6); d.t=now;
+      if(!d.touch) this.el=clamp(this.el+(e.clientY-d.y)/H*1.6,.04,1.4);
+      d.x=e.clientX; d.y=e.clientY; this.turned(); e.preventDefault();
+    });
+    const end=e=>{ const d=this.drag; if(!d||e.pointerId!==d.id) return; if(performance.now()-d.t>90) this.vaz=0; this.drag=null; cv.style.cursor='grab'; };
+    cv.addEventListener('pointerup',end); cv.addEventListener('pointercancel',end);
+    cv.addEventListener('dblclick',e=>{ e.preventDefault(); this.home(); });
+  }
+  turned(){ const h=this.hint; if(!h) return; const off=Math.abs(this.wrap(this.az0-this.az))>.02||Math.abs(this.el-this.el0)>.02;
+    if(off&&!h.classList.contains('rs')){ h.classList.add('rs'); h.textContent='Reset view'; h.tabIndex=0; }
+    else if(!off&&h.classList.contains('rs')){ h.classList.remove('rs'); h.textContent='Drag to turn'; h.tabIndex=-1; } }
+  wrap(a){ const T=Math.PI*2; return ((a+Math.PI)%T+T)%T-Math.PI; }
+  home(){ this.az=this.az0-this.wrap(this.az0-this.az); this.vaz=0; this.homing=true; }
+  orbitStep(dt,w,h){
+    if(this.drag||RM.matches) this.vaz=this.drag?this.vaz:0;
+    else if(Math.abs(this.vaz)>.02){ this.az+=this.vaz*dt; this.vaz*=Math.pow(.02,dt); this.turned(); } else this.vaz=0;
+    if(this.homing){ const k=Math.min(1,dt*6); this.az+=(this.az0-this.az)*k; this.el+=(this.el0-this.el)*k;
+      if(RM.matches||(Math.abs(this.az0-this.az)<.002&&Math.abs(this.el0-this.el)<.002)){ this.az=this.az0; this.el=this.el0; this.homing=false; } this.turned(); }
+    if(this.az!==this.fa||this.el!==this.fe){ this.fa=this.az; this.fe=this.el; this.fit(w,h,false); }
+    if(this.cc&&this.tc){ const k=RM.matches?1:Math.min(1,dt*7);
+      if(this.cc.distanceToSquared(this.tc)>1e-8||Math.abs(this.cD-this.tD)>1e-4){ this.cc.lerp(this.tc,k); this.cD+=(this.tD-this.cD)*k; this.place(w,h); } }
+  }
   pick(e){
+    if(this.moved){ this.moved=false; return; }
     if(!this.pickables.length) return;
     const r=this.cv.getBoundingClientRect(), m=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
     const ray=new THREE.Raycaster(); ray.setFromCamera(m,this.camera);
@@ -542,7 +593,8 @@ class View{
   frame(dt){
     const w=this.host.clientWidth, h=this.host.clientHeight; if(!w||!h) return;
     this.t+=dt;
-    const sz=w+'x'+h; if(sz!==this.sz){ this.sz=sz; this.fit(w,h); }
+    const sz=w+'x'+h; if(sz!==this.sz){ this.sz=sz; this.fit(w,h,true); this.fa=this.az; this.fe=this.el; }
+    if(this.orbit) this.orbitStep(dt,w,h);
     let S; try{ S=this.state(); }catch(e){ S=null; }
     const d=RM.matches?0:dt;
     if(S) try{ this.update(S,d,this.t); }catch(e){ console.warn('3D update',e); }
@@ -714,7 +766,7 @@ function buildAhu(v,a,zones){
 function mountAhu(host,id,big){
   const get=S.ahu(id), s0=get(); if(!s0) return null;
   const mz=!!s0.a.mz;
-  const v=new View(host,{key:'ahu.'+id+(big?'.b':''),big,state:get,az:mz?(big?.98:.7):-.62,el:mz?(big?.36:.42):.46,fov:big?32:28,margin:big?1.0:.98});
+  const v=new View(host,{key:'ahu.'+id+(big?'.b':''),big,orbit:big,state:get,az:mz?(big?.98:.7):-.62,el:mz?(big?.36:.42):.46,fov:big?32:28,margin:big?1.0:.98});
   if(mz) host.classList.add('mz');
   v.onZone=z=>{ if(typeof h3ZoneTap==='function') h3ZoneTap(z,id); };
   let C=buildAhu(v,s0.a,s0.zones), nz=s0.zones.length; v.finish();
