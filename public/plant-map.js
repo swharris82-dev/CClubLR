@@ -7,6 +7,7 @@
      Cooling:  tower  <=CW=>  chiller  <=CHW=>  building
                walk-in        PHX-1 free cooling
      Heating:  boilers  <=====HW=====>  building
+     Commons:  Raypak   <==boiler pump==> Commons building
    Each pipe carries its live temperature and moves when its pump runs.
    Pipe color follows the water temperature (plTc / plHc, same as the
    drawing). Gray means stopped. Equipment with an alarm gets a red or amber
@@ -63,6 +64,7 @@
 '.pm-g-cool{grid-row:1}.pm-tower{grid-column:1;grid-row:2}.pm-l-cw{grid-column:2;grid-row:2}.pm-chiller{grid-column:3;grid-row:2}.pm-l-chw{grid-column:4;grid-row:2}.pm-bld{grid-column:5;grid-row:2}'+
 '.pm-walk{grid-column:1;grid-row:3}.pm-phx{grid-column:3;grid-row:3}'+
 '.pm-g-heat{grid-row:4}.pm-boil{grid-column:1;grid-row:5}.pm-l-hw{grid-column:2/5;grid-row:5}.pm-bldh{grid-column:5;grid-row:5}'+
+'.pm-g-com{grid-row:6}.pm-rpk{grid-column:1;grid-row:7}.pm-l-rhw{grid-column:2/5;grid-row:7}.pm-bldc{grid-column:5;grid-row:7}'+
 /* phones: one column, pipes run down the page */
 '@media(max-width:640px){'+
 '.pm-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}'+
@@ -160,6 +162,14 @@ const PM_IC={
     '<path id="pmFl'+n+'" class="pm-flame" d="M'+(x+18)+' 71 C'+(x+9)+' 67 '+(x+12)+' 60 '+(x+18)+' 55 C'+(x+20)+' 60 '+(x+27)+' 64 '+(x+18)+' 71 Z" fill="#E8692E" opacity="0"/>'+
     '<rect x="'+(x+7)+'" y="54" width="22" height="18" rx="2.5" fill="url(#pmgGlass)"/>'+
     '<text x="'+(x+18)+'" y="46" text-anchor="middle" font-size="10" font-weight="800" fill="'+PM_INK+'">B-'+n+'</text>').join('')),
+  /* Commons Raypak: one boiler */
+  rpk:pmSvg(pmGnd(58,30)+
+    pmCylV(62,10,8,22,'#8C99AA')+
+    pmBox(40,32,38,50,12,'#E3E9F1')+
+    '<rect x="47" y="54" width="22" height="18" rx="2.5" fill="#1C2735"/>'+
+    '<path id="pmFlR" class="pm-flame" d="M58 71 C49 67 52 60 58 55 C60 60 67 64 58 71 Z" fill="#E8692E" opacity="0"/>'+
+    '<rect x="47" y="54" width="22" height="18" rx="2.5" fill="url(#pmgGlass)"/>'+
+    '<text x="59" y="46" text-anchor="middle" font-size="8" font-weight="800" fill="'+PM_INK+'">RAYPAK</text>'),
   phx:pmSvg(pmGnd(60,50)+
     '<rect x="12" y="79" width="94" height="4" rx="1" fill="#4B5A6E"/>'+
     pmCylH(18,16,76,6,'#AEB9C7')+
@@ -185,6 +195,7 @@ function pmHouse(cls,win){return pmSvg(pmGnd(56,52)+
   '<rect x="40" y="62" width="14" height="20" fill="#C9D3DF" stroke="'+PM_INK+'" stroke-opacity=".55" stroke-width="1.1"/><rect x="40" y="62" width="14" height="20" fill="url(#pmgFace)"/>')}
 PM_IC.bld=pmHouse('pm-win-c','#DCEAF8');
 PM_IC.bldh=pmHouse('pm-win-h','#F8E3D2');
+PM_IC.bldc=pmHouse('pm-win-r','#F8E3D2');
 const PM_IMP='<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="21.5" rx="8" ry="1.6" fill="#0B1E3A" opacity=".18"/><circle cx="12" cy="12" r="10" fill="url(#pmgVol)" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="6.4" fill="#fff" stroke="currentColor" stroke-opacity=".5"/><g class="pm-spin stop"><path d="M12 12 L12 6 M12 12 L17.2 15 M12 12 L6.8 15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></g><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>';
 
 /* ---------- html ---------- */
@@ -207,6 +218,8 @@ function plMapHtml(){
     pmNode('walk','Walk-in cooler',1)+pmNode('phx','PHX-1 free cooling',1)+
     '<div class="pm-sec pm-g-heat">Heating</div>'+
     pmNode('boil','Boilers B-1 / B-2')+pmLink('hw','supply','return','HW pump')+pmNode('bldh','Building heating')+
+    '<div class="pm-sec pm-g-com">Commons heating</div>'+
+    pmNode('rpk','Commons Raypak')+pmLink('rhw','to building','from building','Boiler pump')+pmNode('bldc','Commons building')+
     '</div>'+
     '<div class="pm-leg"><span><i style="background:'+plTc(44)+'"></i>Chilled water</span><span><i style="background:'+plTc(72)+'"></i>Condenser water</span>'+
     '<span><i style="background:'+plHc(150)+'"></i>Hot water</span><span><i style="background:#CBD3DD"></i>Stopped</span><span>Tap any equipment for its trend.</span></div>';
@@ -299,11 +312,27 @@ function plMapRefresh(V,A){
   pmTx('pmS-bldh',hw&&V.hwFlow!=null?Math.round(V.hwFlow)+' gpm to the coils':'No flow');
   document.querySelectorAll('.pm-win-h').forEach(w=>w.setAttribute('fill',hw&&V.hws>=120?'#F6C79E':'#E6EDF5'));
 
+  /* Commons Raypak, its own loop in Mech 101 */
+  const C=typeof blrVals==='function'?blrVals('blr.commons'):{v:{},found:false}, c=C.v||{}, cn=v=>v==null||v===''||isNaN(+v)?null:+v;
+  const rf=cn(c.fire), re=cn(c.err), rbad=re!=null&&re>=1&&!(rf>2), ron=rf!=null&&rf>2&&!rbad, rflow=cn(c.flow);
+  const rfl=$('pmFlR');if(rfl){rfl.setAttribute('opacity',ron?(.45+.55*Math.min(1,rf/100)).toFixed(2):rbad?'1':'0');rfl.setAttribute('fill',rbad?'#B8322A':'#E8692E');rfl.style.animationPlayState=ron?'running':'paused'}
+  pmTx('pmC-rpk','Firing');pmTx('pmB-rpk',rbad?'Error '+Math.round(re):rf==null?'--':ron?Math.round(rf)+'%':'Idle');pmCls('pmB-rpk','pm-big',rbad?'bad':'');
+  pmTx('pmS-rpk',!C.found?'Not on the BAS scan yet':c.sys_supply==null?'No supply reading':'Supply '+deg(cn(c.sys_supply))+(c.sys_sp!=null?' · target '+deg(cn(c.sys_sp)):''));
+  const rp=cn(c.pump)!=null?cn(c.pump)>=1:rflow!=null?rflow>1:ron;
+  const rs=cn(c.bldg_supply)!=null?cn(c.bldg_supply):cn(c.sys_supply), rr=cn(c.bldg_return);
+  pmPipe('rhw','s',deg(rs),rp,plHc(rs),'');
+  pmPipe('rhw','r',deg(rr),rp,plHc(rr),'');
+  pmPump('rhw',rp,'Boiler pump'+(c.pump==null&&rflow==null?' --':rp?(rflow!=null?' · '+Math.round(rflow)+' gpm':''):' off'));
+  const rdt=rs!=null&&rr!=null?rs-rr:null;
+  pmTx('pmC-bldc','Delta T');pmTx('pmB-bldc',rdt==null?'--':rdt.toFixed(0)+'°F');
+  pmTx('pmS-bldc',rp&&rflow!=null?Math.round(rflow)+' gpm to the building':rp?'Pump on':'No flow');
+  document.querySelectorAll('.pm-win-r').forEach(w=>w.setAttribute('fill',rp&&rs!=null&&rs>=110?'#F6C79E':'#E6EDF5'));
+
   /* alarms onto equipment */
   const cnt={},lv={};
-  A.forEach(a=>{const e=typeof PL_EQ!=='undefined'?PL_EQ[a.rule]:'';/* plant alarms only; air-side alarms have their own strip below */
+  A.forEach(a=>{const e=(typeof PL_EQ!=='undefined'?PL_EQ[a.rule]:'')||(/^blr\.commons\./.test(a.rule||'')?'rpk':'');/* plant alarms only; air-side alarms have their own strip below */
     if(!e)return;cnt[e]=(cnt[e]||0)+1;if(a.level==='critical')lv[e]='critical';else if(!lv[e])lv[e]='warn'});
-  ['tower','chiller','bld','walk','phx','boil','bldh'].forEach(k=>{
+  ['tower','chiller','bld','walk','phx','boil','bldh','rpk','bldc'].forEach(k=>{
     const n=$('pmN-'+k);if(!n)return;n.classList.toggle('alm',lv[k]==='critical');n.classList.toggle('almw',lv[k]==='warn');
     pmTx('pmA-'+k,cnt[k]?String(cnt[k]):'');
   });
@@ -312,7 +341,7 @@ function plMapRefresh(V,A){
 
 /* tap: equipment to its trend or screen */
 function plMapTap(k){
-  if(k==='boil'){PLVIEW='boilers';plBuilt='';drawPlant();return}
+  if(k==='boil'||k==='rpk'||k==='bldc'){PLVIEW='boilers';plBuilt='';drawPlant();return}
   const t={tower:'tower',chiller:'chw',bld:'chw',phx:'chw',walk:'walkin',bldh:'hw'}[k];
   if(t){PLTREND=t;PLVIEW='trends';plBuilt='';drawPlant()}
 }

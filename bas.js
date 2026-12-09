@@ -106,16 +106,18 @@ const PAT = {
   tank_sp: { re: /(tank|dhw|domestic|call).*(set\s*point|stpt|\bsp\b)/i, types: ['AV'] },
   lead: { re: /\blead\b(?!.*(time|delay|hours))/i, types: ['MSV', 'BV', 'AV', 'BO'] },
   recirc: { re: /recirc|circulat/i, types: ['BO', 'BV', 'BI', 'MSV'] },
-  sys_supply: { re: /system supply(?!.*(set|sp|target))/i, types: ['AI', 'AV'], value: true },
-  sys_sp: { re: /target temp|system supply.*(set|sp)/i, types: ['AV', 'AI'] },
-  bldg_supply: { re: /to (bldg|building)|bldg supply|building supply/i, types: ['AI', 'AV'], value: true },
-  bldg_return: { re: /from (bldg|building)|bldg return|building return/i, types: ['AI', 'AV'], value: true },
-  blr_hws: { re: /(boiler|blr) (hws|supply|outlet)|lead blr outlet/i, types: ['AI', 'AV'], value: true },
-  blr_hwr: { re: /(boiler|blr) (hwr|return|inlet)|lead blr inlet/i, types: ['AI', 'AV'], value: true },
+  // Commons Raypak VERSA IC (dev 202001, through its BACnet gateway) and the HWS controller (dev 201110).
+  // The VERSA names its points SUPPLY / TARGET / OUTLET / INLET / FIRE RATE / ACTIVE ERROR, often shortened.
+  sys_supply: { re: /(system|sys)\.?\s*(supply|sup\b|hws)(?!.*(set|\bsp\b|stpt|target))|^supply( temp(erature)?)?$/i, types: ['AI', 'AV'], value: true },
+  sys_sp: { re: /target( temp(erature)?)?|(system|sys)\.?\s*(supply|sup\b).*(set|\bsp\b|stpt)|^supply\s*(set\s*point|sp|stpt)$/i, types: ['AV', 'AI'] },
+  bldg_supply: { re: /to (bldg|building|commons)|(bldg|building|commons) (supply|hws)/i, types: ['AI', 'AV'], value: true },
+  bldg_return: { re: /from (bldg|building|commons)|(bldg|building|commons) (return|hwr)|(system|sys)\.?\s*(return|ret\b|hwr)/i, types: ['AI', 'AV'], value: true },
+  blr_hws: { re: /(boiler|blr|boil)\.?\s*(hws|supply|outlet|out\b)|lead blr outlet|^outlet( temp(erature)?)?$|\boutlet temp/i, types: ['AI', 'AV'], value: true },
+  blr_hwr: { re: /(boiler|blr|boil)\.?\s*(hwr|return|inlet|in\b)|lead blr inlet|^inlet( temp(erature)?)?$|\binlet temp/i, types: ['AI', 'AV'], value: true },
   flow: { re: /flow(?!.*(switch|sw\b|status|error|override))/i, types: ['AI', 'AV'], value: true },
-  pump: { re: /(boiler|blr).*(pump|circ)(?!.*(runtime|hours))/i, types: ['BO', 'BV', 'BI', 'MSV', 'AV'] },
-  fire: { re: /mod(ulation)?\s*rate|firing rate|fire rate/i, types: ['AI', 'AV'] },
-  err: { re: /(error|alarm) code|boiler alarm|lockout/i, types: ['AI', 'AV', 'MSV'], not: /history|\d\s*$/i }
+  pump: { re: /(boiler|blr|boil).*(pump|circ)(?!.*(runtime|hours|speed|delay))/i, types: ['BO', 'BV', 'BI', 'MSV', 'AV', 'AI'] },
+  fire: { re: /mod(ulation)?\s*(rate|%|level)?$|mod(ulation)?\s*rate|firing( rate)?|fire\s*(rate|%)|burner\s*(rate|output|%)/i, types: ['AI', 'AV'] },
+  err: { re: /(error|alarm|fault) code|active (error|fault)|boiler alarm|lockout|^error$/i, types: ['AI', 'AV', 'MSV', 'MSI'], not: /history|\d\s*$/i }
 };
 for (const n of [1, 2]) {
   const B = `(boiler|blr|b)[\\s#-]*0?${n}\\b`;

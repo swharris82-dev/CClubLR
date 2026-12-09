@@ -87,8 +87,20 @@ function plSumRows(V){
   const oth=[
     {l:'Walk-in cooler',v:V.walk,u:'°F',sp:36,band:[33,41],sc:[25,55],k:'walkin_temp',s:V.walk>41?'bad':''}
   ];
+  /* Commons Raypak (Mech 101), its own heating loop */
+  const C=typeof blrVals==='function'?blrVals('blr.commons').v||{}:{}, n=v=>v==null||v===''||isNaN(+v)?null:+v;
+  const rk='blr.commons.', rFlow=n(C.flow), rPump=n(C.pump)!=null?n(C.pump)>=1:null, rsp=n(C.sys_sp);
+  const com=[
+    {l:'Commons system supply',v:n(C.sys_supply),u:'°F',sp:rsp,band:rsp!=null?[rsp-8,rsp+8]:[110,180],sc:[60,190],k:rk+'sys_supply',d:0,s:''},
+    {l:'To Commons building',v:n(C.bldg_supply),u:'°F',band:[100,180],sc:[60,190],k:rk+'bldg_supply',d:0,s:''},
+    {l:'From Commons building',v:n(C.bldg_return),u:'°F',band:[80,170],sc:[60,190],k:rk+'bldg_return',d:0,s:''},
+    {l:'Raypak outlet',v:n(C.blr_hws),u:'°F',band:[110,190],sc:[60,200],k:rk+'blr_hws',d:0,s:''},
+    {l:'Raypak inlet',v:n(C.blr_hwr),u:'°F',band:[100,180],sc:[60,200],k:rk+'blr_hwr',d:0,s:''},
+    {l:'Raypak flow',v:rFlow,u:'gpm',band:[10,60],sc:[0,80],k:rk+'flow',d:1,s:rPump&&rFlow!=null&&rFlow<5?'bad':''},
+    {l:'Raypak firing rate',v:n(C.fire),u:'%',band:[0,100],sc:[0,100],k:rk+'fire',d:0,s:''}
+  ];
   if(V.phx)oth.push({l:'PHX-1 CHW in',v:V.phxIn,u:'°F',band:[40,60],sc:[34,70],k:null,s:''},{l:'PHX-1 CHW out',v:V.phxOut,u:'°F',band:[40,52],sc:[34,70],k:null,s:V.chws>50?'bad':''});
-  return {chw,cw,hw,oth};
+  return {chw,cw,hw,com,oth};
 }
 function plSumChips(V){
   const c=(t,cls)=>({t,cls});
@@ -101,6 +113,10 @@ function plSumChips(V){
     chw:[ch,c('CHW pump'+(V.chwp?'':' off'),V.chwp?'run':''),st].filter(Boolean),
     cw:[c('CW pump'+(V.cwp?'':' off'),V.cwp?'run':''),c('Tower fan '+Math.round(hz)+' Hz',hz>1?'run':''),c(V.phx?'Free cooling on':'Free cooling off',V.phx?'run':'')],
     hw:[c('HW pump'+(V.hwp?'':V.hwp==null?' --':' off'),V.hwp?'run':''),b(1,V.b1,lk1),b(2,V.b2,lk2)],
+    com:(()=>{const C=typeof blrVals==='function'?blrVals('blr.commons').v||{}:{}, n=v=>v==null||v===''||isNaN(+v)?null:+v;
+      const f=n(C.fire),er=n(C.err),fl=n(C.flow),bad=er!=null&&er>=1&&!(f>2),pu=n(C.pump)!=null?n(C.pump)>=1:fl!=null?fl>1:null;
+      return [bad?c('Raypak error '+Math.round(er),'bad'):f!=null&&f>2?c('Raypak firing '+Math.round(f)+'%','run'):c('Raypak'+(f==null?' --':' idle'),''),
+        c('Boiler pump'+(pu==null?' --':pu?'':' off'),pu?'run':'')]})(),
     oth:[]
   };
 }
@@ -112,13 +128,13 @@ function plSumHtml(){
   return '<div class="panel pmap"><div class="pshd"><div><div class="big" id="psTitle">Central plant</div><div class="sub" id="psSub"></div></div><span class="psbadge" id="psBadge">--</span></div>'+(typeof plMapHtml==='function'?plMapHtml():'')+'</div>'+
     '<div class="panel" id="psAlmP"><div class="eyebrow">Needs attention <span id="plAlmN"></span></div><div id="plAlm"></div></div>'+
     sec('chw','Chilled water',"plSumTap('lchwt')")+sec('cw','Condenser water and tower',"plSumTap('ecwt')")+
-    sec('hw','Heating hot water',"PLVIEW='boilers';plBuilt='';drawPlant()")+sec('oth','Walk-in and free cooling',null)+
+    sec('hw','Heating hot water',"PLVIEW='boilers';plBuilt='';drawPlant()")+sec('com','Commons Raypak',"PLVIEW='boilers';plBuilt='';drawPlant()")+sec('oth','Walk-in and free cooling',null)+
     (typeof ahuStripHtml==='function'?ahuStripHtml():'')+
     '<div class="panel"><details><summary class="eyebrow" style="cursor:pointer;margin:0">'+(PLMODE==='demo'?'Demo event log':'Alarm history')+'</summary><div class="pllog" id="plLog" style="margin-top:8px"></div></details></div>';
 }
 
 /* ---------- 4-hour traces ---------- */
-const PLS_KEYS=['lchwt','chws','chwr','chw_gpm','fla_pct','ecwt','lcwt','tower_hz','oa_wb','hws','hwr','hw_gpm','walkin_temp'];
+const PLS_KEYS=['lchwt','chws','chwr','chw_gpm','fla_pct','ecwt','lcwt','tower_hz','oa_wb','hws','hwr','hw_gpm','walkin_temp','blr.commons.sys_supply','blr.commons.bldg_supply','blr.commons.bldg_return','blr.commons.blr_hws','blr.commons.blr_hwr','blr.commons.flow','blr.commons.fire'];
 function plSumHist(k){
   if(!k)return null;
   if(PLMODE==='demo'){const h=PLHIST.slice(-240);return h.map(r=>r[k]).filter(v=>v!=null&&!isNaN(v))}
@@ -154,14 +170,15 @@ function plSumRowHtml(r){
 }
 /* tap a row: open its trend */
 const PLS_TREND={lchwt:'chw',chws:'chw',chwr:'chw',chw_gpm:'chw',fla_pct:'motor',ecwt:'cw',lcwt:'cw',oa_wb:'cw',tower_hz:'tower',hws:'hw',hwr:'hw',hw_gpm:'hw',walkin_temp:'walkin'};
-function plSumTap(k){if(!k||!PLS_TREND[k])return;PLTREND=PLS_TREND[k];PLVIEW='trends';plBuilt='';drawPlant()}
+function plSumTap(k){if(k&&k.startsWith('blr.commons.')){PLVIEW='boilers';plBuilt='';drawPlant();return}if(!k||!PLS_TREND[k])return;PLTREND=PLS_TREND[k];PLVIEW='trends';plBuilt='';drawPlant()}
 
 /* ---------- refresh ---------- */
 function plSumRefresh(){
   if(!$('psR-chw'))return;
   const V=plView(),A=plAlarms(),R=plSumRows(V),C=plSumChips(V);
   if(typeof plMapRefresh==='function')plMapRefresh(V,A);
-  ['chw','cw','hw','oth'].forEach(id=>{
+  ['chw','cw','hw','com','oth'].forEach(id=>{
+    if(!$('psR-'+id))return;
     $('psR-'+id).innerHTML=R[id].map(plSumRowHtml).join('');
     $('psC-'+id).innerHTML=C[id].map(c=>'<span class="pschip'+(c.cls?' '+c.cls:'')+'">'+esc(c.t)+'</span>').join('');
   });

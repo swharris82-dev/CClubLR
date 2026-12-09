@@ -777,7 +777,7 @@ function mountEq(host,id,big){
   const get=S.eq(id), s0=get(); if(!s0) return null;
   const k=s0.e.kind;
   const v=new View(host,{key:'eq.'+id+(big?'.b':''),big,state:get,az:k==='ef'?-.55:-.62,el:k==='ef'?.3:.4,fov:big?32:28,margin:big?1.0:.97});
-  const B={fcu:buildFcu,ef:buildEf,zone:buildZone}[k]||buildWalkin;
+  const B={fcu:buildFcu,ef:buildEf,zone:buildZone,raypak:buildRaypak,ref:buildWalkin}[k]||buildWalkin;
   v.update=B(v,s0,big)||(()=>{}); v.finish(); return v;
 }
 function buildFcu(v,s0,big){
@@ -907,6 +907,31 @@ function buildWalkin(v,s0,big){
 }
 
 /* ----- boilers (shared by the plant and the boiler rooms) ----- */
+/* Commons Raypak (Mech 101): one boiler, its pump and the loop to the building */
+function buildRaypak(v,s0,big){
+  const MT=mats(), root=v.root;
+  plinth(v,6.4,3.4);
+  const B=boilerUnit(v,root,{x:-1.7,z:-.3,w:1.1,h:1.5,d:.95,flueH:1.0,label:true});
+  const pp=pump(root,{col:MT.green}); pp.g.position.set(.6,0,.9); pp.g.rotation.y=Math.PI; pp.g.scale.setScalar(.55);
+  const sup=pipeRun(root,[[-1.3,1.6,.05],[-1.3,2.2,.05],[2.9,2.2,.05]],.08,0xe2603a);
+  const ret=pipeRun(root,[[2.9,.34,.9],[1.16,.34,.9]],.08,0x7fb2e6);
+  const dis=pipeRun(root,[[.92,.72,.87],[.92,1.0,.87],[-.6,1.0,.87],[-.6,.55,.87],[-.6,.55,-.3],[-1.15,.55,-.3]],.08,0x7fb2e6,{noFlange:true});
+  const st=p=>v.stream(root,[p.line],Math.max(10,Math.round(p.len*7)),{w:p.r*1.15,len:p.r*3.6,jit:p.r*.45});
+  const Fs=st(sup), Fr=st(ret), Fd=st(dis);
+  const ls=v.label('',[2.3,2.6,.05],'sm hot',null,root), lr=v.label('',[2.3,.85,.9],'sm',null,root), lp=v.label('',[.9,1.45,.9],'sm',null,root);
+  if(!big){ ls.hide=lr.hide=lp.hide=true; }
+  const tmp=new THREE.Color();
+  return (s,dt,t)=>{ const x=s.x, fire=num(x.fire), err=num(x.err), flow=num(x.flow), lock=err!=null&&err>=1&&!(fire>2);
+    const pon=num(x.pump)!=null?num(x.pump)>=1:flow!=null?flow>1:fire>2;
+    B.set(fire,lock,lock?'ERR '+Math.round(err):'RAYPAK',t);
+    const hot=num(x.blr_hws)!=null?num(x.blr_hws):num(x.sys_supply), cold=num(x.blr_hwr)!=null?num(x.blr_hwr):num(x.bldg_return);
+    const go=(p,f,tt)=>{ p.set(tcol(tt,tmp),pon); f.on=pon; f.speed=2; f.color=(a,b,u,c)=>tcol(tt,c); };
+    go(sup,Fs,hot); go(ret,Fr,cold); go(dis,Fd,cold);
+    pp.spin.rotation.x+=pon?dt*30:0; pp.led.set(0x4ee08f,pon);
+    v.setLabel(ls,'To Commons<b>'+f1(num(x.sys_supply)!=null?num(x.sys_supply):hot)+'°</b>'+(x.sys_sp!=null?'target '+f0(num(x.sys_sp))+'°':''),'sm hot');
+    v.setLabel(lr,'From Commons<b>'+f1(num(x.bldg_return)!=null?num(x.bldg_return):cold)+'°</b>','sm');
+    v.setLabel(lp,'Boiler pump<b>'+(x.pump==null&&flow==null?'--':pon?'ON':'OFF')+'</b>'+(flow!=null?f1(flow)+' gpm':''),'sm '+(pon?'ok':'')); };
+}
 function boilerUnit(v,p,o){
   const MT=mats(), g=grp(p,o.x,0,o.z), w=o.w||1.2, h=o.h||1.75, d=o.d||1.0, cab=MT.boiler.clone();
   add(g,box(w+.1,.1,d+.1,MT.dark),0,.05,0);

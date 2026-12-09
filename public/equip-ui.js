@@ -59,6 +59,9 @@ function eqSimStep(s){
     }else if(e.kind==='zone'){
       if(t==='Z-5-1') v={occ:1,space_sp:68,space:71+plR(.2),sat:90+plR(.4),damper:0,htg:0,clg:100};
       else v={occ:1,space_sp:72,space:71+plR(.2),sat:77.9+plR(.4),damper:58,htg:17,clg:0};
+    }else if(e.kind==='raypak'){
+      // same demo numbers as the Heating boilers page
+      v=typeof blrSim==='function'?Object.assign({},blrSim().commons):{};
     }
     u.vals=v;
     const h=EQHIST[e.id]=EQHIST[e.id]||[]; h.push(Object.assign({t:s.t},v)); if(h.length>480) h.shift();
@@ -111,6 +114,10 @@ function eqState(e,A){
   if(!e.ts) return 'none';
   const x=e.v;
   if(e.kind==='ref') return 'run';
+  if(e.kind==='raypak'){ const f=x.fire==null?null:+x.fire, er=x.err==null?null:+x.err;
+    if(er!=null&&er>=1&&!(f>2)) return 'bad';
+    if(f!=null) return f>2?'run':'off';
+    return x.pump==null?'run':(+x.pump>=1?'run':'off'); }
   if(e.kind==='ef'||e.kind==='fcu') return eqFanOn(e)?'run':(x.status==null&&x.cmd==null&&x.fan_status==null&&x.fan_cmd==null&&e.kind==='ef')?'none':'off';
   return 'run';
 }
@@ -149,6 +156,7 @@ function eqTempCol(t,lo,hi){ if(t==null) return '#6b7d95'; const k=plClamp((t-lo
 function eqSvg(e,big){
   const id=(big?'b':'c')+'-'+e.id.replace(/[^\w]/g,'_'), x=e.v||{};
   let s='<svg viewBox="0 0 260 110" aria-hidden="true">'+EQG;
+  if(e.kind==='raypak') return s+eqRaypakSvg(x)+'</svg>';
   if(e.kind==='fcu'){
     const on=eqFanOn(e), cw=(x.chw_vlv||0)/100, hw=(x.hw_vlv||0)/100;
     // return grille, cabinet
@@ -211,11 +219,55 @@ function eqSvg(e,big){
   }
   return s+'</svg>';
 }
+/* Commons Raypak: boiler with flame, boiler pump and the loop to the building */
+function eqRaypakSvg(x){
+  const n=v=>v==null||v===''||isNaN(+v)?null:+v, T=v=>v==null?'--':Math.round(v)+'°';
+  const fire=n(x.fire), err=n(x.err), flow=n(x.flow);
+  const bad=err!=null&&err>=1&&!(fire>2), on=fire!=null&&fire>2&&!bad;
+  const pumpOn=n(x.pump)!=null?n(x.pump)>=1:flow!=null?flow>1:on;
+  const outT=n(x.blr_hws)!=null?n(x.blr_hws):n(x.sys_supply), inT=n(x.blr_hwr)!=null?n(x.blr_hwr):n(x.bldg_return);
+  const pipe=(d,col)=>'<path d="'+d+'" fill="none" stroke="#071226" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>'+
+    '<path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>'+
+    '<path class="blr-flow'+(pumpOn?'':' stop')+'" d="'+d+'" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>';
+  let s='';
+  // flue and steam
+  s+='<rect x="36" y="2" width="12" height="18" fill="#7d8b9c"/>';
+  if(on) s+=[0,1,2].map(i=>'<circle class="blr-steam" style="animation-delay:'+(i*.8)+'s" cx="42" cy="2" r="5" fill="#c7d3e0"/>').join('');
+  // pipes: supply out the top, return through the boiler pump
+  s+=pipe('M80 34 L194 34',eqTempCol(outT,90,150));
+  s+=pipe('M194 88 L80 88',eqTempCol(inT,90,150));
+  // cabinet
+  s+='<rect x="10" y="18" width="72" height="86" rx="7" fill="url(#eqMetal)" stroke="'+(bad?'#ff5a47':'#5d7aa3')+'" stroke-width="'+(bad?2.5:1)+'"/>';
+  s+='<rect x="16" y="24" width="60" height="15" rx="3" fill="#071226"/>';
+  s+='<text x="46" y="35" text-anchor="middle" font-size="8.5" font-weight="800" fill="'+(bad?'#ff6b5a':on?'#ffcf8a':'#7CFF8E')+'">'+(bad?'ERROR '+Math.round(err):on?'FIRING '+Math.round(fire)+'%':fire==null&&x.sys_supply==null?'NO DATA':'STANDBY')+'</text>';
+  s+='<rect x="22" y="46" width="48" height="38" rx="5" fill="#120a05" stroke="#55657a" stroke-width="2"/>';
+  if(on){ const k=Math.max(.45,Math.min(1,fire/100));
+    s+='<g transform="translate(46,82) scale('+k.toFixed(2)+')"><path class="pl-flame" d="M-14 0 C-16 -14 -6 -18 -8 -30 C0 -22 6 -18 4 -8 C8 -12 10 -16 12 -22 C16 -12 16 -4 14 0Z" fill="#ff8a2a"/>'+
+      '<path class="pl-flame pl-flame2" d="M-8 0 C-9 -9 -2 -12 -3 -20 C3 -14 6 -10 5 -4 C7 -6 8 -9 9 -12 C11 -6 10 -2 8 0Z" fill="#ffd25e"/></g>'; }
+  s+='<text x="40" y="98" text-anchor="middle" font-size="8" font-weight="700" fill="#cfe0f5">RAYPAK</text>';
+  s+='<circle cx="72" cy="95" r="3.5" fill="'+(bad?'#ff5a47':on?'#ffb347':'#4ee08f')+'"/>';
+  // pipe temps
+  s+='<text x="138" y="27" text-anchor="middle" font-size="9" fill="#ffd2bf">outlet '+T(outT)+'</text>';
+  s+='<text x="164" y="81" text-anchor="middle" font-size="9" fill="#bfe0ff">inlet '+T(inT)+'</text>';
+  // boiler pump
+  s+='<circle cx="118" cy="88" r="10" fill="'+(pumpOn?'#1F7A56':'#4a5a70')+'" stroke="#0b1a33" stroke-width="2"/>';
+  s+='<g class="eq-wheel'+(pumpOn?'':' stop')+'"><line x1="111" y1="88" x2="125" y2="88" stroke="#e6f4ff" stroke-width="2"/><line x1="118" y1="81" x2="118" y2="95" stroke="#e6f4ff" stroke-width="2"/></g>';
+  s+='<text x="118" y="108" text-anchor="middle" font-size="8.5" fill="#a9bdd6">pump '+(x.pump==null?'--':pumpOn?'ON':'OFF')+(flow!=null?' · '+(Math.round(flow*10)/10)+' gpm':'')+'</text>';
+  // the building loop
+  s+='<rect x="194" y="14" width="60" height="90" rx="6" fill="#18325a" stroke="#5d7aa3"/>';
+  s+='<text x="224" y="28" text-anchor="middle" font-size="8.5" fill="#a9bdd6">COMMONS</text>';
+  s+='<text x="224" y="52" text-anchor="middle" font-size="19" font-weight="800" fill="#fff">'+T(n(x.sys_supply))+'</text>';
+  s+='<text x="224" y="64" text-anchor="middle" font-size="8.5" fill="#a9bdd6">'+(x.sys_sp==null?'system supply':'target '+T(n(x.sys_sp)))+'</text>';
+  s+='<text x="224" y="80" text-anchor="middle" font-size="8.5" fill="#ffd2bf">to bldg '+T(n(x.bldg_supply))+'</text>';
+  s+='<text x="224" y="94" text-anchor="middle" font-size="8.5" fill="#bfe0ff">from '+T(n(x.bldg_return))+'</text>';
+  return s;
+}
 function eqReadout(e){
   const x=e.v||{}, T=v=>v==null?'--':plF(v,0)+'°', P=v=>v==null?'--':Math.round(v)+'%';
   if(e.kind==='fcu') return [['Space',x.space!=null&&(x.space<10||x.space>120)?'BAD':T(x.space)],['Setpoint',T(x.space_sp)],['Fan',x.fan_status==null?'--':x.fan_status?'ON':x.fan_cmd?'FAIL':'OFF']];
   if(e.kind==='ef') return [['Command',x.cmd==null?'--':x.cmd?'ON':'OFF'],['Status',x.status==null?'--':x.status?'RUNNING':'OFF'],x.temp!=null?['Room',T(x.temp)]:['BAS device',e.dev==null?'by name':String(e.dev)]];
   if(e.kind==='ref') return [['Box',T(x.temp)],['Limit',e.hi?e.hi+'°':'--'],['Setpoint',T(x.sp)]];
+  if(e.kind==='raypak') return [['Supply',T(x.sys_supply)],['Firing',P(x.fire)],['Error',x.err==null?'--':+x.err>=1?String(Math.round(x.err)):'none']];
   return [['Space',T(x.space)],['Supply',T(x.sat)],['Damper',P(x.damper)]];
 }
 const EQ_ST={bad:'ALARM',warn:'CHECK',run:'RUNNING',off:'OFF',none:'NO DATA'};
@@ -290,7 +342,7 @@ function eqDetRefresh(A){
   const mine=A.filter(a=>String(a.rule||'').startsWith(e.id+'.'));
   $('eqDetAlm').innerHTML=mine.length?mine.map(r=>'<div class="plalm '+(r.level==='critical'?'':'pl-warn')+'"><h4>'+esc(r.title)+'</h4><p>'+esc(r.detail)+'</p><ul>'+(plEqChecks(r.rule)||[]).map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul></div>').join(''):'<div class="dim" style="font-size:14px">No alarms.</div>';
   const roles=eqRoles(e.kind), x=e.v;
-  $('eqDetTiles').innerHTML=roles.map(([k,l,u])=>{ const v=x[k]; let t=v==null?'?':(/^(occ|fan_cmd|fan_status|cmd|status)$/.test(k)?(v?'ON':'OFF'):plF(v,u==='%'?0:1)); return plTile(l,t,u&&v!=null&&!/^(occ|fan_cmd|fan_status|cmd|status)$/.test(k)?u:''); }).join('');
+  $('eqDetTiles').innerHTML=roles.map(([k,l,u])=>{ const v=x[k]; const onoff=/^(occ|fan_cmd|fan_status|cmd|status|pump)$/.test(k); let t=v==null?'?':(onoff?(+v>=1?'ON':'OFF'):k==='err'?(+v>=1?String(Math.round(v)):'none'):plF(v,u==='%'?0:1)); return plTile(l,t,u&&v!=null&&!onoff?u:''); }).join('');
   if(PLMODE==='demo') eqChart();
 }
 async function eqPts(id){
@@ -315,7 +367,7 @@ async function eqChart(){
   const svg=$('eqChart'); if(!svg) return;
   const e=eqList().find(x=>x.id===EQSEL); if(!e) return;
   const S=({fcu:[['space','Space','#17325C'],['sat','Supply','#3d8fd6'],['space_sp','Setpoint','#9aa3ad']],ef:[['status','Status (on=1)','#1F7A56'],['temp','Room','#e2603a']],
-    ref:[['temp','Box','#3d8fd6']],zone:[['space','Space','#17325C'],['sat','Supply','#e2603a'],['space_sp','Setpoint','#9aa3ad']]})[e.kind]||[['space','Space','#17325C']];
+    ref:[['temp','Box','#3d8fd6']],raypak:[['sys_supply','System supply','#e2603a'],['bldg_return','From building','#3d8fd6'],['sys_sp','Target','#9aa3ad']],zone:[['space','Space','#17325C'],['sat','Supply','#e2603a'],['space_sp','Setpoint','#9aa3ad']]})[e.kind]||[['space','Space','#17325C']];
   $('eqLeg').innerHTML=S.map(([,n,c])=>'<span><i style="background:'+c+'"></i>'+n+'</span>').join('');
   const TD=await plTrendData(S.map(([k])=>[k,e.id+'.'+k]),EQHIST[e.id],v=>v>-100);
   if(!$('eqChart')) return;
