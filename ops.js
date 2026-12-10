@@ -579,16 +579,28 @@ async function sendPush(title, body, opt, kind, ref) {
       const h = { 'Content-Type': 'text/plain; charset=utf-8', Title: asciiHeader(title), Priority: pri };
       if (opt.tags) h.Tags = asciiHeader(opt.tags);
       if (click) h.Click = click;
+      // ntfy action buttons, e.g. Acknowledge (POST to a signed link).
+      if (opt.actions && opt.actions.length) h.Actions = opt.actions.map(a => `${a.type || 'http'}, ${asciiHeader(a.label).replace(/[,;]/g, ' ')}, ${a.url}${a.method ? ', method=' + a.method : ''}${a.clear ? ', clear=true' : ''}`).join('; ');
       if (process.env.NTFY_TOKEN) h.Authorization = 'Bearer ' + process.env.NTFY_TOKEN;
       r = await fetch(server + '/' + encodeURIComponent(process.env.NTFY_TOPIC), { method: 'POST', headers: h, body: String(body || '').slice(0, 3000) });
     } else {
       const map = { urgent: 1, high: 1, default: 0, low: -1 };
       const form = new URLSearchParams({ token: process.env.PUSHOVER_TOKEN, user: process.env.PUSHOVER_USER,
         title: String(title).slice(0, 250), message: String(body || title).slice(0, 1000), priority: String(map[pri] == null ? 0 : map[pri]) });
-      if (click) form.set('url', click);
+      // Emergency priority: Pushover itself repeats the alert every `retry`
+      // seconds until someone taps Acknowledge, then calls us back.
+      if (opt.emergency && String(process.env.PUSHOVER_EMERGENCY || 'true').toLowerCase() !== 'false') {
+        form.set('priority', '2');
+        form.set('retry', String(Math.max(30, parseInt(process.env.PUSHOVER_RETRY_SEC || '120', 10))));
+        form.set('expire', String(Math.min(10800, Math.max(60, parseInt(process.env.PUSHOVER_EXPIRE_SEC || '10800', 10)))));
+        if (opt.callback) form.set('callback', opt.callback);
+        if (process.env.PUSHOVER_SOUND_EMERGENCY) form.set('sound', process.env.PUSHOVER_SOUND_EMERGENCY);
+      }
+      if (click) { form.set('url', click); form.set('url_title', 'Open in Clubhouse IQ'); }
       r = await fetch('https://api.pushover.net/1/messages.json', { method: 'POST', body: form });
     }
     if (!r.ok) throw new Error((await r.text()).slice(0, 200));
+    if (svc === 'pushover' && opt.onReceipt) { try { const j = await r.clone().json(); if (j.receipt) opt.onReceipt(j.receipt); } catch (e) { /* no receipt */ } }
     logSend(kind, ref, 'push', svc, title, true);
     return true;
   } catch (e) { logSend(kind, ref, 'push', svc, title, false, e.message); return false; }
@@ -651,17 +663,28 @@ async function announceAssignment(w, name) {
 async function announceAlarms() {
   let n;
   try { n = require('./plant').alarmNotices(); } catch (e) { return; }
-  for (const a of n.opened) {
+  const wd = require('./watchdog');
+  const send = async (a, repeat) => {
     const crit = a.level === 'critical';
-    const title = `${crit ? 'ALARM' : 'Alarm'}: ${a.title}`;
-    const body = [a.equipment, a.detail].filter(Boolean).join('. ');
-    await sendPush(title, body, { priority: crit ? 'urgent' : 'high', tags: crit ? 'rotating_light' : 'warning', click: appUrl() ? appUrl() + '/#plant' : '' }, 'alarm', a.id);
-    const sms = `${title}${a.detail ? '. ' + a.detail : ''}${appUrl() ? ' ' + appUrl() : ''}`;
+    const title = `${repeat ? 'STILL ' : ''}${crit || repeat ? 'ALARM' : 'Alarm'}: ${a.title}`;
+    const mins = Math.max(1, Math.round((Date.now() - Date.parse(a.started_at)) / 60000));
+    const ackUrl = wd.ackLink(appUrl(), a.id);
+    const body = [a.equipment, a.detail, repeat ? `Open ${mins} min, not acknowledged yet (repeat ${a.nag_count}).` : '', ackUrl ? 'Acknowledge to stop repeats.' : 'Acknowledge it in the app to stop repeats.'].filter(Boolean).map(t => String(t).trim().replace(/\.+$/, '')).join('. ') + '.';
+    await sendPush(title, body, {
+      priority: crit || repeat ? 'urgent' : 'high', tags: crit ? 'rotating_light' : 'warning', click: appUrl() ? appUrl() + '/#plant' : '',
+      actions: ackUrl ? [{ label: 'Acknowledge', url: appUrl() + '/api/public/alarm-ack/' + a.id + '?t=' + wd.ackToken(a.id), method: 'POST', clear: true }] : null,
+      emergency: !repeat, callback: wd.pushoverCallback(appUrl()),
+      onReceipt: rc => db.prepare('UPDATE plant_alarms SET po_receipt=? WHERE id=?').run(rc, a.id)
+    }, repeat ? 'alarm-repeat' : 'alarm', a.id);
+    const sms = `${title}${a.detail ? '. ' + a.detail : ''}${ackUrl ? ' Ack: ' + ackUrl : appUrl() ? ' ' + appUrl() : ''}`;
     for (const { u, p } of recipients('alarm')) {
-      if (p.sms && u.phone) await sendSms(u.phone, sms, 'alarm', a.id);
-      if (p.email) await sendEmail(u.email, title, emailShell(title, `<p><b>${escH(a.equipment || '')}</b></p><p>${escH(a.detail || '')}</p><p style="color:#4A5466">Started ${escH(a.started_at)}</p>`), sms, 'alarm', a.id);
+      if (p.sms && u.phone) await sendSms(u.phone, sms, repeat ? 'alarm-repeat' : 'alarm', a.id);
+      if (p.email && !repeat) await sendEmail(u.email, title, emailShell(title, `<p><b>${escH(a.equipment || '')}</b></p><p>${escH(a.detail || '')}</p><p style="color:#4A5466">Started ${escH(a.started_at)}</p>` +
+        (ackUrl ? `<p><a href="${escH(ackUrl)}">Acknowledge this alarm</a> to stop the repeat alerts.</p>` : '')), sms, 'alarm', a.id);
     }
-  }
+  };
+  for (const a of n.opened) await send(a, false);
+  for (const a of n.nags || []) await send(a, true);
   if (String(process.env.ALARM_CLEAR_NOTICE || 'true').toLowerCase() !== 'false') {
     for (const a of n.cleared) {
       const mins = Math.max(1, Math.round((Date.parse(a.cleared_at) - Date.parse(a.started_at)) / 60000));

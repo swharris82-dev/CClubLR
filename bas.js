@@ -421,7 +421,7 @@ function mount(app, auth, { keyOk, evaluate, prune }) {
 
   app.post('/api/plant/bas', (req, res) => {
     if (!keyOk(req)) return res.status(401).json({ error: 'Bad or missing plant key' });
-    try { const r = ingest(req.body || {}); evaluate(); prune(); res.json(Object.assign({ ok: true }, r)); }
+    try { const r = ingest(req.body || {}); require('./watchdog').seen('scanner'); evaluate(); prune(); res.json(Object.assign({ ok: true }, r)); }
     catch (e) { res.status(400).json({ error: e.message }); }
   });
   app.get('/api/plant/bas', auth, (req, res) => {

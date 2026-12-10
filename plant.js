@@ -88,6 +88,7 @@ const AHU_PTS = [
 const AHU_KEYS = new Set();
 AHUS.forEach(a => AHU_PTS.forEach(p => AHU_KEYS.add(`ahu.${a.dev}.${p.key}`)));
 const bas = require('./bas');
+const watchdog = require('./watchdog');
 const validKey = k => KEYS.has(k) || AHU_KEYS.has(k) || bas.validKey(k);
 
 // Same rules run in the browser demo (public/plant-ui.js plAhuRules).
@@ -172,6 +173,7 @@ if (!db.prepare('SELECT 1 FROM plant_latest LIMIT 1').get()) {
   if (!have.includes('notified')) db.exec('ALTER TABLE plant_alarms ADD COLUMN notified INTEGER DEFAULT 0');
   if (!have.includes('clear_alerted_at')) db.exec('ALTER TABLE plant_alarms ADD COLUMN clear_alerted_at TEXT');
 }
+watchdog.ensureColumns();
 
 /* ---------------- helpers ---------------- */
 const iso = d => (d || new Date()).toISOString();
@@ -221,6 +223,26 @@ const RULES = [
     test: x => x.staleMin != null && x.staleMin > STALE_MIN ? { title: 'No plant data from the gateway', detail: `Last reading ${Math.round(x.staleMin)} minutes ago. Check the gateway box and the BAS network.` } : null }
 ];
 
+/* Some rules (the Guideline 36 air handler checks) only become alarms once
+   the fault has held for a while, so a damper or valve moving through a
+   change does not raise one. h.persist = minutes. Kept in memory; a restart
+   starts the clock over, which only delays an alarm, never loses one. */
+const pendingSince = new Map();
+function persistFilter(hits) {
+  const now = Date.now(), live = new Set();
+  const out = hits.filter(h => {
+    if (!h.persist) return true;
+    live.add(h.id);
+    if (!pendingSince.has(h.id)) pendingSince.set(h.id, now);
+    const t0 = pendingSince.get(h.id);
+    if (now - t0 < h.persist * 60000) return false;
+    h.since = iso(new Date(t0));
+    return true;
+  });
+  for (const k of [...pendingSince.keys()]) if (!live.has(k)) pendingSince.delete(k);
+  return out;
+}
+
 function evaluate() {
   const v = latest();
   const x = {};
@@ -238,14 +260,23 @@ function evaluate() {
     if (ts && (Date.now() - Date.parse(ts)) < STALE_MIN * 60000) hits.push(...ahuHits(a, ax, x));
   }
   hits.push(...bas.hits(v));
-  for (const h of hits) {
+  try { hits.push(...watchdog.hits(x)); } catch (e) { console.log('Watchdog check failed: ' + e.message); }
+  try { hits.push(...require('./faults').ahuChecks(v, AHUS, ahuValues, x)); } catch (e) { console.log('AHU fault checks failed: ' + e.message); }
+  const confirmed = persistFilter(hits);
+  for (const h of confirmed) {
     const cur = open.find(a => a.rule === h.id);
-    if (!cur) db.prepare(`INSERT INTO plant_alarms (rule, level, equipment, title, detail, fault, started_at) VALUES (?,?,?,?,?,?,?)`)
-      .run(h.id, h.level, h.eq, h.title, h.detail, h.fault || '', now);
+    if (!cur) {
+      const info = db.prepare(`INSERT INTO plant_alarms (rule, level, equipment, title, detail, fault, started_at) VALUES (?,?,?,?,?,?,?)`)
+        .run(h.id, h.level, h.eq, h.title, h.detail, h.fault || '', h.since || now);
+      try { watchdog.onOpened(db.prepare('SELECT * FROM plant_alarms WHERE id=?').get(info.lastInsertRowid)); } catch (e) { /* gap log is extra */ }
+    }
     else db.prepare('UPDATE plant_alarms SET detail=?, title=? WHERE id=?').run(h.detail, h.title, cur.id);
   }
   const hitIds = new Set(hits.map(h => h.id));
-  for (const cur of open) if (!hitIds.has(cur.rule)) db.prepare('UPDATE plant_alarms SET cleared_at=? WHERE id=?').run(now, cur.id);
+  for (const cur of open) if (!hitIds.has(cur.rule)) {
+    db.prepare('UPDATE plant_alarms SET cleared_at=? WHERE id=?').run(now, cur.id);
+    try { watchdog.onCleared(cur, now); } catch (e) { /* gap log is extra */ }
+  }
   return x;
 }
 
@@ -282,13 +313,18 @@ function status() {
     ahus: AHUS.map(a => { const { x, ts } = ahuValues(v, a); return Object.assign({}, a, { values: x, ts: ts || null }); }),
     starts_1h: startsSince(iso(new Date(Date.now() - 3600e3))),
     starts_2h: startsSince(iso(new Date(Date.now() - 2 * 3600e3))),
-    alarms: db.prepare('SELECT * FROM plant_alarms WHERE cleared_at IS NULL ORDER BY level, started_at DESC').all(),
-    history: db.prepare('SELECT * FROM plant_alarms ORDER BY started_at DESC LIMIT 40').all()
+    alarms: require('./faults').rank(db.prepare('SELECT * FROM plant_alarms WHERE cleared_at IS NULL ORDER BY level, started_at DESC').all().map(stripPrivate)),
+    history: db.prepare('SELECT * FROM plant_alarms ORDER BY started_at DESC LIMIT 40').all().map(stripPrivate),
+    gaps: watchdog.gaps(15),
+    feeds: (() => { const ls = watchdog.lastSeen(); return Object.entries(watchdog.FEEDS).map(([k, f]) => ({ source: k, label: f.label, last_at: ls[k] || null })); })()
   };
 }
 
+const stripPrivate = a => { const o = Object.assign({}, a); delete o.po_receipt; return o; };
+
 /* ---------------- routes ---------------- */
 function mount(app, auth) {
+  watchdog.mount(app);
   bas.mount(app, auth, { keyOk, evaluate, prune });
   require('./controls').mount(app, auth, keyOk);
   // Gateway feed. Not behind staff login: uses the plant key instead.
@@ -310,6 +346,7 @@ function mount(app, auth) {
         n++;
       }
     })();
+    watchdog.seen('gateway');
     evaluate(); prune();
     res.json({ ok: true, stored: n, skipped: skipped.filter(Boolean) });
   });
@@ -344,7 +381,7 @@ function mount(app, auth) {
     if (req.user.role === 'staff' || req.user.role === 'viewer') return res.status(403).json({ error: 'Your role can view alarms but not change them' });
     const a = db.prepare('SELECT id FROM plant_alarms WHERE id=?').get(req.params.id);
     if (!a) return res.status(404).json({ error: 'Alarm not found' });
-    db.prepare('UPDATE plant_alarms SET acked_by=?, acked_at=? WHERE id=?').run(req.user.name, iso(), a.id);
+    watchdog.ack(a.id, req.user.name);
     res.json(status());
   });
 
@@ -366,7 +403,7 @@ function mount(app, auth) {
                     clears and comes back (default 60)
    Boiler alarms, the Raypak error and the gateway going quiet page even
    though some are "warn", because each means heat or monitoring is lost. */
-const ALWAYS = /(^stale$|b\d+alarm$|\.err$|^boiler$|^walkin$)/;
+const ALWAYS = /(^stale$|^wd\.(gateway|scanner|control)$|b\d+alarm$|\.err$|^boiler$|^walkin$)/;
 function alarmNotices() {
   const levels = String(process.env.ALARM_LEVELS || 'critical').split(',').map(s => s.trim()).filter(Boolean);
   const delay = Math.max(0, parseFloat(process.env.ALARM_DELAY_MIN || '3')) * 60000;
@@ -385,12 +422,31 @@ function alarmNotices() {
     mark.run(iso(), 1, a.id);
     opened.push(a);
   }
+  // Repeat until someone acknowledges. Alarms that paged and are still open
+  // and unacknowledged go out again every ALARM_NAG_MIN (default 15) minutes
+  // for the first hour, then every hour. ALARM_NAG_MIN=0 turns repeats off.
+  // A Pushover emergency alert repeats on the phone by itself, so those are
+  // skipped here while the receipt is live.
+  const nagMin = Math.max(0, parseFloat(process.env.ALARM_NAG_MIN || '15'));
+  const nags = [];
+  if (nagMin > 0) {
+    for (const a of db.prepare(`SELECT * FROM plant_alarms WHERE notified=1 AND cleared_at IS NULL AND acked_at IS NULL`).all()) {
+      // Pushover repeats an emergency alert itself until it expires (3 hours by default).
+      const poExp = Math.min(10800, Math.max(60, parseInt(process.env.PUSHOVER_EXPIRE_SEC || '10800', 10))) * 1000;
+      if (a.po_receipt && now - Date.parse(a.alerted_at) < poExp) continue;
+      const step = (a.nag_count || 0) < 4 ? nagMin : Math.max(60, nagMin);
+      const last = a.last_nag_at || a.alerted_at;
+      if (last && now - Date.parse(last) < step * 60000) continue;
+      db.prepare('UPDATE plant_alarms SET nag_count=COALESCE(nag_count,0)+1, last_nag_at=? WHERE id=?').run(iso(), a.id);
+      nags.push(Object.assign({}, a, { nag_count: (a.nag_count || 0) + 1 }));
+    }
+  }
   // "Back to normal" for alarms that paged.
   for (const a of db.prepare('SELECT * FROM plant_alarms WHERE notified=1 AND cleared_at IS NOT NULL AND clear_alerted_at IS NULL').all()) {
     db.prepare('UPDATE plant_alarms SET clear_alerted_at=? WHERE id=?').run(iso(), a.id);
     cleared.push(a);
   }
-  return { opened, cleared };
+  return { opened, cleared, nags };
 }
 
 /* Dashboard alert list hook (ops.js). */

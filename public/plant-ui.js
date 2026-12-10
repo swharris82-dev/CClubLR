@@ -731,8 +731,11 @@ function plAlarmCards(A){
   $('plAlmN').textContent=A.length?'· '+A.length:'';
   if(!A.length){$('plAlm').innerHTML='<div class="dim" style="font-size:14px">Nothing needs attention. The plant is running inside its limits.</div>';return}
   const wr=!(ME&&(ME.role==='viewer'||ME.role==='staff'));
-  const rk=a=>(a.level==='critical'?0:2)+(/\./.test(String(a.rule))?1:0);
+  /* The server ranks open alarms by what they cost the club (comfort, energy,
+     equipment risk) and sends a 0-10 score; use it when it is there. */
+  const rk=a=>a.score!=null?-a.score:(a.level==='critical'?0:2)+(/\./.test(String(a.rule))?1:0);
   A=A.slice().sort((a,b)=>rk(a)-rk(b));
+  const WHY={comfort:'members feel it',energy:'wasting energy',equipment:'equipment at risk'};
   const MAX=6,list=PLALM_ALL?A:A.slice(0,MAX);
   /* remember which rows are open so the 1-second demo refresh does not close them */
   $('plAlm').querySelectorAll('details.plalm').forEach(d=>{if(d.open)PLALM_OPEN.add(d.dataset.id);else PLALM_OPEN.delete(d.dataset.id)});
@@ -740,7 +743,7 @@ function plAlarmCards(A){
     const f=a.fault?PL_FAULTS.find(x=>x[0]===a.fault):null, checks=PL_CHECKS[a.rule]||(typeof plAhuChecks==='function'&&plAhuChecks(a.rule))||(typeof plEqChecks==='function'&&plEqChecks(a.rule))||(f?f[3]:[]);
     const id=String(a.id);
     return '<details class="plalm '+(a.level==='critical'?'':'pl-warn')+'" data-id="'+esc(id)+'"'+(PLALM_OPEN.has(id)?' open':'')+'><summary><span class="sev"></span><span class="ti"><b>'+esc(a.title)+'</b>'+
-      '<div class="m">'+esc(a.equipment||'')+' · since '+esc(a.since||'')+(a.acked?' · acknowledged'+(a.acked_by?' by '+esc(a.acked_by):''):'')+(a.wo_id?' · work order #'+a.wo_id:'')+'</div></span><span class="chev">›</span></summary>'+
+      '<div class="m">'+(a.score!=null?'<span class="plscore" title="Comfort '+a.comfort+', energy '+a.energy+', equipment risk '+a.risk+' (0 to 10)">'+(+a.score).toFixed(1)+'</span> '+esc(WHY[a.main]||'')+(a.confirmed===false?' (just started)':'')+' · ':'')+esc(a.equipment||'')+' · since '+esc(a.since||'')+(a.acked?' · acknowledged'+(a.acked_by?' by '+esc(a.acked_by):''):'')+(a.wo_id?' · work order #'+a.wo_id:'')+'</div></span><span class="chev">›</span></summary>'+
       '<div class="bd"><p>'+esc(a.detail)+'</p>'+(f?'<p>'+esc(f[2])+'</p>':'')+(checks.length?'<ul>'+checks.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul>':'')+
       (wr?'<div class="acts">'+(a.acked?'':'<button class="btn-2" onclick="plAck(\''+id+'\')">Acknowledge</button>')+
         (a.wo_id?'':'<button class="btn" onclick="plWo(\''+id+'\')">Make work order</button>')+'</div>':'')+'</div></details>';
