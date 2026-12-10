@@ -147,6 +147,7 @@ require('./workorders')(app, auth);
 require('./pm2').mount(app, auth);
 require('./lifesafety').mount(app, auth);
 require('./plant').mount(app, auth);
+require('./alarmdetail').mount(app, auth, { runTriage: (req, o) => runTriage(req, o) });
 require('./weather').mount(app, auth);
 require('./manuals').mount(app, auth);
 require('./partslists').mount(app, auth);
@@ -412,6 +413,15 @@ function loopContext(unit) {
 app.post('/api/triage', auth, async (req, res) => {
   const { apt, report, error_code } = req.body || {};
   if (!report || !report.trim()) return res.status(400).json({ error: 'Describe the problem first' });
+  try { res.json({ triage: await runTriage(req, { apt, report, error_code }) }); }
+  catch (e) { res.status(e.kind === 'nokey' ? 503 : 502).json({ error: e.message }); }
+});
+
+/* The written diagnosis, shared by the Diagnose screen and a plant alarm's
+   Diagnose button (alarmdetail.js). extra is more context placed before the
+   report (the alarm, its readings, how often it has happened). label names
+   the equipment on the parts list when no equipment record matches. */
+async function runTriage(req, { apt, report, error_code, extra, label }) {
 
   const unit = apt ? unitFull(getOrCreateUnit(apt).id) : null;
   const systemType = unit ? unit.system_type : null;
@@ -455,6 +465,7 @@ Standard first move on this equipment: ${profile.firstMove}
 === END RULES ===
 ${mfrBlock}
 ${history}${siblings}${codeBlock}${require('./weather').promptLine()}${require('./manuals').promptBlock(unit)}${manualPdfBlock}
+${extra || ''}
 REPORT FROM STAFF, MEMBER, OR DISPATCH:
 "${report}"
 
@@ -480,7 +491,7 @@ Respond with ONLY a JSON object, no preamble and no markdown fences, in this exa
 
 In parts, list the replacement parts for the top causes plus any special tool. Use "likely" for the top cause's parts, "maybe" for the others, "tool" for tools, and "stock" for cheap shop stock like fuses. Never invent part numbers; give the spec to match from the nameplate instead. Rank 3-5 causes, highest odds first. Every cause must be plausible for THIS equipment type and THIS manufacturer. Do not offer diagnostics that do not apply to this equipment. If the history shows this is a repeat of a prior failure, say so plainly in history_flags. If the central plant status shows other plant equipment failing, weigh a plant-wide cause heavily and say so in systemic_flag.` + langs.aiNote(req);
 
-  try {
+  {
     let parsed;
     if (mfiles.length) {
       // With the manual PDFs first; if that fails (size, timeout, a service
@@ -495,12 +506,11 @@ In parts, list the replacement parts for the top causes plus any special tool. U
       const pl = require('./partslists');
       parsed.parts = pl.normalize(parsed);
       parsed.parts_list_id = pl.save(unit, report, parsed, req.user) || null;
+      if (parsed.parts_list_id && !unit && label) db.prepare("UPDATE dx_parts_lists SET apt=? WHERE id=? AND (apt IS NULL OR apt='')").run(String(label).slice(0, 60), parsed.parts_list_id);
     } catch (e) { console.error('parts list save failed:', e.message); }
-    res.json({ triage: parsed });
-  } catch (e) {
-    res.status(e.kind === 'nokey' ? 503 : 502).json({ error: e.message });
+    return parsed;
   }
-});
+}
 
 /* ================= AI STATUS ================= */
 

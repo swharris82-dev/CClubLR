@@ -33,6 +33,7 @@ let plTick=null, plPoll=null, plBuilt='';
   '.plfault ul{font-size:14px;padding-left:20px}.plk{font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;margin-left:6px;white-space:nowrap}'+
   '.plk.cyc{background:#FBF1DC;color:#8A5A00}.plk.saf{background:#FBEBE9;color:var(--rose)}'+
   '.pllog{font-size:13.5px}.pllog div{padding:6px 0;border-top:1px solid var(--edge)}.pllog div:first-child{border-top:0}'+
+  '.pllog .pllink{cursor:pointer;position:relative;padding-right:24px;border-radius:6px}.pllog .pllink:hover,.pllog .pllink:focus{background:var(--deep);outline:none}.pllog .pllink .chev{position:absolute;right:6px;top:5px;color:var(--ice);font-weight:800}'+
   '.plpts{width:100%;border-collapse:collapse;font-size:13.5px}.plpts td,.plpts th{padding:6px 4px;border-top:1px solid var(--edge);text-align:left}.plpts td.n{text-align:right;white-space:nowrap}'+
   '.plcode{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--deep);border:1px solid var(--edge);border-radius:8px;padding:10px;overflow-x:auto;white-space:pre}'+
   /* drawing */
@@ -278,7 +279,8 @@ function plStep(warm){
 }
 function plTrip(m){PLSIM.run=false;PLSIM.fault=m;plDemoLog('Chiller tripped: '+m)}
 function plStart(){const s=PLSIM;if(s.fault)plDemoLog('Chiller restarted after '+s.fault.toLowerCase());s.run=true;s.fault='';s.starts.push(s.t);s.starts=s.starts.filter(x=>x>s.t-240);s.ar=30}
-function plDemoLog(m){if(!PLSIM)return;PLDEMO_LOG.unshift({t:plClock(PLSIM.t),m});PLDEMO_LOG=PLDEMO_LOG.slice(0,60)}
+let PLDEMO_SEQ=0;
+function plDemoLog(m,a){if(!PLSIM)return;PLDEMO_LOG.unshift({t:plClock(PLSIM.t),m,a:a?Object.assign({},a):null,k:++PLDEMO_SEQ});PLDEMO_LOG=PLDEMO_LOG.slice(0,60)}
 
 /* One view model, from the simulation or from the server. */
 function plView(){
@@ -319,8 +321,8 @@ function plRules(V){
 }
 function plDemoAlarms(){
   const now=plRules(plView()),ids=new Set(now.map(a=>a.rule));
-  now.forEach(a=>{if(!PLDEMO_ALM[a.rule]){PLDEMO_ALM[a.rule]=Object.assign({id:'d-'+a.rule,started:plClock(PLSIM.t)},a);plDemoLog('Alarm: '+a.title)}else Object.assign(PLDEMO_ALM[a.rule],{detail:a.detail})});
-  Object.keys(PLDEMO_ALM).forEach(r=>{if(!ids.has(r)){plDemoLog('Cleared: '+PLDEMO_ALM[r].title);delete PLDEMO_ALM[r];PLDEMO_ACK.delete('d-'+r)}});
+  now.forEach(a=>{if(!PLDEMO_ALM[a.rule]){PLDEMO_ALM[a.rule]=Object.assign({id:'d-'+a.rule,started:plClock(PLSIM.t)},a);plDemoLog('Alarm: '+a.title,PLDEMO_ALM[a.rule])}else Object.assign(PLDEMO_ALM[a.rule],{detail:a.detail})});
+  Object.keys(PLDEMO_ALM).forEach(r=>{if(!ids.has(r)){PLDEMO_ALM[r].cleared=plClock(PLSIM.t);plDemoLog('Cleared: '+PLDEMO_ALM[r].title,PLDEMO_ALM[r]);delete PLDEMO_ALM[r];PLDEMO_ACK.delete('d-'+r)}});
 }
 function plAlarms(){
   if(PLMODE==='demo')return Object.values(PLDEMO_ALM).map(a=>Object.assign({},a,{acked:PLDEMO_ACK.has(a.id),since:a.started}));
@@ -745,8 +747,9 @@ function plAlarmCards(A){
     return '<details class="plalm '+(a.level==='critical'?'':'pl-warn')+'" data-id="'+esc(id)+'"'+(PLALM_OPEN.has(id)?' open':'')+'><summary><span class="sev"></span><span class="ti"><b>'+esc(a.title)+'</b>'+
       '<div class="m">'+(a.score!=null?'<span class="plscore" title="Comfort '+a.comfort+', energy '+a.energy+', equipment risk '+a.risk+' (0 to 10)">'+(+a.score).toFixed(1)+'</span> '+esc(WHY[a.main]||'')+(a.confirmed===false?' (just started)':'')+' · ':'')+esc(a.equipment||'')+' · since '+esc(a.since||'')+(a.acked?' · acknowledged'+(a.acked_by?' by '+esc(a.acked_by):''):'')+(a.wo_id?' · work order #'+a.wo_id:'')+'</div></span><span class="chev">›</span></summary>'+
       '<div class="bd"><p>'+esc(a.detail)+'</p>'+(f?'<p>'+esc(f[2])+'</p>':'')+(checks.length?'<ul>'+checks.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul>':'')+
-      (wr?'<div class="acts">'+(a.acked?'':'<button class="btn-2" onclick="plAck(\''+id+'\')">Acknowledge</button>')+
-        (a.wo_id?'':'<button class="btn" onclick="plWo(\''+id+'\')">Make work order</button>')+'</div>':'')+'</div></details>';
+      '<div class="acts">'+(typeof alOpen==='function'?'<button class="btn-2" onclick="alOpen(\''+id+'\')">Details and diagnose</button>':'')+
+        (wr?(a.acked?'':'<button class="btn-2" onclick="plAck(\''+id+'\')">Acknowledge</button>')+
+        (a.wo_id?'':'<button class="btn" onclick="plWo(\''+id+'\')">Make work order</button>'):'')+'</div></div></details>';
   }).join('')+(A.length>MAX?'<button class="btn-2 psmore" onclick="PLALM_ALL=!PLALM_ALL;plRefresh()">'+(PLALM_ALL?'Show fewer':'Show all '+A.length)+'</button>':'');
 }
 function plTile(l,v,u,cls){return '<div class="pltile '+(cls?'pl-'+cls:'')+'"><div class="l">'+l+'</div><span class="v">'+v+'</span><span class="u">'+(u||'')+'</span></div>'}
@@ -795,11 +798,18 @@ function plTiles(V){
     }else if(sp)sp.innerHTML='';
   });
 }
+/* Alarm history. Each alarm row opens its details (alarm-ui.js): readings,
+   repeats, Diagnose, work order. Demo rows that are not alarms stay plain. */
 function plLog(){
   let rows;
-  if(PLMODE==='demo')rows=PLDEMO_LOG.map(l=>'<div><b>'+l.t+'</b> '+esc(l.m)+'</div>');
-  else rows=(PL.history||[]).map(a=>'<div><b>'+plTime(a.started_at)+'</b> '+esc(a.title)+(a.cleared_at?' <span class="dim">· cleared '+plTime(a.cleared_at)+'</span>':' <span style="color:var(--rose);font-weight:700">· active</span>')+'</div>');
-  $('plLog').innerHTML=rows.length?rows.slice(0,25).join(''):'<div class="dim">Nothing yet.</div>';
+  const go=k=>' class="pllink" role="button" tabindex="0" onclick="alOpen(\''+k+'\')" onkeydown="if(event.key===\'Enter\')alOpen(\''+k+'\')"';
+  const ok=typeof alOpen==='function';
+  if(PLMODE==='demo')rows=PLDEMO_LOG.map(l=>'<div'+(ok&&l.a?go('log-'+l.k):'')+'><b>'+l.t+'</b> '+esc(l.m)+(ok&&l.a?'<span class="chev">›</span>':'')+'</div>');
+  else rows=(PL.history||[]).map(a=>'<div'+(ok?go(a.id):'')+'><b>'+plTime(a.started_at)+'</b> '+esc(a.title)+(a.cleared_at?' <span class="dim">· cleared '+plTime(a.cleared_at)+'</span>':' <span style="color:var(--rose);font-weight:700">· active</span>')+
+    (a.wo_id?' <span class="dim">· WO #'+a.wo_id+'</span>':'')+(a.has_dx?' <span class="dim">· diagnosed</span>':'')+(ok?'<span class="chev">›</span>':'')+'</div>');
+  const el=$('plLog');if(!el)return;
+  const html=rows.length?rows.slice(0,25).join(''):'<div class="dim">Nothing yet.</div>';
+  if(el.dataset.h!==html){el.innerHTML=html;el.dataset.h=html}
 }
 async function plAck(id){
   if(String(id).startsWith('d-')){PLDEMO_ACK.add(id);plRefresh();return}

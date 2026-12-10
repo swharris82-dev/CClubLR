@@ -322,7 +322,7 @@ function status() {
   };
 }
 
-const stripPrivate = a => { const o = Object.assign({}, a); delete o.po_receipt; return o; };
+const stripPrivate = a => { const o = Object.assign({}, a); delete o.po_receipt; if (o.dx_json) o.has_dx = true; delete o.dx_json; return o; };
 
 /* ---------------- routes ---------------- */
 function mount(app, auth) {
@@ -393,6 +393,12 @@ function mount(app, auth) {
     const wo = parseInt((req.body || {}).wo_id, 10);
     if (!a || !wo) return res.status(400).json({ error: 'Alarm or work order missing' });
     db.prepare('UPDATE plant_alarms SET wo_id=? WHERE id=?').run(wo, a.id);
+    // A parts list from this alarm's diagnosis follows the work order.
+    try {
+      const r = db.prepare('SELECT dx_json FROM plant_alarms WHERE id=?').get(a.id);
+      const t = r && r.dx_json ? JSON.parse(r.dx_json) : null;
+      if (t && t.parts_list_id) db.prepare('UPDATE dx_parts_lists SET wo_id=? WHERE id=? AND wo_id IS NULL').run(wo, t.parts_list_id);
+    } catch (e) { /* the link is extra */ }
     res.json({ ok: true });
   });
 }

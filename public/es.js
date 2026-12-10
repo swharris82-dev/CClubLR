@@ -1652,4 +1652,13 @@ Object.assign(window.ES_DICT, {
 "Heat flow · estimates from flow and temperatures": "Flujo de calor · estimado con caudal y temperaturas"
 ,
 "about": "aprox.", "tons": "toneladas", "PHX-1 on": "PHX-1 encendido", "Language": "Idioma"
+,
+// ---- Plant alarm details (Dec 10)
+"Details and diagnose": "Detalles y diagnóstico", "Plant alarm": "Alarma de planta", "Active": "Activa", "Cleared": "Despejada",
+"Critical": "Crítica", "Warning": "Advertencia", "Simulated": "Simulada", "Equipment": "Equipo", "Started": "Inició", "Still active": "Sigue activa", "Lasted": "Duró",
+"Last 90 days": "Últimos 90 días", "First time": "Primera vez", "Diagnose": "Diagnosticar", "Diagnose again": "Diagnosticar de nuevo", "Create work order": "Crear orden de trabajo",
+"Acknowledge": "Reconocer", "Show trend": "Ver tendencia", "Copy summary": "Copiar resumen", "Diagnosis": "Diagnóstico", "Readings": "Lecturas", "Point": "Punto",
+"At start": "Al inicio", "Now": "Ahora", "At clear": "Al despejar", "Low to high": "Mínimo a máximo", "What to check": "Qué revisar", "Earlier times": "Veces anteriores",
+"no data": "sin datos", "Repeat": "Repetida", "This alarm keeps coming back. Look for the cause before resetting it again.": "Esta alarma sigue regresando. Busque la causa antes de restablecerla otra vez.",
+"What you saw at the equipment (optional, helps the diagnosis)": "Lo que vio en el equipo (opcional, ayuda al diagnóstico)", "Diagnosing": "Diagnosticando", "Creating": "Creando"
 });
