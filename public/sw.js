@@ -23,7 +23,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (url.origin !== location.origin) return;
-  if (url.pathname.startsWith('/ack/')) return;
+  if (url.pathname.startsWith('/ack/') || url.pathname.startsWith('/manual-files/')) return;
   // Public request page and anything else not the app API: network first.
   const isApi = url.pathname.startsWith('/api/');
   if (isApi && url.pathname.startsWith('/api/public/')) return;

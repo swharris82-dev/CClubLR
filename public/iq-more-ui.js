@@ -175,7 +175,7 @@ window.drawRecord=(orig=>function(){
   const rb=$('recordBody'); if(!UNIT||!rb||$('refPanel')) return;
   const p=document.createElement('div'); p.className='panel'; p.id='refPanel';
   p.innerHTML='<div class="eyebrow">Refrigerant log</div><span class="spin"></span>';
-  const m=$('manPanel'); if(m&&m.parentNode===rb) m.insertAdjacentElement('afterend',p); else rb.appendChild(p);
+  const m=$('mfPanel')||$('manPanel'); if(m&&m.parentNode===rb) m.insertAdjacentElement('afterend',p); else rb.appendChild(p);
   refLoad();
 })(window.drawRecord);
 let REF_ALL=null, REF_AT=0;
@@ -191,5 +191,83 @@ async function refDash(force){
 }
 window.drawDash=(orig=>function(){ orig.apply(this,arguments); refDash(false); })(window.drawDash);
 window.refOpen=apt=>{ if(!apt||!$('aptIn')) return; $('aptIn').value=apt; showTab('record'); if(typeof openUnit==='function') openUnit(); window.scrollTo(0,0); };
+
+/* ================= Manual PDFs on the equipment record ================= */
+async function mfLoad(){
+  const p=$('mfPanel'); if(!p||!UNIT) return;
+  try{ const d=await api('/unit/'+encodeURIComponent(UNIT.apt)+'/manual-files'); if($('mfPanel')!==p) return; p.innerHTML=mfHtml(d); }
+  catch(e){ p.innerHTML='<div class="eyebrow">Manual PDFs</div><div class="dim">'+e2(e.message)+'</div>'; }
+}
+function mfHtml(d){
+  let h='<div class="eyebrow">Manual PDFs</div><div class="dim" style="font-size:13px">Diagnosis reads these and points to the page it used'+(d.model&&d.model.model?'. Shared with every '+e2([d.model.manufacturer,d.model.model].filter(Boolean).join(' ')):'')+'.</div>';
+  h+=(d.files||[]).map(f=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--edge)"><a href="'+e2(f.url)+'" target="_blank" rel="noopener">'+e2(f.title)+'</a><span class="dim" style="font-size:12px">'+Math.max(1,Math.round(f.bytes/1048576))+' MB'+(f.shared?' · same model':'')+
+    (canEditX()&&!f.shared?' · <a href="#" onclick="mfDel('+f.id+');return false">Remove</a>':'')+'</span></div>').join('');
+  if(canEditX()) h+='<div style="display:grid;gap:8px;margin-top:10px"><input id="mfT" placeholder="Title, e.g. Installation and service manual"><input id="mfF" type="file" accept="application/pdf"><button class="btn-2" onclick="mfUp(this)">Upload PDF</button><div class="dim" style="font-size:12px">Up to '+(d.max_mb||30)+' MB.</div></div>';
+  return h;
+}
+window.mfUp=async function(btn){
+  const f=$('mfF').files[0]; if(!f) return toast('Pick a PDF first');
+  if(f.type&&f.type!=='application/pdf') return toast('That file is not a PDF');
+  btn.disabled=true; btn.textContent='Uploading…';
+  try{
+    const r=await fetch('/api/unit/'+encodeURIComponent(UNIT.apt)+'/manual-files?title='+encodeURIComponent($('mfT').value.trim()||f.name.replace(/\.pdf$/i,'')),{method:'POST',headers:Object.assign({'Content-Type':'application/pdf'},TOKEN?{Authorization:'Bearer '+TOKEN}:{}),body:f});
+    const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||(r.status===413?'That PDF is too big':'Upload failed'));
+    toast('Manual saved'); mfLoad();
+  }catch(e){ toast(e.message); btn.disabled=false; btn.textContent='Upload PDF'; }
+};
+window.mfDel=async function(id){ if(!confirm('Remove this manual PDF?')) return; try{ await api('/manual-files/'+id,{method:'DELETE'}); mfLoad(); }catch(e){ toast(e.message); } };
+window.drawRecord=(orig=>function(){
+  orig.apply(this,arguments);
+  const rb=$('recordBody'); if(!UNIT||!rb||$('mfPanel')) return;
+  const p=document.createElement('div'); p.className='panel'; p.id='mfPanel';
+  p.innerHTML='<div class="eyebrow">Manual PDFs</div><span class="spin"></span>';
+  const m=$('manPanel'); if(m&&m.parentNode===rb) m.insertAdjacentElement('afterend',p); else rb.appendChild(p);
+  mfLoad();
+})(window.drawRecord);
+
+/* ================= Diagnosis: manual pages it used ================= */
+if(typeof drawTriage==='function') drawTriage=(orig=>function(t){
+  orig.apply(this,arguments);
+  const out=$('triageOut'); const R=(t&&t.manual_refs)||[]; if(!out||!R.length) return;
+  const n=document.createElement('div'); n.className='note n-code';
+  n.innerHTML='<b>From the manual</b>'+R.map(r=>'<div style="margin-top:4px"><a href="'+e2(r.url)+'" target="_blank" rel="noopener">'+e2(r.manual)+', page '+r.page+'</a>'+(r.says?': '+e2(r.says):'')+'</div>').join('');
+  const first=out.querySelector('.panel .firstmove'); if(first) first.insertAdjacentElement('afterend',n); else out.prepend(n);
+})(drawTriage);
+
+/* ================= Parts tab: the running list ================= */
+const PST={'':'To check',needed:'Needed',ordered:'Ordered',received:'Received',skip:'Not needed'};
+async function openPartsLoad(){
+  const p=$('dxOpen'); if(!p) return;
+  try{
+    const d=await api('/dx-parts/open');
+    let h='<div class="eyebrow">Parts to get · '+d.parts.length+'</div>';
+    if(!d.parts.length) h+='<div class="dim">Nothing waiting. Parts from diagnoses show here until they are received or marked not needed.</div>';
+    const w=canEditX();
+    h+=d.parts.slice(0,60).map(x=>{ const k=x.list_id+'_'+x.index;
+      return '<div style="padding:8px 0;border-bottom:1px solid var(--edge)"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+e2(x.part)+(x.qty>1?' ×'+x.qty:'')+'</b><span class="dim" style="font-size:12px">'+e2(x.apt||'')+'</span></div>'+
+        (x.spec?'<div class="dim" style="font-size:12px">'+e2(x.spec)+'</div>':'')+
+        (w?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><select onchange="ptSet('+x.list_id+','+x.index+',{status:this.value})">'+Object.entries(PST).map(([v,l])=>'<option value="'+v+'"'+((x.status||'')===v?' selected':'')+'>'+l+'</option>').join('')+'</select>'+
+          '<input type="number" placeholder="WO #" value="'+(x.wo_id||'')+'" style="width:84px" onchange="ptSet('+x.list_id+','+x.index+',{wo_id:this.value})">'+
+          '<input placeholder="Account" value="'+e2(x.account||d.account||'')+'" style="width:110px" onchange="ptSet('+x.list_id+','+x.index+',{account:this.value})">'+
+          '<input placeholder="Ordered from / PO" value="'+e2(x.vendor||'')+'" style="flex:1;min-width:120px" onchange="ptSet('+x.list_id+','+x.index+',{vendor:this.value})"></div>'
+         :'<div class="dim" style="font-size:12px">'+e2(PST[x.status||''])+(x.wo_id?' · WO #'+x.wo_id:'')+'</div>')+'</div>'; }).join('');
+    p.innerHTML=h;
+  }catch(e){ p.innerHTML='<div class="eyebrow">Parts to get</div><div class="dim">'+e2(e.message)+'</div>'; }
+}
+window.ptSet=async function(id,i,b){
+  try{ const r=await api('/dx-parts/'+id+'/parts/'+i,{method:'PUT',body:b});
+    if(r.sheet&&r.sheet.error) toast('Saved here, but the sheet did not update: '+r.sheet.error); else toast(r.sheet&&!r.sheet.skipped?'Saved and updated the sheet':'Saved');
+    if(b.status==='received'||b.status==='skip') openPartsLoad();
+  }catch(e){ toast(e.message); }
+};
+window.drawParts=(orig=>function(){
+  orig.apply(this,arguments);
+  if(!ME||ME.role==='staff') return;
+  const b=$('partsBody'); if(!b||$('dxOpen')) return;
+  const p=document.createElement('div'); p.className='panel'; p.id='dxOpen'; p.style.marginTop='12px';
+  p.innerHTML='<div class="eyebrow">Parts to get</div><span class="spin"></span>';
+  const l=$('dxLists'); if(l) l.insertAdjacentElement('beforebegin',p); else b.appendChild(p);
+  openPartsLoad();
+})(window.drawParts);
 
 })();

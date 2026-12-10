@@ -152,6 +152,7 @@ require('./manuals').mount(app, auth);
 require('./partslists').mount(app, auth);
 require('./refrigerant').mount(app, auth);
 require('./plantwx').mount(app, auth);
+require('./manualfiles').mount(app, auth);
 require('./zones').mount(app, auth);
 langs.mount(app, auth);
 
@@ -440,6 +441,10 @@ app.post('/api/triage', auth, async (req, res) => {
     ? `\n=== MANUFACTURER-SPECIFIC RULES (${unit.manufacturer}) ===\nWhere codes are read: ${mfr.codes}\n${mfr.guidance}\n=== END MANUFACTURER RULES ===\n`
     : '';
 
+  let mfiles = [];
+  try { mfiles = require('./manualfiles').aiFiles(unit); } catch (e) { console.error('manual files:', e.message); }
+  const manualPdfBlock = require('./manualfiles').promptBlock(mfiles);
+
   const prompt = `You are an expert facilities and HVAC diagnostic assistant supporting the on-site maintenance technician at the Country Club of Little Rock, a private club founded in 1902 with older buildings, a central plant (water-cooled chiller, cooling tower, PHX-1 free cooling heat exchanger, boilers, and pumps) feeding chilled water and hot water to multizone air handlers and fan coil units, commercial kitchens with walk-ins, a pool, and indoor tennis. Most clubhouse air handlers date to 1968. An Alerton BAS runs the plant. You have this asset's documented history, equipment type, manufacturer, and the status of the rest of the plant. Use all of it. Repeat failures, brand-specific weak points, plant-wide problems, and known defects should heavily influence your ranking. Write in plain language and never use em dashes.
 
 === EQUIPMENT-SPECIFIC DIAGNOSTIC RULES ===
@@ -447,7 +452,7 @@ ${profile.guidance}
 Standard first move on this equipment: ${profile.firstMove}
 === END RULES ===
 ${mfrBlock}
-${history}${siblings}${codeBlock}${require('./weather').promptLine()}${require('./manuals').promptBlock(unit)}
+${history}${siblings}${codeBlock}${require('./weather').promptLine()}${require('./manuals').promptBlock(unit)}${manualPdfBlock}
 REPORT FROM STAFF, MEMBER, OR DISPATCH:
 "${report}"
 
@@ -463,6 +468,7 @@ Respond with ONLY a JSON object, no preamble and no markdown fences, in this exa
   "truck_list": ["part or tool", "..."],
   "parts": [{"part":"plain part name a supply house would know","spec":"size, rating, voltage, or the nameplate value to match, or omit","qty":1,"for":"which cause this part fixes","certainty":"likely | maybe | tool | stock"}],
   "manual_tip": "which manual or section to open first for this problem, only if a manual is listed above, or omit",
+  "manual_refs": [{"manual":1,"page":14,"says":"what that page says that matters here"}],
   "history_flags": ["short note about a pattern in this unit's history, or omit if none"],
   "systemic_flag": "note if this looks like a central plant, BAS, or building-level problem rather than this one piece of equipment, or omit",
   "warranty_note": "note if a likely-failed component may still be under warranty based on the equipment list, or omit",
@@ -473,8 +479,16 @@ Respond with ONLY a JSON object, no preamble and no markdown fences, in this exa
 In parts, list the replacement parts for the top causes plus any special tool. Use "likely" for the top cause's parts, "maybe" for the others, "tool" for tools, and "stock" for cheap shop stock like fuses. Never invent part numbers; give the spec to match from the nameplate instead. Rank 3-5 causes, highest odds first. Every cause must be plausible for THIS equipment type and THIS manufacturer. Do not offer diagnostics that do not apply to this equipment. If the history shows this is a repeat of a prior failure, say so plainly in history_flags. If the central plant status shows other plant equipment failing, weigh a plant-wide cause heavily and say so in systemic_flag.` + langs.aiNote(req);
 
   try {
-    const parsed = await ai.askJson({ prompt, maxTokens: 4000 });
+    let parsed;
+    if (mfiles.length) {
+      // With the manual PDFs first; if that fails (size, timeout, a service
+      // that cannot read PDFs), ask again without them.
+      try { parsed = await ai.askJson({ prompt, maxTokens: 4000, files: mfiles.map(f => ({ mime: f.mime, data: f.data, name: f.name })) }); }
+      catch (e) { console.log('  Diagnosis with manual PDFs failed, retrying without: ' + e.message); mfiles = []; }
+    }
+    if (!parsed) parsed = await ai.askJson({ prompt: mfiles.length ? prompt : prompt.replace(manualPdfBlock, ''), maxTokens: 4000 });
     if (!Array.isArray(parsed.causes)) parsed.causes = [];
+    try { parsed.manual_refs = require('./manualfiles').refs(parsed, mfiles); } catch (e) { parsed.manual_refs = []; }
     try {
       const pl = require('./partslists');
       parsed.parts = pl.normalize(parsed);

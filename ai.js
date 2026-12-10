@@ -72,16 +72,19 @@ async function post(url, headers, body, timeoutMs) {
   } finally { clearTimeout(t); }
 }
 
-async function callGemini({ prompt, image, mediaType, maxTokens, json }) {
+// files: [{ mime, data (base64), name }] for PDFs (manual pages) and audio
+// (voice notes). Gemini reads both inline; Anthropic reads PDFs only.
+async function callGemini({ prompt, image, mediaType, maxTokens, json, files }) {
   const parts = [];
   if (image) parts.push({ inlineData: { mimeType: mediaType || 'image/jpeg', data: image } });
+  for (const f of files || []) parts.push({ inlineData: { mimeType: f.mime, data: f.data } });
   parts.push({ text: prompt });
   const generationConfig = { maxOutputTokens: maxTokens || 2000 };
   if (json) generationConfig.responseMimeType = 'application/json';
   let r;
   try {
     r = await post(`${GEMINI_BASE}/v1beta/models/${encodeURIComponent(GEMINI_MODEL())}:generateContent`,
-      { 'x-goog-api-key': GEMINI_KEY() }, { contents: [{ role: 'user', parts }], generationConfig });
+      { 'x-goog-api-key': GEMINI_KEY() }, { contents: [{ role: 'user', parts }], generationConfig }, (files || []).length ? 120000 : undefined);
   } catch (e) { throw new AiError('Could not reach Google Gemini from the server. ' + (e.name === 'AbortError' ? 'It took too long to answer.' : e.message), 'network', 'gemini'); }
   const text = await r.text();
   if (!r.ok) throw explain('gemini', r.status, text);
@@ -95,9 +98,11 @@ async function callGemini({ prompt, image, mediaType, maxTokens, json }) {
   return out;
 }
 
-async function callAnthropic({ prompt, image, mediaType, maxTokens }) {
-  const content = image
-    ? [{ type: 'image', source: { type: 'base64', media_type: mediaType || 'image/jpeg', data: image } }, { type: 'text', text: prompt }]
+async function callAnthropic({ prompt, image, mediaType, maxTokens, files }) {
+  if ((files || []).some(f => !/^application\/pdf$/.test(f.mime))) throw new AiError('Anthropic cannot listen to audio. Voice notes need the Google Gemini key working.', 'nofile', 'anthropic');
+  const docs = (files || []).map(f => ({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: f.data }, title: f.name || undefined }));
+  const content = (image || docs.length)
+    ? [...docs, ...(image ? [{ type: 'image', source: { type: 'base64', media_type: mediaType || 'image/jpeg', data: image } }] : []), { type: 'text', text: prompt }]
     : prompt;
   let lastErr;
   for (const model of ANTHROPIC_MODELS()) {
@@ -105,7 +110,7 @@ async function callAnthropic({ prompt, image, mediaType, maxTokens }) {
     try {
       r = await post(`${ANTHROPIC_BASE}/v1/messages`,
         { 'x-api-key': ANTHROPIC_KEY(), 'anthropic-version': '2023-06-01' },
-        { model, max_tokens: maxTokens || 2000, messages: [{ role: 'user', content }] });
+        { model, max_tokens: maxTokens || 2000, messages: [{ role: 'user', content }] }, docs.length ? 120000 : undefined);
     } catch (e) { throw new AiError('Could not reach Anthropic from the server. ' + (e.name === 'AbortError' ? 'It took too long to answer.' : e.message), 'network', 'anthropic'); }
     const text = await r.text();
     if (!r.ok) {

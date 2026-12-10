@@ -15,6 +15,12 @@
  *   PARTS_SHEET_TAB  the tab name (default "Parts")
  * Share the sheet with the service account's email as an Editor.
  *
+ * Running parts sheet: each part carries a status (Needed, Ordered, Received,
+ * Not needed), the work order number, the account to charge (PARTS_ACCOUNT
+ * is the default) and who it was ordered from. Changing any of them updates
+ * that part's row in the sheet in place, found by the Row key column, so the
+ * sheet stays one running list instead of growing a new row per change.
+ *
  * Mounted from server.js:  require('./partslists').mount(app, auth)
  */
 const jwt = require('jsonwebtoken');
@@ -36,9 +42,15 @@ CREATE TABLE IF NOT EXISTS dx_parts_lists (
 );
 CREATE INDEX IF NOT EXISTS idx_dxp_created ON dx_parts_lists(created_at);
 `);
+{
+  const have = db.prepare('PRAGMA table_info(dx_parts_lists)').all().map(c => c.name);
+  if (!have.includes('wo_id')) db.exec('ALTER TABLE dx_parts_lists ADD COLUMN wo_id INTEGER');
+}
 
 const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
-const HEAD = ['Date', 'Equipment', 'Building', 'Problem', 'Likely cause', 'Part', 'Spec / size to match', 'Qty', 'For', 'How sure', 'Grainger search', 'Status'];
+const HEAD = ['Date', 'Equipment', 'Building', 'Problem', 'Likely cause', 'Part', 'Spec / size to match', 'Qty', 'For', 'How sure', 'Grainger search', 'Status', 'Work order', 'Account', 'Ordered from / PO', 'Row key'];
+const STATUS = { '': 'To check', needed: 'Needed', ordered: 'Ordered', received: 'Received', skip: 'Not needed' };
+const defAccount = () => clip(process.env.PARTS_ACCOUNT, 60);
 
 function graingerUrl(p) {
   // Add the spec only when it reads like a size or rating (has a number and is short), so the search stays useful.
@@ -83,10 +95,13 @@ function recent(days, limit) {
     .all(`-${Math.max(1, Math.min(365, days || 30))} days`, Math.max(1, Math.min(500, limit || 50))).map(r => get(r.id));
 }
 
-function rowsFor(list) {
-  return list.parts.map(p => [list.created_at.slice(0, 10), list.apt, list.building, list.report, list.top_cause,
-    p.part, p.spec, p.qty, p.for, p.certainty, p.grainger, 'To check']);
+function rowFor(list, p, i) {
+  const wo = p.wo_id || list.wo_id;
+  return [list.created_at.slice(0, 10), list.apt, list.building, list.report, list.top_cause,
+    p.part, p.spec, p.qty, p.for, p.certainty, p.grainger, STATUS[p.status || ''] || 'To check',
+    wo ? '#' + wo : '', p.account || defAccount(), p.vendor || '', list.id + '-' + i];
 }
+function rowsFor(list) { return list.parts.map((p, i) => rowFor(list, p, i)); }
 function csvCell(v) {
   let s = String(v == null ? '' : v);
   if (/^[=+\-@]/.test(s)) s = "'" + s;           // keep spreadsheet apps from running it as a formula
@@ -137,6 +152,38 @@ async function sheetsCall(cfg, path, opt) {
   }
   return j;
 }
+function sheetRow(r) {
+  r = r.slice();
+  const link = r[10];
+  r[10] = `=HYPERLINK("${String(link).replace(/"/g, '""')}","Search Grainger")`;
+  // Text cells: stop Sheets from reading user text as a formula.
+  for (const i of [1, 2, 3, 4, 5, 6, 8, 9, 12, 13, 14]) if (/^[=+\-@]/.test(String(r[i]))) r[i] = "'" + r[i];
+  return r;
+}
+// Rewrite one list's rows where they already are in the sheet (by Row key);
+// rows not found are added at the bottom.
+async function updateSheet(list) {
+  const cfg = saConfig();
+  if (!cfg || !list.sheet_sent_at) return { skipped: true };
+  const tab = a1Tab(cfg.tab);
+  const keys = await sheetsCall(cfg, '/values/' + encodeURIComponent(tab + '!P1:P'));
+  const at = {};
+  (keys.values || []).forEach((v, i) => { if (v && v[0]) at[v[0]] = i + 1; });
+  const data = [], missing = [];
+  rowsFor(list).forEach(r => { const n = at[r[15]]; if (n) data.push({ range: `${tab}!A${n}:P${n}`, values: [sheetRow(r)] }); else missing.push(sheetRow(r)); });
+  if (data.length) await sheetsCall(cfg, '/values:batchUpdate', { method: 'POST', body: JSON.stringify({ valueInputOption: 'USER_ENTERED', data }) });
+  if (missing.length) await sheetsCall(cfg, '/values/' + encodeURIComponent(tab + '!A1') + ':append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS', { method: 'POST', body: JSON.stringify({ values: missing }) });
+  return { updated: data.length, added: missing.length };
+}
+function openParts(days) {
+  const out = [];
+  for (const l of recent(days || 120, 500)) l.parts.forEach((p, i) => {
+    if (p.status === 'received' || p.status === 'skip') return;
+    out.push(Object.assign({ list_id: l.id, index: i, apt: l.apt, building: l.building, created_at: l.created_at, wo_id: p.wo_id || l.wo_id || null }, p));
+  });
+  return out;
+}
+
 async function sendToSheet(lists) {
   const cfg = saConfig();
   if (!cfg) throw Object.assign(new Error('The Google parts sheet is not set up on the server yet'), { kind: 'nosetup' });
@@ -144,13 +191,7 @@ async function sendToSheet(lists) {
   const first = await sheetsCall(cfg, '/values/' + encodeURIComponent(tab + '!A1:A1'));
   const values = [];
   if (!first.values || !first.values.length) values.push(HEAD);
-  lists.forEach(l => rowsFor(l).forEach(r => {
-    const link = r[10];
-    r[10] = `=HYPERLINK("${link.replace(/"/g, '""')}","Search Grainger")`;
-    // Text cells: stop Sheets from reading user text as a formula.
-    for (const i of [1, 2, 3, 4, 5, 6, 8, 9]) if (/^[=+\-@]/.test(String(r[i]))) r[i] = "'" + r[i];
-    values.push(r);
-  }));
+  lists.forEach(l => rowsFor(l).forEach(r => values.push(sheetRow(r))));
   const out = await sheetsCall(cfg, '/values/' + encodeURIComponent(tab + '!A1') + ':append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS',
     { method: 'POST', body: JSON.stringify({ values }) });
   const mark = db.prepare(`UPDATE dx_parts_lists SET sheet_sent_at=datetime('now') WHERE id=?`);
@@ -180,13 +221,48 @@ function mount(app, auth) {
     res.set('Content-Disposition', `attachment; filename="${name}"`);
     res.send('﻿' + csv(lists));
   });
+  // The running list: every part not yet received, newest first.
+  app.get('/api/dx-parts/open', auth, (req, res) => {
+    if (!canSee(req.user)) return res.status(403).json({ error: 'Not available for department staff' });
+    res.json({ parts: openParts(parseInt(req.query.days, 10) || 120), statuses: STATUS, account: defAccount() });
+  });
+  // Change one part (status, work order, account, vendor) or, with index
+  // "all", the work order for the whole list.
+  app.put('/api/dx-parts/:id/parts/:i', auth, async (req, res) => {
+    if (['staff', 'viewer'].includes(req.user.role)) return res.status(403).json({ error: 'Your role can view parts lists but not change them' });
+    const id = parseInt(req.params.id, 10);
+    const l = get(id);
+    if (!l) return res.status(404).json({ error: 'Parts list not found' });
+    const b = req.body || {};
+    const wo = b.wo_id === '' || b.wo_id === null ? null : parseInt(b.wo_id, 10);
+    if (req.params.i === 'all') {
+      if (b.wo_id !== undefined) db.prepare('UPDATE dx_parts_lists SET wo_id=? WHERE id=?').run(wo > 0 ? wo : null, id);
+    } else {
+      const i = parseInt(req.params.i, 10);
+      const p = l.parts[i];
+      if (!p) return res.status(404).json({ error: 'Part not found' });
+      if (b.status !== undefined) { if (!(b.status in STATUS)) return res.status(400).json({ error: 'Unknown status' }); p.status = b.status; }
+      if (b.wo_id !== undefined) p.wo_id = wo > 0 ? wo : null;
+      if (b.account !== undefined) p.account = clip(b.account, 60);
+      if (b.vendor !== undefined) p.vendor = clip(b.vendor, 80);
+      p.updated_by = req.user.name || ''; p.updated_at = new Date().toISOString();
+      db.prepare('UPDATE dx_parts_lists SET parts_json=? WHERE id=?').run(JSON.stringify(l.parts), id);
+    }
+    const n = get(id);
+    let sheet = null;
+    try { sheet = await updateSheet(n); } catch (e) { sheet = { error: e.message }; }
+    res.json({ list: n, sheet });
+  });
   app.post('/api/dx-parts/:id/sheet', auth, async (req, res) => {
     if (['staff', 'viewer'].includes(req.user.role)) return res.status(403).json({ error: 'Your role can view parts lists but not send them' });
     const l = get(parseInt(req.params.id, 10));
     if (!l) return res.status(404).json({ error: 'Parts list not found' });
-    try { res.json(await sendToSheet([l])); }
+    try {
+      if (l.sheet_sent_at) { const u = await updateSheet(l); const cfg = saConfig(); return res.json({ rows: u.updated + u.added, updated: u.updated, added: u.added, url: cfg ? `https://docs.google.com/spreadsheets/d/${cfg.sheet}/edit` : null }); }
+      res.json(await sendToSheet([l]));
+    }
     catch (e) { res.status(e.kind === 'nosetup' ? 400 : 502).json({ error: e.message }); }
   });
 }
 
-module.exports = { mount, save, get, recent, normalize, csv, graingerUrl, rowsFor, sendToSheet, saConfig, HEAD };
+module.exports = { mount, save, get, recent, normalize, csv, graingerUrl, rowsFor, sendToSheet, updateSheet, openParts, saConfig, HEAD, STATUS };
