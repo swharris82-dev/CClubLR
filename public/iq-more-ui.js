@@ -321,4 +321,82 @@ async function voiceSend(body){
   if(m) m.innerHTML='Filled in from your note'+(d.transcript?': <i>'+e2(d.transcript.slice(0,200))+'</i>':'')+'. Check it, then tap '+(isStaff()?'Send to maintenance':'Create')+'.';
 }
 
+
+/* ================= Reports: energy by building ================= */
+let EN=null;
+function enNum(v,d){ return v==null?'':Number(v).toLocaleString('en-US',{maximumFractionDigits:d==null?0:d}); }
+function enMeterHtml(m){
+  let h='<div style="margin-top:12px;border-top:1px solid var(--edge);padding-top:10px"><b>'+e2(m.name)+'</b> <span class="dim">'+e2(m.building||'')+' · '+e2(m.utility)+(m.account?' · acct '+e2(m.account):'')+(m.meter_no?' · meter '+e2(m.meter_no):'')+'</span>';
+  if(m.model) h+='<div class="dim" style="font-size:12px">Weather model from '+m.model.bills+' bills: about '+enNum(m.model.base_per_day)+' '+e2(m.units)+' a day base, plus '+m.model.per_hdd+' per heating degree day and '+m.model.per_cdd+' per cooling degree day.</div>';
+  else if(m.bills.length) h+='<div class="dim" style="font-size:12px">'+(m.bills.length<9?'With 9 or more bills, each bill is compared with what the weather explains. Until then it is compared with the same month last year.':'Degree days are missing for some bills, so these compare with last year.')+'</div>';
+  const fl=m.bills.filter(b=>b.flag);
+  fl.forEach(b=>h+='<div class="note n-hist" style="margin-top:6px"><b>'+e2(b.period_end)+'</b> '+e2(b.flag)+'</div>');
+  if(m.bills.length){
+    h+='<table style="margin-top:6px"><tr><th>Bill ending</th><th style="text-align:right">'+e2(m.units)+'</th><th style="text-align:right">Per day</th><th style="text-align:right">Cost</th><th style="text-align:right">HDD / CDD</th><th style="text-align:right">vs expected</th><th style="text-align:right">vs last year</th></tr>';
+    m.bills.slice(0,13).forEach(b=>h+='<tr><td>'+e2(b.period_end)+'</td><td style="text-align:right">'+enNum(b.usage)+'</td><td style="text-align:right">'+enNum(b.per_day,1)+'</td><td style="text-align:right">'+(b.cost!=null?'$'+enNum(b.cost):'')+'</td><td style="text-align:right">'+(b.dd_days?b.hdd+' / '+b.cdd:'')+'</td><td style="text-align:right'+(b.flag&&b.vs_expected!=null?';color:var(--sulfur)':'')+'">'+(b.vs_expected!=null?(b.vs_expected>0?'+':'')+b.vs_expected+'%':'')+'</td><td style="text-align:right">'+(b.vs_last_year!=null?(b.vs_last_year>0?'+':'')+b.vs_last_year+'%':'')+'</td></tr>');
+    h+='</table>';
+  }
+  const df=m.days.filter(d=>d.flag).slice(0,5);
+  if(m.days.length) h+='<div class="dim" style="font-size:12px;margin-top:6px">Daily data: '+m.days.length+' recent days'+(m.days[0].peak_kw?', latest peak '+enNum(m.days[0].peak_kw,1)+' kW':'')+'.</div>';
+  df.forEach(d=>h+='<div class="note n-hist" style="margin-top:6px"><b>'+e2(d.day)+'</b> '+enNum(d.usage)+' '+e2(m.units)+', '+e2(d.flag)+'</div>');
+  if(!m.bills.length&&!m.days.length) h+='<div class="dim">No bills yet.</div>';
+  if(isMgr()) h+='<div class="acts" style="margin-top:6px"><button class="btn-2" onclick="enEdit('+m.id+')">Edit meter</button></div>';
+  return h+'</div>';
+}
+function enPanelHtml(){
+  const ms=(EN&&EN.meters)||[];
+  let h='<div class="eyebrow">Energy by building</div><div class="mid" style="margin-bottom:8px">Electric and gas use per building from the bills, with the weather taken out, so a building using more than the weather explains stands out.</div>';
+  const flagged=ms.filter(m=>m.bills.some(b=>b.flag)||m.days.some(d=>d.flag));
+  if(ms.length) h+='<div class="'+(flagged.length?'note n-hist':'dim')+'">'+(flagged.length?flagged.length+' meter'+(flagged.length===1?'':'s')+' using more than expected: '+flagged.map(m=>e2(m.name)).join(', '):'Nothing is using more than expected.')+'</div>';
+  ms.forEach(m=>h+=enMeterHtml(m));
+  if(isMgr()){
+    h+='<details style="margin-top:12px"'+(ms.length?'':' open')+'><summary class="dim" style="cursor:pointer">Import bills or Entergy usage</summary><div class="mid" style="font-size:13px;margin:8px 0;line-height:1.6">'+
+      'Bills: a CSV with one row per bill, with columns for the meter or building, the billing start and end dates, usage, and cost (demand kW optional). A sheet kept by accounting works if it has a header row.<br>'+
+      'Entergy usage: in your Entergy account, download the usage data (15-minute or hourly) as CSV, then pick the meter it belongs to below.</div>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="file" id="enFile" accept=".csv,text/csv">'+
+      '<select id="enMeter"><option value="">Meters from the file</option>'+ms.map(m=>'<option value="'+m.id+'">'+e2(m.name)+'</option>').join('')+'</select>'+
+      '<select id="enUtil"><option value="electric">Electric</option><option value="gas">Gas</option><option value="water">Water</option></select>'+
+      '<button class="btn-2" onclick="enImport()">Import</button></div><div class="dim" id="enMsg" style="margin-top:6px"></div></details>'+
+      '<div class="acts" style="margin-top:8px"><button class="btn-2" onclick="enEdit(0)">Add a meter</button></div><div id="enForm"></div>';
+  }
+  return h;
+}
+async function enLoad(){
+  const p=$('enPanel'); if(!p) return;
+  try{ EN=await api('/energy'); p.innerHTML=enPanelHtml(); }catch(e){ p.innerHTML='<div class="eyebrow">Energy by building</div><div class="dim">'+e2(e.message)+'</div>'; }
+}
+window.enImport=async function(){
+  const f=$('enFile')&&$('enFile').files[0], m=$('enMsg');
+  if(!f) return m.textContent='Pick a CSV file first.';
+  m.innerHTML='<span class="spin"></span> Importing…';
+  try{
+    const csv=await f.text();
+    const r=await api('/energy/import',{method:'POST',body:{csv,meter_id:$('enMeter').value||null,utility:$('enUtil').value}});
+    toast(r.kind==='intervals'?'Imported '+r.days+' days of usage':'Imported '+r.bills+' bills'+(r.skipped?' ('+r.skipped+' rows skipped)':''));
+    enLoad();
+  }catch(e){ m.innerHTML='<span style="color:var(--rose)">'+e2(e.message)+'</span>'; }
+};
+window.enEdit=function(id){
+  const m=((EN&&EN.meters)||[]).find(x=>x.id===id)||{utility:'electric'};
+  $('enForm').innerHTML='<div class="panel" style="margin-top:8px"><div class="eyebrow">'+(id?'Edit meter':'Add a meter')+'</div>'+
+    '<input id="enN" placeholder="Name, like Clubhouse electric" value="'+e2(m.name||'')+'">'+
+    '<input id="enB" placeholder="Building" value="'+e2(m.building||'')+'" style="margin-top:6px">'+
+    '<select id="enU" style="margin-top:6px">'+['electric','gas','water'].map(u=>'<option'+(m.utility===u?' selected':'')+'>'+u+'</option>').join('')+'</select>'+
+    '<input id="enAc" placeholder="Account number" value="'+e2(m.account||'')+'" style="margin-top:6px">'+
+    '<input id="enMn" placeholder="Meter number" value="'+e2(m.meter_no||'')+'" style="margin-top:6px">'+
+    '<div class="acts" style="margin-top:8px"><button class="btn" onclick="enSave('+(id||0)+')">Save</button>'+(id?'<button class="btn-2" onclick="enDel('+id+')">Remove meter and its bills</button>':'')+'</div></div>';
+};
+window.enSave=async function(id){
+  try{ await api('/energy/meters',{method:'POST',body:{id:id||null,name:$('enN').value,building:$('enB').value,utility:$('enU').value,account:$('enAc').value,meter_no:$('enMn').value}}); enLoad(); }catch(e){ toast(e.message); }
+};
+window.enDel=async function(id){ if(!confirm('Remove this meter and all its bills?')) return; try{ await api('/energy/meters/'+id,{method:'DELETE'}); enLoad(); }catch(e){ toast(e.message); } };
+window.reportsExtras=(orig=>async function(){
+  const r=await orig.apply(this,arguments);
+  try{
+    const body=$('reportsBody');
+    if(body&&ME&&ME.role!=='staff'&&!$('enPanel')){ const p=document.createElement('div'); p.className='panel'; p.id='enPanel'; p.innerHTML='<div class="eyebrow">Energy by building</div><div class="dim"><span class="spin"></span></div>'; const rp=$('rptPanel'); rp&&rp.nextSibling?body.insertBefore(p,rp.nextSibling):body.appendChild(p); enLoad(); }
+  }catch(e){}
+  return r;
+})(window.reportsExtras);
+
 })();
