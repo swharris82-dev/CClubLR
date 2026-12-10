@@ -112,8 +112,8 @@ async function accountSheet(forcePw){
       h+='<div class="eyebrow" style="margin-top:16px">Send me</div>'+
         ck('emergency','sms','Text me emergencies')+ck('emergency','email','Email me emergencies')+
         ck('request','email','Email me new staff requests')+ck('assigned','sms','Text me when work is assigned to me')+ck('assigned','email','Email me when work is assigned to me')+
-        ck('digest','email','Morning brief email (open work, PM due, alerts)')+ck('monthly','email','Monthly facilities report email')+
-        '<div class="dim" style="margin-top:6px">'+(st.email?'Email is on.':'Email is not set up on the server yet.')+' '+(st.sms?'Texts are on.':'Texts are not set up on the server yet.')+'</div>';
+        ck('alarm','sms','Text me plant and BAS alarms (boilers, air handlers, walk-ins, gateway down)')+ck('alarm','email','Email me plant and BAS alarms')+ck('weather','sms','Text me freeze and heat warnings')+ck('weather','email','Email me freeze and heat warnings')+ck('digest','email','Morning brief email (open work, PM due, alerts)')+ck('monthly','email','Monthly facilities report email')+
+        '<div class="dim" style="margin-top:6px">'+(st.email?'Email is on.':'Email is not set up on the server yet.')+' '+(st.sms?'Texts are on.':'Texts are not set up on the server yet.')+' '+(st.push?'Phone push for alarms is on through '+esc(st.push_service)+'.':'')+'</div>';
     }
     h+='<button class="btn full" style="margin-top:12px" onclick="saveMe()">Save</button>'+errBox('meMsg')+'</div>';
   }
@@ -553,14 +553,14 @@ async function reportsExtras(){
   n.innerHTML='<div class="eyebrow">Alerts by email and text</div>'+
     '<div class="kv"><div class="k">Email</div><div style="color:'+(st.email?'var(--mint)':'var(--sulfur)')+'">'+(st.email?'On':'Not set up')+'</div>'+
     '<div class="k">Text</div><div style="color:'+(st.sms?'var(--mint)':'var(--sulfur)')+'">'+(st.sms?'On':'Not set up')+'</div>'+
-    '<div class="k">Morning brief</div><div>'+(st.email?'Around '+((st.digest_hour%12)||12)+(st.digest_hour<12?' am':' pm')+' Central':'Needs email')+'</div></div>'+
-    '<div class="mid" style="margin-top:10px;font-size:13px">Emergencies go out as soon as they are logged or come in from the staff request page. New staff requests, assignments, a morning brief, and the monthly report on the 1st. Everyone picks what they get under their name at the top.</div>'+
+    '<div class="k">Phone push</div><div style="color:'+(st.push?'var(--mint)':'var(--sulfur)')+'">'+(st.push?'On ('+esc(st.push_service)+')':'Not set up')+'</div>'+'<div class="k">Morning brief</div><div>'+(st.email?'Around '+((st.digest_hour%12)||12)+(st.digest_hour<12?' am':' pm')+' Central':'Needs email')+'</div></div>'+
+    '<div class="mid" style="margin-top:10px;font-size:13px">Emergencies go out as soon as they are logged or come in from the staff request page. New staff requests, assignments, a morning brief, and the monthly report on the 1st. Everyone picks what they get under their name at the top. Plant and BAS alarms (boilers, air handlers, walk-ins, the HVAC PC going quiet) go to the shared phone push and to anyone who ticked text or email for them, once an alarm has held for a few minutes. Freeze and heat warnings go out once per warning.</div>'+
     '<div class="acts" style="margin-top:10px"><button class="btn-2" onclick="accountSheet()">My alert settings</button><button class="btn-2" onclick="testAlert()">Send me a test</button>'+
     (canWork()?'<button class="btn-2" onclick="previewDigest()">Preview morning brief</button>':'')+'</div>'+
-    (!st.email||!st.sms?'<details style="margin-top:12px"><summary class="dim" style="cursor:pointer">How to turn these on</summary><div class="mid" style="font-size:13px;margin-top:8px;line-height:1.6">'+
+    (!st.email||!st.sms||!st.push?'<details style="margin-top:12px"><summary class="dim" style="cursor:pointer">How to turn these on</summary><div class="mid" style="font-size:13px;margin-top:8px;line-height:1.6">'+
       'In Render, open the Clubhouse IQ service, then Environment, and add:<br>'+
       (!st.email?'<b>Email:</b> SMTP_HOST = smtp.gmail.com, SMTP_PORT = 465, SMTP_USER = the Gmail address, SMTP_PASS = a Gmail app password (Google Account, Security, App passwords).<br>':'')+
-      (!st.sms?'<b>Text:</b> TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM from a Twilio account.<br>':'')+
+      (!st.sms?'<b>Text:</b> TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM from a Twilio account.<br>':'')+(!st.push?'<b>Phone push for alarms (free, no account):</b> install the ntfy app on each phone, tap +, and subscribe to a long made-up topic name nobody would guess. Put that same name in NTFY_TOPIC. Or use Pushover: PUSHOVER_TOKEN and PUSHOVER_USER.<br>':'')+
       (!st.public_url?'<b>Links:</b> PUBLIC_URL = the app address so alerts link back.<br>':'')+
       'Free Render instances sleep when idle, so scheduled emails can run late. The Starter plan keeps it awake.</div></details>':'')+
     (isMgr()?'<details style="margin-top:10px" ontoggle="if(this.open)loadAlertLog()"><summary class="dim" style="cursor:pointer">Recent alerts sent</summary><div id="alLog" style="margin-top:8px"></div></details>':'');

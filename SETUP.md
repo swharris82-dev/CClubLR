@@ -287,6 +287,73 @@ Other:
 Render's free tier sleeps when idle, so the morning brief can run late. The
 Starter plan keeps it awake.
 
+## Plant and BAS alarms on your phone
+
+When the plant monitor raises an alarm (boiler in alarm, a critical air
+handler or walk-in reading, a BAS point in error, or the HVAC PC gateway going
+quiet), the app sends it out once it has held for 3 minutes. It sends a
+"cleared" note when it goes back to normal. The same alarm will not page again
+within an hour, so a flapping point does not keep buzzing.
+
+Phone push, free and no account (ntfy):
+
+1. Install the **ntfy** app on each phone that should get alarms.
+2. Tap +, and subscribe to a long made-up topic name nobody would guess, like
+   `cclr-plant-` plus 12 random letters. Anyone who knows the name can read it.
+3. In Render, add `NTFY_TOPIC` = that same name.
+
+Or Pushover (one-time app purchase per phone): `PUSHOVER_TOKEN` and
+`PUSHOVER_USER`.
+
+Texts and email: each person ticks "Text me plant and BAS alarms" under their
+name. Texts need the Twilio settings above.
+
+Other settings:
+
+- `ALARM_LEVELS` = which levels page (default `critical`; boiler alarms,
+  walk-ins, BAS errors and gateway down always page)
+- `ALARM_DELAY_MIN` = minutes an alarm must hold before it pages (default `3`)
+- `ALARM_REPEAT_MIN` = quiet time for the same alarm (default `60`)
+- `ALARM_CLEAR_NOTICE` = `false` to skip the "cleared" push
+- `NTFY_SERVER` / `NTFY_TOKEN` = only if you run your own ntfy server
+
+## Weather
+
+The dashboard shows the National Weather Service forecast for the club, with
+freeze, hard freeze and heat warnings and the plant steps for each. Warnings
+also go to phone push once each, and to anyone who ticks "Text me freeze and
+heat warnings". The diagnosis sees the outside weather too. No key needed.
+
+- `CLUB_LAT` / `CLUB_LON` = forecast spot (defaults to the club)
+- `WEATHER_PUSH` = `false` to keep weather off the phone push
+- `WEATHER_OFF` = `true` to turn weather off
+
+## Manuals
+
+Each equipment record has a Manuals panel. It lists the manufacturer's own
+literature page for the brand on file (and a specific manual when the model
+matches, like the York YK chiller or Taco 1600 pumps). Techs can paste the link
+to the exact manual for a unit once and it stays there. The diagnosis is told
+which manuals are on file so it can say which one to open.
+
+## Parts lists and Google Sheets
+
+Every diagnosis now gives a parts list (part, spec to match, quantity, which
+cause it fixes) with a Grainger search link for each. Nothing is ordered. From
+the diagnosis or the Parts tab: Copy for Google Sheets, Download CSV, or, once
+set up, Send to Google Sheet.
+
+To set up Send to Google Sheet:
+
+1. In Google Cloud, make a project, turn on the **Google Sheets API**, make a
+   **service account**, and download its JSON key.
+2. Make the parts sheet in Google Sheets and share it with the service
+   account's email as an Editor.
+3. In Render add `GOOGLE_SA_JSON` = the whole JSON key file,
+   `PARTS_SHEET_ID` = the long id in the sheet link
+   (`/spreadsheets/d/<id>/edit`), and `PARTS_SHEET_TAB` if the tab is not
+   named `Parts`.
+
 ## Map, kitchen logs, events, capital plan, photos, offline
 
 - **Map tab:** the club's buildings colored by status (emergency, needs

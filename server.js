@@ -147,6 +147,9 @@ require('./workorders')(app, auth);
 require('./pm2').mount(app, auth);
 require('./lifesafety').mount(app, auth);
 require('./plant').mount(app, auth);
+require('./weather').mount(app, auth);
+require('./manuals').mount(app, auth);
+require('./partslists').mount(app, auth);
 require('./zones').mount(app, auth);
 langs.mount(app, auth);
 
@@ -442,7 +445,7 @@ ${profile.guidance}
 Standard first move on this equipment: ${profile.firstMove}
 === END RULES ===
 ${mfrBlock}
-${history}${siblings}${codeBlock}
+${history}${siblings}${codeBlock}${require('./weather').promptLine()}${require('./manuals').promptBlock(unit)}
 REPORT FROM STAFF, MEMBER, OR DISPATCH:
 "${report}"
 
@@ -456,6 +459,8 @@ Respond with ONLY a JSON object, no preamble and no markdown fences, in this exa
     {"cause":"short name","odds":"percentage like 45%","why":"one sentence, cite unit history, the fault code, or a known brand weak point explicitly when relevant","check":"the specific test or measurement to confirm"}
   ],
   "truck_list": ["part or tool", "..."],
+  "parts": [{"part":"plain part name a supply house would know","spec":"size, rating, voltage, or the nameplate value to match, or omit","qty":1,"for":"which cause this part fixes","certainty":"likely | maybe | tool | stock"}],
+  "manual_tip": "which manual or section to open first for this problem, only if a manual is listed above, or omit",
   "history_flags": ["short note about a pattern in this unit's history, or omit if none"],
   "systemic_flag": "note if this looks like a central plant, BAS, or building-level problem rather than this one piece of equipment, or omit",
   "warranty_note": "note if a likely-failed component may still be under warranty based on the equipment list, or omit",
@@ -463,11 +468,16 @@ Respond with ONLY a JSON object, no preamble and no markdown fences, in this exa
   "tenant_reply": "2-3 sentence plain message the tech can send the department head or staff member who reported it (kitchen, tennis, pool, front desk), saying what is happening and when it will be handled"
 }
 
-Rank 3-5 causes, highest odds first. Every cause must be plausible for THIS equipment type and THIS manufacturer. Do not offer diagnostics that do not apply to this equipment. If the history shows this is a repeat of a prior failure, say so plainly in history_flags. If the central plant status shows other plant equipment failing, weigh a plant-wide cause heavily and say so in systemic_flag.` + langs.aiNote(req);
+In parts, list the replacement parts for the top causes plus any special tool. Use "likely" for the top cause's parts, "maybe" for the others, "tool" for tools, and "stock" for cheap shop stock like fuses. Never invent part numbers; give the spec to match from the nameplate instead. Rank 3-5 causes, highest odds first. Every cause must be plausible for THIS equipment type and THIS manufacturer. Do not offer diagnostics that do not apply to this equipment. If the history shows this is a repeat of a prior failure, say so plainly in history_flags. If the central plant status shows other plant equipment failing, weigh a plant-wide cause heavily and say so in systemic_flag.` + langs.aiNote(req);
 
   try {
     const parsed = await ai.askJson({ prompt, maxTokens: 4000 });
     if (!Array.isArray(parsed.causes)) parsed.causes = [];
+    try {
+      const pl = require('./partslists');
+      parsed.parts = pl.normalize(parsed);
+      parsed.parts_list_id = pl.save(unit, report, parsed, req.user) || null;
+    } catch (e) { console.error('parts list save failed:', e.message); }
     res.json({ triage: parsed });
   } catch (e) {
     res.status(e.kind === 'nokey' ? 503 : 502).json({ error: e.message });

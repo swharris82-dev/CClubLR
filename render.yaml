@@ -32,3 +32,11 @@ services:
         sync: false
       - key: PLANT_INGEST_KEY    # 24+ random characters. The plant gateway sends it to post BAS readings.
         sync: false
+      - key: NTFY_TOPIC          # optional. Long secret-ish topic name from the ntfy app. Turns on phone push for plant alarms.
+        sync: false
+      - key: PUBLIC_URL          # optional. The app address, so alerts link back into the app.
+        sync: false
+      - key: PARTS_SHEET_ID      # optional. Google Sheet id for diagnosis parts lists (also needs GOOGLE_SA_JSON).
+        sync: false
+      - key: GOOGLE_SA_JSON      # optional. Google service account JSON key file, pasted whole.
+        sync: false

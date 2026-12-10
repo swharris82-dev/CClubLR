@@ -129,6 +129,8 @@ Options: report title, date range (30 days, 90 days, 12 months, this year), devi
 
 ### Alerts and reports
 - Email and text alerts for critical issues
+- Plant and BAS alarms to phones by push (ntfy or Pushover), text or email
+- Weather forecast with freeze and heat warnings and plant steps
 - Printable monthly facilities report with optional AI summary
 
 ### Works offline
@@ -303,6 +305,9 @@ Keep working as normal. A banner shows you're offline. Your changes save on the 
 | `ops.js` | Users, parts, vendors, alerts, monthly report |
 | `round2.js` | Map, kitchen compliance, events, capital plan, photos, signatures |
 | `ahus.js` | The club's 12 air handlers from the AHU sheet |
+| `weather.js` | NWS forecast, freeze and heat warnings |
+| `manuals.js` | Manufacturer manual links per equipment |
+| `partslists.js` | Parts lists from diagnoses, CSV and Google Sheets |
 | `lifesafety.js` | Life safety devices, checks, contractor inspections, alerts, and the report builder |
 | `public/` | The app screens (`index.html`, `ops-ui.js`, `round2-ui.js`, `pm-ui.js`, `ls-ui.js`) |
 
@@ -325,6 +330,9 @@ npm start
 | `DEMO_MODE` | Loads sample data when on |
 | SMTP settings | Email alerts |
 | Twilio settings | Text alerts |
+| `NTFY_TOPIC` or `PUSHOVER_TOKEN` + `PUSHOVER_USER` | Phone push for plant alarms and weather |
+| `GOOGLE_SA_JSON`, `PARTS_SHEET_ID`, `PARTS_SHEET_TAB` | Send diagnosis parts lists to Google Sheets |
+| `CLUB_LAT` / `CLUB_LON` | Weather forecast spot (defaults to the club) |
 
 See `SETUP.md` for the full list and step-by-step configuration.
 

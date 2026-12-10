@@ -174,11 +174,11 @@ const ROLE_HELP = {
 })();
 
 const DEFAULT_NOTIFY = {
-  admin:   { emergency: { email: true, sms: true }, request: { email: true }, assigned: { email: true }, digest: { email: true }, monthly: { email: true } },
-  manager: { emergency: { email: true, sms: true }, request: { email: false }, assigned: { email: false }, digest: { email: true }, monthly: { email: true } },
-  tech:    { emergency: { email: true, sms: true }, request: { email: true }, assigned: { email: true, sms: false }, digest: { email: true }, monthly: { email: false } },
-  staff:   { emergency: {}, request: {}, assigned: {}, digest: {}, monthly: {} },
-  viewer:  { emergency: {}, request: {}, assigned: {}, digest: {}, monthly: { email: true } }
+  admin:   { emergency: { email: true, sms: true }, request: { email: true }, assigned: { email: true }, digest: { email: true }, monthly: { email: true }, alarm: { sms: true, email: false }, weather: { sms: false, email: false } },
+  manager: { emergency: { email: true, sms: true }, request: { email: false }, assigned: { email: false }, digest: { email: true }, monthly: { email: true }, alarm: { sms: false, email: false }, weather: { sms: false, email: false } },
+  tech:    { emergency: { email: true, sms: true }, request: { email: true }, assigned: { email: true, sms: false }, digest: { email: true }, monthly: { email: false }, alarm: { sms: true, email: false }, weather: { sms: false, email: false } },
+  staff:   { emergency: {}, request: {}, assigned: {}, digest: {}, monthly: {}, alarm: {}, weather: {} },
+  viewer:  { emergency: {}, request: {}, assigned: {}, digest: {}, monthly: { email: true }, alarm: {}, weather: {} }
 };
 function notifyPrefs(u) {
   let p = {};
@@ -498,17 +498,27 @@ function computeAlerts(user) {
   try { out.push(...require('./round2').alerts(user)); } catch (e) { /* optional module */ }
   try { out.push(...require('./lifesafety').alerts(user)); } catch (e) { /* optional module */ }
   try { out.push(...require('./plant').alerts(user)); } catch (e) { /* optional module */ }
+  try { out.push(...require('./weather').alerts(user)); } catch (e) { /* optional module */ }
   const rank = { critical: 0, warn: 1, info: 2 };
   return out.sort((a, b) => rank[a.level] - rank[b.level]);
 }
 
 /* =================================================================
-   NOTIFICATIONS: email (SMTP) and text (Twilio)
+   NOTIFICATIONS: email (SMTP), text (Twilio), phone push (ntfy or Pushover)
    ================================================================= */
 
 let mailer = null;
 function smtpReady() { return !!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS); }
 function smsReady() { return !!(process.env.TWILIO_SID && process.env.TWILIO_TOKEN && process.env.TWILIO_FROM); }
+// Phone push goes to one club channel that everyone on the maintenance team
+// subscribes to on their phone. Two choices, both off until set in Render:
+//   ntfy (free, no account):  NTFY_TOPIC = a long hard-to-guess name.
+//     Optional NTFY_SERVER (default https://ntfy.sh) and NTFY_TOKEN.
+//   Pushover:  PUSHOVER_TOKEN (app token) and PUSHOVER_USER (user or group key).
+function ntfyReady() { return !!(process.env.NTFY_TOPIC && String(process.env.NTFY_TOPIC).length >= 8); }
+function pushoverReady() { return !!(process.env.PUSHOVER_TOKEN && process.env.PUSHOVER_USER); }
+function pushReady() { return ntfyReady() || pushoverReady(); }
+function pushService() { return ntfyReady() ? 'ntfy' : pushoverReady() ? 'pushover' : ''; }
 function getMailer() {
   if (!smtpReady()) return null;
   if (mailer) return mailer;
@@ -553,6 +563,39 @@ async function sendSms(phone, body, kind, ref) {
     logSend(kind, ref, 'sms', to, body.slice(0, 80), true);
     return true;
   } catch (e) { logSend(kind, ref, 'sms', to || phone, body.slice(0, 80), false, e.message); return false; }
+}
+
+// priority: 'urgent' | 'high' | 'default' | 'low'
+async function sendPush(title, body, opt, kind, ref) {
+  if (!pushReady()) return false;
+  opt = opt || {};
+  const pri = opt.priority || 'default';
+  const click = opt.click || appUrl();
+  const svc = pushService();
+  try {
+    let r;
+    if (svc === 'ntfy') {
+      const server = (process.env.NTFY_SERVER || 'https://ntfy.sh').replace(/\/$/, '');
+      const h = { 'Content-Type': 'text/plain; charset=utf-8', Title: asciiHeader(title), Priority: pri };
+      if (opt.tags) h.Tags = asciiHeader(opt.tags);
+      if (click) h.Click = click;
+      if (process.env.NTFY_TOKEN) h.Authorization = 'Bearer ' + process.env.NTFY_TOKEN;
+      r = await fetch(server + '/' + encodeURIComponent(process.env.NTFY_TOPIC), { method: 'POST', headers: h, body: String(body || '').slice(0, 3000) });
+    } else {
+      const map = { urgent: 1, high: 1, default: 0, low: -1 };
+      const form = new URLSearchParams({ token: process.env.PUSHOVER_TOKEN, user: process.env.PUSHOVER_USER,
+        title: String(title).slice(0, 250), message: String(body || title).slice(0, 1000), priority: String(map[pri] == null ? 0 : map[pri]) });
+      if (click) form.set('url', click);
+      r = await fetch('https://api.pushover.net/1/messages.json', { method: 'POST', body: form });
+    }
+    if (!r.ok) throw new Error((await r.text()).slice(0, 200));
+    logSend(kind, ref, 'push', svc, title, true);
+    return true;
+  } catch (e) { logSend(kind, ref, 'push', svc, title, false, e.message); return false; }
+}
+// HTTP header values must be plain ASCII. Swap the few characters the app uses.
+function asciiHeader(s) {
+  return String(s || '').replace(/°/g, ' deg').replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/[^\x20-\x7E]/g, '').slice(0, 200);
 }
 
 function recipients(kind) {
@@ -603,6 +646,57 @@ async function announceAssignment(w, name) {
   if (p.sms && u.phone) await sendSms(u.phone, subject, 'assigned', w.id);
 }
 
+/* Plant and BAS alarms (plant.js alarmNotices). Push to the club channel,
+   plus text or email to anyone who turned on "plant alarms". */
+async function announceAlarms() {
+  let n;
+  try { n = require('./plant').alarmNotices(); } catch (e) { return; }
+  for (const a of n.opened) {
+    const crit = a.level === 'critical';
+    const title = `${crit ? 'ALARM' : 'Alarm'}: ${a.title}`;
+    const body = [a.equipment, a.detail].filter(Boolean).join('. ');
+    await sendPush(title, body, { priority: crit ? 'urgent' : 'high', tags: crit ? 'rotating_light' : 'warning', click: appUrl() ? appUrl() + '/#plant' : '' }, 'alarm', a.id);
+    const sms = `${title}${a.detail ? '. ' + a.detail : ''}${appUrl() ? ' ' + appUrl() : ''}`;
+    for (const { u, p } of recipients('alarm')) {
+      if (p.sms && u.phone) await sendSms(u.phone, sms, 'alarm', a.id);
+      if (p.email) await sendEmail(u.email, title, emailShell(title, `<p><b>${escH(a.equipment || '')}</b></p><p>${escH(a.detail || '')}</p><p style="color:#4A5466">Started ${escH(a.started_at)}</p>`), sms, 'alarm', a.id);
+    }
+  }
+  if (String(process.env.ALARM_CLEAR_NOTICE || 'true').toLowerCase() !== 'false') {
+    for (const a of n.cleared) {
+      const mins = Math.max(1, Math.round((Date.parse(a.cleared_at) - Date.parse(a.started_at)) / 60000));
+      await sendPush(`Cleared: ${a.title}`, `Back to normal after ${mins} min.`, { priority: 'low', tags: 'white_check_mark' }, 'alarm-clear', a.id);
+    }
+  }
+}
+
+/* One heads-up per weather event (freeze, hard freeze, heat, NWS warning).
+   WEATHER_PUSH=false keeps them off the push channel. */
+async function announceWeather() {
+  let w;
+  try { const weather = require('./weather'); await weather.refresh(); w = weather.view(); } catch (e) { return; }
+  if (!w || !w.ok) return;
+  const sentRaw = getSetting('weather_sent', '{}');
+  let sent = {}; try { sent = JSON.parse(sentRaw) || {}; } catch (e) { sent = {}; }
+  const cutoff = Date.now() - 10 * 86400e3;
+  Object.keys(sent).forEach(k => { if (sent[k] < cutoff) delete sent[k]; });
+  let changed = false;
+  for (const x of w.warnings) {
+    if (x.level === 'info' || sent[x.key]) continue;
+    sent[x.key] = Date.now(); changed = true;
+    const steps = (x.steps || []).slice(0, 4).map(s => '- ' + s).join('\n');
+    if (String(process.env.WEATHER_PUSH || 'true').toLowerCase() !== 'false')
+      await sendPush(x.title, [x.detail, steps].filter(Boolean).join('\n'), { priority: x.level === 'critical' ? 'high' : 'default', tags: x.kind === 'heat' ? 'sunny' : 'snowflake' }, 'weather', x.key);
+    const sms = `${x.title}. ${x.detail || ''}`.trim();
+    for (const { u, p } of recipients('weather')) {
+      if (p.sms && u.phone) await sendSms(u.phone, sms, 'weather', x.key);
+      if (p.email) await sendEmail(u.email, x.title, emailShell(x.title, `<p>${escH(x.detail || '')}</p>` +
+        ((x.steps || []).length ? '<ul>' + x.steps.map(s => `<li>${escH(s)}</li>`).join('') + '</ul>' : '')), sms, 'weather', x.key);
+    }
+  }
+  if (changed) setSetting('weather_sent', JSON.stringify(sent));
+}
+
 function digestHtml(user) {
   const alerts = computeAlerts(user);
   const t = today();
@@ -634,6 +728,12 @@ async function tick() {
       if (w.priority === 'emergency' || w.source === 'request') await announceWorkOrder(w);
     }
     db.prepare(`UPDATE work_orders SET alerted_at=datetime('now') WHERE alerted_at IS NULL`).run();
+
+    // Plant alarms. Re-check the rules first so a gateway that went quiet
+    // raises its alarm even when nobody has the Plant screen open.
+    try { const plant = require('./plant'); if (plant.status().last_ts) plant.evaluate(); } catch (e) { /* no plant data yet */ }
+    await announceAlarms();
+    await announceWeather();
 
     if (!smtpReady()) return;
     const t = today();
@@ -1214,7 +1314,8 @@ function mount(app, auth, hooks = {}) {
     res.json({ alerts, count: alerts.filter(a => a.level !== 'info').length, total: alerts.length });
   });
   app.get('/api/notify/status', auth, (req, res) => {
-    res.json({ email: smtpReady(), sms: smsReady(), public_url: appUrl(), digest_hour: parseInt(process.env.DIGEST_HOUR || '6', 10), tz: TZ });
+    res.json({ email: smtpReady(), sms: smsReady(), push: pushReady(), push_service: pushService(), public_url: appUrl(), digest_hour: parseInt(process.env.DIGEST_HOUR || '6', 10), tz: TZ,
+      alarm_levels: String(process.env.ALARM_LEVELS || 'critical') });
   });
   app.post('/api/alerts/test', auth, async (req, res) => {
     if (req.user.id <= 0) return res.status(400).json({ error: 'Sign in with a real account to test alerts' });
@@ -1222,7 +1323,8 @@ function mount(app, auth, hooks = {}) {
     const out = {};
     if (smtpReady()) out.email = await sendEmail(u.email, 'Clubhouse IQ test alert', emailShell('Test alert', '<p>Email alerts are working.</p>'), 'Email alerts are working.', 'test', u.id);
     if (smsReady() && u.phone) out.sms = await sendSms(u.phone, 'Clubhouse IQ: text alerts are working.', 'test', u.id);
-    if (!Object.keys(out).length) return res.status(400).json({ error: smtpReady() ? 'Add your cell number to get a test text' : 'Email and text are not set up on the server yet' });
+    if (pushReady()) out.push = await sendPush('Clubhouse IQ test', `Phone alerts are working. Sent by ${u.name}.`, { tags: 'white_check_mark' }, 'test', u.id);
+    if (!Object.keys(out).length) return res.status(400).json({ error: smtpReady() ? 'Add your cell number to get a test text' : 'Email, text and phone push are not set up on the server yet' });
     res.json(out);
   });
   app.get('/api/alerts/log', auth, (req, res) => {

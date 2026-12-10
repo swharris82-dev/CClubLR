@@ -159,6 +159,20 @@ if (!db.prepare('SELECT 1 FROM plant_latest LIMIT 1').get()) {
     JOIN (SELECT key, MAX(ts) ts FROM plant_readings GROUP BY key) m ON m.key = r.key AND m.ts = r.ts`);
 }
 
+/* ---------------- alarm notices ----------------
+   alerted_at: when a push/text/email went out for this alarm (or when it was
+   marked as not needing one). Alarms already open when this column is added
+   count as sent, so an upgrade doesn't page anyone for old alarms. */
+{
+  const have = db.prepare('PRAGMA table_info(plant_alarms)').all().map(c => c.name);
+  if (!have.includes('alerted_at')) {
+    db.exec('ALTER TABLE plant_alarms ADD COLUMN alerted_at TEXT');
+    db.exec(`UPDATE plant_alarms SET alerted_at=datetime('now')`);
+  }
+  if (!have.includes('notified')) db.exec('ALTER TABLE plant_alarms ADD COLUMN notified INTEGER DEFAULT 0');
+  if (!have.includes('clear_alerted_at')) db.exec('ALTER TABLE plant_alarms ADD COLUMN clear_alerted_at TEXT');
+}
+
 /* ---------------- helpers ---------------- */
 const iso = d => (d || new Date()).toISOString();
 const num = v => (v == null || v === '' || isNaN(+v)) ? null : +v;
@@ -344,6 +358,41 @@ function mount(app, auth) {
   });
 }
 
+/* Which alarms should page someone. ops.js tick() calls this every 2 minutes.
+   ALARM_LEVELS   critical (default) or critical,warn
+   ALARM_DELAY_MIN  minutes an alarm must stay open first (default 3), so a
+                    blip that clears on the next reading doesn't page anyone
+   ALARM_REPEAT_MIN  minutes before the same alarm can page again after it
+                    clears and comes back (default 60)
+   Boiler alarms, the Raypak error and the gateway going quiet page even
+   though some are "warn", because each means heat or monitoring is lost. */
+const ALWAYS = /(^stale$|b\d+alarm$|\.err$|^boiler$|^walkin$)/;
+function alarmNotices() {
+  const levels = String(process.env.ALARM_LEVELS || 'critical').split(',').map(s => s.trim()).filter(Boolean);
+  const delay = Math.max(0, parseFloat(process.env.ALARM_DELAY_MIN || '3')) * 60000;
+  const repeat = Math.max(0, parseFloat(process.env.ALARM_REPEAT_MIN || '60')) * 60000;
+  const now = Date.now(), opened = [], cleared = [];
+  const pending = db.prepare('SELECT * FROM plant_alarms WHERE alerted_at IS NULL ORDER BY started_at').all();
+  const lastSent = db.prepare('SELECT MAX(alerted_at) t FROM plant_alarms WHERE rule=? AND notified=1 AND id<>?');
+  const mark = db.prepare('UPDATE plant_alarms SET alerted_at=?, notified=? WHERE id=?');
+  for (const a of pending) {
+    const wanted = levels.includes(a.level) || ALWAYS.test(a.rule);
+    if (!wanted) { mark.run(iso(), 0, a.id); continue; }
+    if (a.cleared_at) { mark.run(iso(), 0, a.id); continue; }          // cleared before the delay ran out
+    if (now - Date.parse(a.started_at) < delay) continue;               // wait a little longer
+    const prev = lastSent.get(a.rule, a.id).t;
+    if (prev && now - Date.parse(prev) < repeat) { mark.run(iso(), 0, a.id); continue; } // flapping
+    mark.run(iso(), 1, a.id);
+    opened.push(a);
+  }
+  // "Back to normal" for alarms that paged.
+  for (const a of db.prepare('SELECT * FROM plant_alarms WHERE notified=1 AND cleared_at IS NOT NULL AND clear_alerted_at IS NULL').all()) {
+    db.prepare('UPDATE plant_alarms SET clear_alerted_at=? WHERE id=?').run(iso(), a.id);
+    cleared.push(a);
+  }
+  return { opened, cleared };
+}
+
 /* Dashboard alert list hook (ops.js). */
 function alerts(user) {
   if (!user || user.role === 'staff') return [];
@@ -354,4 +403,4 @@ function alerts(user) {
   } catch (e) { return []; }
 }
 
-module.exports = { mount, alerts, POINTS, RULES, AHUS, AHU_PTS, ahuHits, evaluate };
+module.exports = { mount, alerts, alarmNotices, status, POINTS, RULES, AHUS, AHU_PTS, ahuHits, evaluate };
