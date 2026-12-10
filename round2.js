@@ -444,8 +444,10 @@ function kitchenState() {
   const points = db.prepare(`SELECT p.*, u.apt FROM temp_points p LEFT JOIN units u ON u.id=p.unit_id WHERE p.active=1 ORDER BY p.sort, p.id`).all();
   const recent = db.prepare(`SELECT * FROM temp_logs WHERE datetime(at) >= datetime('now','-9 days') ORDER BY at DESC`).all();
   points.forEach(p => {
-    const mine = recent.filter(l => l.point_id === p.id).map(l => Object.assign(l, localParts(l.at)));
-    p.last = mine[0] || null;
+    const all = recent.filter(l => l.point_id === p.id).map(l => Object.assign(l, localParts(l.at), { trend: l.by === 'BAS trend' && /BAS trend/.test(l.note || '') }));
+    // entries filled in from BAS trends show in the log but are not hand checks, so they don't count toward the check score
+    const mine = all.filter(l => !l.trend);
+    p.last = all[0] || null;
     p.today = mine.filter(l => l.date === t);
     p.am = p.today.some(l => l.hour < 12); p.pm = p.today.some(l => l.hour >= 12);
     p.due_now = p.checks >= 2 ? (!p.am || (localParts(new Date().toISOString()).hour >= 14 && !p.pm)) : p.today.length === 0;
@@ -484,7 +486,8 @@ function binderHtml(days = 30) {
     const l = logs.filter(x => x.point_id === p.id && x.date === d && (am ? x.hour < 12 : x.hour >= 12));
     if (!l.length) return '<td class="c e"></td>';
     const x = l[l.length - 1];
-    return `<td class="c${x.ok ? '' : ' bad'}" title="${escH(x.by)} ${x.time}">${x.reading}${x.ok ? '' : '*'}</td>`;
+    const tr = x.by === 'BAS trend' && /BAS trend/.test(x.note || '');
+    return `<td class="c${x.ok ? '' : ' bad'}${tr ? ' tr' : ''}" title="${escH(x.by)} ${x.time}">${x.reading}${x.ok ? '' : '*'}${tr ? '<sup>T</sup>' : ''}</td>`;
   };
   const bad = logs.filter(l => !l.ok);
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kitchen inspection binder</title><style>
@@ -494,12 +497,12 @@ h1{font-family:Georgia,serif;color:#1F3A63;margin:4px 0 0;font-size:24px}.club{f
 .hd{border-bottom:3px solid #B79B5B;padding-bottom:10px;margin-bottom:14px}
 .eb{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#4F6F99;margin:20px 0 8px;border-bottom:1px solid #DDD5C3;padding-bottom:4px}
 table{border-collapse:collapse;width:100%}th,td{border:1px solid #E4DDCC;padding:3px 5px}th{background:#FBF9F4;font-size:10px;text-align:left}
-.c{text-align:center;font-family:monospace;min-width:26px}.e{background:#FAFAF7}.bad{background:#FBE3E0;color:#B3362D;font-weight:bold}
+.c{text-align:center;font-family:monospace;min-width:26px}.tr{color:#4F6F99;font-style:italic}.e{background:#FAFAF7}.bad{background:#FBE3E0;color:#B3362D;font-weight:bold}
 .wrap{overflow-x:auto}.dim{color:#7C8494}.bar{position:sticky;top:0;background:#1F3A63;padding:10px;text-align:center}
 .bar button{background:#D8BE7C;border:0;color:#1F3A63;font-weight:bold;padding:9px 18px;border-radius:3px;font-size:14px}
 @media print{.bar{display:none}.page{padding:0;max-width:none}@page{size:landscape}}</style></head><body>
 <div class="bar"><button onclick="window.print()">Print or save PDF</button></div><div class="page">
-<div class="hd"><div class="club">${escH(clubName())}</div><h1>Kitchen Food Safety and Maintenance Log</h1><div class="dim">${escH(from)} to ${escH(t)} · temperatures in °F · * = out of range</div></div>
+<div class="hd"><div class="club">${escH(clubName())}</div><h1>Kitchen Food Safety and Maintenance Log</h1><div class="dim">${escH(from)} to ${escH(t)} · temperatures in °F · * = out of range${logs.some(l => l.by === 'BAS trend' && /BAS trend/.test(l.note || '')) ? ' · T = filled in from the building automation system trend, not a hand check' : ''}</div></div>
 <div class="eb">Scheduled service and inspections</div>
 <table><tr><th>Item</th><th>Every</th><th>Last done</th><th>Next due</th><th>Recent history</th></tr>
 ${items.map(i => `<tr><td><b>${escH(i.title)}</b></td><td>${i.freq_days} days</td><td>${escH(i.last_done || 'No record')}</td><td${i.next_due && i.next_due < t ? ' class="bad"' : ''}>${escH(i.next_due || '')}</td>

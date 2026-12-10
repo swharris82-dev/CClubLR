@@ -354,7 +354,7 @@ function drawKitchen(){
     return '<div class="tpt'+(p.due_now?' due':'')+'"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0"><div class="t">'+esc(p.name)+'</div>'+
       '<div class="m">'+esc([p.location,p.apt,lim].filter(Boolean).join(' · '))+'</div></div><div style="display:flex;gap:4px;flex-shrink:0">'+chk+'</div></div>'+
       '<div class="wk">'+p.week.map(d=>'<span title="'+esc(d.date)+'" class="'+(d.bad?'bad':d.n>=p.checks?'ok':d.n?'part':'none')+'">'+(d.n?(p.kind==='hot'?d.min:d.max):'')+'</span>').join('')+'</div>'+
-      (last?'<div class="m" style="margin-top:4px">Last '+last.reading+'°F by '+esc(last.by)+' · '+esc(ago(last.at))+(last.ok?'':' <b style="color:var(--rose)">OUT OF RANGE</b>')+'</div>':'')+
+      (last?'<div class="m" style="margin-top:4px">Last '+last.reading+'°F '+(last.trend?'from BAS trend':'by '+esc(last.by))+' · '+esc(ago(last.at))+(last.ok?'':' <b style="color:var(--rose)">OUT OF RANGE</b>')+'</div>':'')+
       (wr&&ME.role!=='viewer'?'<div class="row" style="margin-top:8px"><input type="number" inputmode="decimal" step="0.1" id="tp'+p.id+'" placeholder="°F" style="font-family:var(--mono);font-size:20px;font-weight:600;max-width:120px">'+
         '<button class="btn" style="flex:1" onclick="logTemp('+p.id+')">Log reading</button></div>':'')+
       (canWork()?'<span class="rm" style="font-size:11px" onclick="pointForm('+p.id+')">edit</span>':'')+'</div>';
@@ -370,8 +370,34 @@ function drawKitchen(){
     }).join('')+(canWork()?'<button class="btn-2 full" style="margin-top:10px" onclick="itemForm()">+ Add an item</button>':'')+'</div>';
     h+='<div class="panel"><div class="eyebrow">Inspector binder</div><div class="mid" style="font-size:13px">Temperature logs by day and shift, every service date with who did it, and corrective actions. Print it or keep it on the phone for the inspector.</div>'+
       '<div class="acts" style="margin-top:10px"><button class="btn" onclick="openHtml(\'/kitchen/binder?days=30\')">Last 30 days</button><button class="btn-2" onclick="openHtml(\'/kitchen/binder?days=90\')">Last 90 days</button></div></div>';
+    if(ME&&['admin','manager'].includes(ME.role)) h+='<div class="panel"><div class="eyebrow">Fill gaps from BAS trends</div><div class="mid" style="font-size:13px">Past shifts with no log entry can be filled from the walk-in cooler and walk-in freezer trend history. Filled entries are marked T and don\'t count as hand checks.</div>'+
+      '<div class="acts" style="margin-top:10px"><button class="btn-2" onclick="backfillSheet()">See what would be added</button></div></div>';
   }
   $('kitchenBody').innerHTML=h;
+}
+async function backfillSheet(){
+  sheet('Fill gaps from BAS trends','Kitchen temperature log','<div class="panel" id="bfBody"><span class="spin"></span><span class="dim">Checking the trend history</span></div>');
+  try{
+    const d=await api('/kitchen/backfill');
+    const rng=b=>b.first_date?esc(fmtDate(b.first_date))+' to '+esc(fmtDate(b.last_date)):'';
+    let h='<div class="mid" style="font-size:13px;margin-bottom:8px">Each shift gets the trend reading closest to 9 AM or 3 PM. Shifts that already have a hand log are left alone. No work orders are opened.</div>';
+    h+=d.boxes.map(b=>'<div class="tpt"><div class="t">'+esc(b.box)+'</div><div class="m">'+
+      (!b.point_id?'Not on the temperature log':!b.trend_n?'No trend history saved':'<b>'+b.adds+'</b> entr'+(b.adds===1?'y':'ies')+(b.days?' over '+b.days+' days, '+rng(b):'')+(b.out_of_range?' · <span style="color:var(--rose)">'+b.out_of_range+' out of range</span>':'')+
+        '<br>Trend saved '+esc(fmtDate(String(b.trend_first).slice(0,10)))+' to '+esc(fmtDate(String(b.trend_last).slice(0,10)))+' · '+b.skipped_logged+' shifts already logged by hand')+'</div></div>').join('');
+    if(d.no_trend.length) h+='<div class="dim" style="font-size:12px;margin-top:6px">No BAS trend for: '+esc(d.no_trend.join(', '))+'</div>';
+    h+='<div class="acts" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">'+(d.total?'<button class="btn" onclick="backfillRun()">Add '+d.total+' entr'+(d.total===1?'y':'ies')+'</button>':'<span class="dim">Nothing to add.</span>')+
+      (d.already_added?'<button class="btn-2" style="color:var(--rose)" onclick="backfillUndo('+d.already_added+')">Remove the '+d.already_added+' filled-in entries</button>':'')+'</div>';
+    $('bfBody').innerHTML=h;
+  }catch(e){ $('bfBody').innerHTML='<div class="note n-safe"><b>Failed</b>'+esc(e.message)+'</div>'; }
+}
+async function backfillRun(){
+  try{ const d=await api('/kitchen/backfill',{method:'POST',body:{}}); toast('Added '+d.added+' entries from BAS trends'); closeSheet(); KIT=null; loadKitchen(); }
+  catch(e){ alert(e.message); }
+}
+async function backfillUndo(n){
+  if(!confirm('Remove the '+n+' entries filled in from BAS trends? Hand logs stay.')) return;
+  try{ const d=await api('/kitchen/backfill/undo',{method:'POST',body:{}}); toast('Removed '+d.removed+' entries'); closeSheet(); KIT=null; loadKitchen(); }
+  catch(e){ alert(e.message); }
 }
 async function logTemp(id){
   const p=KIT.points.find(x=>x.id===id), v=parseFloat($('tp'+id).value);
