@@ -82,7 +82,7 @@ const PLX={
 };
 let PLX_SEL=null;
 function plxHits(){
-  const svg=document.querySelector('#plFig svg');if(!svg||svg.querySelector('.pl-hit'))return;
+  const svg=document.querySelector('#plFig svg');if(!svg||svg.querySelector('.pl-hit[data-k]'))return;
   let h='';Object.entries(PLX).forEach(([k,c])=>{const[x,y,w,ht]=c.box;h+='<rect class="pl-hit" tabindex="0" role="button" aria-label="'+c.n+'" data-k="'+k+'" x="'+x+'" y="'+y+'" width="'+w+'" height="'+ht+'" rx="16"><title>'+c.n+'</title></rect>'});
   svg.insertAdjacentHTML('beforeend',h);
   svg.querySelectorAll('.pl-hit').forEach(r=>{const go=()=>plxOpen(r.dataset.k);r.addEventListener('click',go);r.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}})});
@@ -132,7 +132,7 @@ async function plxChart(c){
 }
 
 /* ---------- status strip ---------- */
-function plxStripHtml(){return '<div class="plstrip" id="plStrip">'+['chiller','tower','chp','boil','walk','alm'].map(k=>'<div class="plpill" id="plP-'+k+'" onclick="'+(k==='alm'?'plxScrollAlarms()':'plxOpen(\''+k+'\')')+'"><span class="d"></span><div><div class="t"></div><div class="v">--</div></div></div>').join('')+'</div>'}
+function plxStripHtml(){return '<div class="plstrip" id="plStrip">'+['chiller','tower','chp','boil','walk','alm'].map(k=>'<div class="plpill" id="plP-'+k+'" onclick="'+(k==='alm'?'plxScrollAlarms()':(k==='walk'?'plBoxSheet(\'all\')':'plxOpen(\''+k+'\')'))+'"><span class="d"></span><div><div class="t"></div><div class="v">--</div></div></div>').join('')+'</div>'}
 function plxScrollAlarms(){if($('plWall')){plxExitWall()}const a=$('plAlm');if(a)a.scrollIntoView({behavior:'smooth',block:'start'})}
 function plxStrip(V,A){
   if(!$('plStrip'))return;
@@ -141,7 +141,8 @@ function plxStrip(V,A){
   set('tower','Tower fan',V.hz==null?'--':Math.round(V.hz)+' Hz',PLX.tower.st(V)[0]);
   set('chp','CHW supply',V.chws==null?'--':plF(V.chws)+'°F',V.chws>50?'bad':PLX.chp.st(V)[0]);
   const bf=Math.max(V.b1||0,V.b2||0);set('boil','Hot water',V.bLock?'LOCKOUT':V.hws==null?'--':plF(V.hws,0)+'°F',V.bLock?'bad':V.hws!=null&&V.hws<120&&V.hwp?'bad':bf>2?'run':'');
-  set('walk','Walk-in',V.walk==null?'--':plF(V.walk)+'°F',V.walk>41?'bad':'run');
+  if(typeof plBoxPill==='function'){const p=plBoxPill(V);set('walk','Walk-ins and coolers',p.v,p.cls)}
+  else set('walk','Walk-in',V.walk==null?'--':plF(V.walk)+'°F',V.walk>41?'bad':'run');
   const cr=A.filter(a=>a.level==='critical'&&!a.acked).length,wn=A.length-cr;
   set('alm','Alarms',A.length?(cr?cr+' critical':'')+(cr&&wn?' · ':'')+(wn?wn+' warn':''):'None',cr?'bad':wn?'warn':'run');
 }

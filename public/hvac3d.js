@@ -1072,6 +1072,39 @@ function walkinUnit(v,sc,x,z){ const MT=mats();
   add(WK,box(1.0,.5,.7,MT.galv),-.4,2.25,0); const wkf=prop(WK,.24,4,MT.galvDark); wkf.position.set(-.4,2.52,0);
   const wscr=screen(WK,.5,.24,256,-.5,1.45,.86);
   return {WK,wkf,wscr}; }
+/* walk-in freezer, cook line reach-in and bar cooler in a row (12/10).
+   Readings come from plView().boxes (plant-boxes.js); tap one for its sheet. */
+function coldBoxUnits(v,sc,x0,z){ const MT=mats();
+  const glassM=()=>new THREE.MeshStandardMaterial({color:0xbfe6ff,metalness:.2,roughness:.08,transparent:true,opacity:.55,emissive:0x7fc4ff,emissiveIntensity:.35});
+  add(sc,box(5.8,.1,2.0,MT.concrete),x0+2.1,-.03,z);
+  // walk-in freezer
+  const FZ=grp(sc,x0,0,z); add(FZ,box(1.6,1.7,1.3,MT.white),0,.85,0); add(FZ,box(.6,1.3,.05,MT.galv),.35,.75,.66); frameLines(FZ,1.6,1.7,1.3,0x9fc0e6,.7,0,.85,0);
+  add(FZ,box(.7,.32,.5,MT.galv),-.35,1.86,0); const fzf=prop(FZ,.17,4,MT.galvDark); fzf.position.set(-.35,2.04,0);
+  const fzs=screen(FZ,.46,.22,256,-.38,1.22,.66);
+  // cook line reach-in
+  const RI=grp(sc,x0+2.0,0,z); add(RI,box(.92,1.9,.74,MT.steel),0,.95,0); const rg=glassM();
+  [-.215,.215].forEach(x=>{ add(RI,box(.4,1.45,.03,rg),x,.9,.38); [.45,.85,1.25].forEach((y,j)=>add(RI,box(.3,.12,.2,new THREE.MeshStandardMaterial({color:[0xe0663a,0x2f9a63,0xe9a23b][j],roughness:.6})),x,y+.08,.18)); });
+  const ris=screen(RI,.42,.16,256,0,1.79,.375);
+  // bar cooler with bottles on the counter
+  const BC=grp(sc,x0+3.8,0,z); add(BC,box(1.5,.08,.72,MT.wood),0,.94,0); add(BC,box(1.42,.9,.64,MT.dark),0,.45,0); const bg=glassM();
+  [-.46,0,.46].forEach(x=>add(BC,box(.4,.58,.03,bg),x,.38,.33));
+  [[-.55,0x2f9a63],[-.4,0xa86b1a],[-.25,0x3d8fd6],[.35,0xc94a35],[.5,0x2f9a63]].forEach(([x,c])=>{ const m=new THREE.MeshStandardMaterial({color:c,metalness:.2,roughness:.15,transparent:true,opacity:.85});
+    add(BC,cyl(.045,.045,.26,m,'y',10),x,1.11,-.1); add(BC,cyl(.016,.016,.12,m,'y',8),x,1.3,-.1); });
+  const bcs=screen(BC,.42,.14,256,0,.8,.33);
+  const G={frz:FZ,reach:RI,bar:BC}, S={frz:fzs,reach:ris,bar:bcs};
+  Object.entries(G).forEach(([k,o])=>v.tap(o,()=>typeof plBoxSheet==='function'&&plBoxSheet(k)));
+  const L={frz:v.label('',[x0,2.5,z],'sm'),reach:v.label('',[x0+2.0,2.3,z],'sm'),bar:v.label('',[x0+3.8,1.8,z],'sm')};
+  const f1=n=>n==null||isNaN(n)?'--':(+n).toFixed(1);
+  return {update(V,dt){
+    fzf.rotation.y+=dt*12;
+    (V&&V.boxes||[]).forEach(b=>{
+      const col=b.state==='bad'?'#ff6b5a':b.state==='warn'?'#ffc53d':b.temp==null?'#7f97b5':'#7fd8ff', sc2=S[b.k];
+      if(sc2) sc2.draw(f1(b.temp)+b.state,(g,w,h)=>{ g.fillStyle='#071226'; g.fillRect(0,0,w,h); g.font='800 '+Math.round(h*.6)+'px Figtree,system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillStyle=col; g.fillText(f1(b.temp)+'°F',w/2,h/2+4); });
+      if(L[b.k]){ v.setLabel(L[b.k],(b.short||b.name)+'<b>'+f1(b.temp)+'°</b>','sm '+(b.state==='bad'?'bad':'cold')); L[b.k].hide=b.temp==null; }
+      const gm=b.k==='reach'?rg:b.k==='bar'?bg:null; if(gm){ gm.emissive.set(b.state==='bad'?0xff6b5a:0x7fc4ff); gm.emissiveIntensity=b.temp==null?.05:.35; }
+    });
+  }};
+}
 function phxUnit(v,sc,x,z){ const MT=mats();
   const PX=grp(sc,x,0,z);
   add(PX,box(.22,1.6,1.0,MT.york),-.75,.9,0); add(PX,box(.18,1.5,.95,MT.york),.55,.88,0); add(PX,box(.15,1.7,.15,MT.yorkDark),1.15,.85,0);
@@ -1115,6 +1148,8 @@ function mountPlant(host){
   const {TW,twFan,rainF,airF,plume,basin}=towerUnit(v,sc,-9.6,-1.0);
   // ---- walk-in (outside, front left) ----
   const {WK,wkf,wscr}=walkinUnit(v,sc,-9.0,3.2);
+  // ---- walk-in freezer, cook line reach-in, bar cooler (front row) ----
+  const CB=coldBoxUnits(v,sc,-10.2,6.0);
   // ---- pumps ----
   const cwp=pump(sc,{col:new THREE.MeshStandardMaterial({color:0x2f8c94,metalness:.4,roughness:.4})}); cwp.g.position.set(-3.6,0,1.9);
   const chp=pump(sc,{col:new THREE.MeshStandardMaterial({color:0x2f6fb0,metalness:.4,roughness:.4})}); chp.g.position.set(3.8,0,2.3);
@@ -1202,6 +1237,7 @@ function mountPlant(host){
     wkf.rotation.y+=dt*(cw?14:0); const wt=V.walk;
     wscr.draw(f1(wt),(g,w,h)=>{ g.fillStyle='#071226'; g.fillRect(0,0,w,h); g.font='800 '+Math.round(h*.6)+'px Figtree,system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillStyle=wt>41?'#ff6b5a':'#7fd8ff'; g.fillText(f1(wt)+'°F',w/2,h/2+4); });
     v.setLabel(L.walk,'Walk-in<b>'+f1(wt)+'°</b>','sm '+(wt>41?'bad':'cold')); L.walk.hide=wt==null;
+    CB.update(V,dt);
     // clubhouse, time of day
     const h=V.hour==null?12:V.hour, night=h<6||h>=19.5?1:h<7.5?(7.5-h)/1.5:h>18?(h-18)/1.5:0;
     winMat.opacity=.3+.65*night; winMat.color.set(V.chws>50?0xffb070:0xffd58a); winGl.forEach(g=>g.material.color.setRGB(.5*night,.36*night,.15*night));

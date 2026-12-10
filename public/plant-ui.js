@@ -88,6 +88,7 @@ const PL_SCEN=[
   ['tower','Tower VFD ignoring the BAS','The drive runs 60 Hz on AI1 while the BAS signal reads 3%. Condenser water gets overcooled.'],
   ['lowdt','Low chilled water delta T','Like 10/13: 833 gpm and about a 3.5°F delta T. Points to 3-way valves, wide-open coil valves, or too much pump flow.'],
   ['walkin','Walk-in loses condenser water','Chiller off, the BAS stops the condenser water pump, and the water-cooled walk-in trips on head pressure.'],
+  ['freezer','Walk-in freezer warming','The freezer door is propped open. The box climbs past 0°F, then past 10°F while the reach-in and bar cooler hold.'],
   ['phx','PHX-1 free cooling with no flow','Like 11/13 and 11/14: PHX-1 on, its temperatures frozen, chilled water supply climbing, front of house warming.'],
   ['ahufan','Kitchen AHU fan failure','AHU-7 is commanded on but the supply fan never proves. Kitchen heat builds and the alarm goes critical.'],
   ['boiler','Boiler no-flow lockout','Like the Commons Raypak on 11/14: the hot water pump motor runs but the coupler is gone. No flow, the boiler locks out, and hot water supply falls.']
@@ -105,6 +106,7 @@ const PL_FAULTS=[
   ['CONTROL PANEL - POWER FAILURE','c','Control power was lost. Whether it restarts depends on the auto-restart setting.',['Control power transformer and fuses.','History screen time vs utility events.']]
 ];
 const PL_CHECKS={
+  freezer:['Is the door shut and the strip curtain down? Check the door heater and gasket for ice.','Evaporator fans running and the coil not iced over? A long defrost or a stuck defrost timer reads the same way.','Condensing unit running? Listen for the compressor and feel the suction line.','Move product to another freezer if it stays above 10°F.'],
   walkin:['Is the condenser water pump running? If off, start it and reset the walk-in high pressure control.','Keep the condenser pump on 24/7 until Northwest ties it to the walk-in call.'],
   tower:['At the ABB keypad: Hand/Off/Auto and the speed reference source.','AI1 wiring and scaling from the BAS output.','Do not change drive modes without knowing what it runs.'],
   coldcw:['Tower fan speed and bypass valve.','If PHX-1 is also running, check the changeover sequence.'],
@@ -113,7 +115,7 @@ const PL_CHECKS={
   boiler:['Is the hot water pump shaft actually turning? Look through the coupler guard. A motor can run with a failed coupler.','Boiler display: error 59 or a no-flow code, flow reading at 0 gpm.','Isolation valves, strainer, and air in the loop.','Once flow is back, reset the boiler and watch supply climb toward setpoint.'],
   stale:['Is the gateway box powered and on the BAS network?','Can it reach the internet? Check the PLANT_INGEST_KEY on both ends.']
 };
-const PL_EQ={trip:'chiller',short:'chiller',walkin:'walk',tower:'tower',coldcw:'tower',lowdt:'bld',phx:'phx',boiler:'boil'};
+const PL_EQ={freezer:'frz',trip:'chiller',short:'chiller',walkin:'walk',tower:'tower',coldcw:'tower',lowdt:'bld',phx:'phx',boiler:'boil'};
 const PL_TRENDS={
   chw:{n:'Chilled water',s:[['lchwt','Leaving CHW','#3d8fd6'],['chwr','Return CHW','#e0663a'],['chws','Supply to building','#8DB8E0']]},
   cw:{n:'Condenser water',s:[['ecwt','Cond to chiller','#2f8c94'],['lcwt','Cond from chiller','#e0663a'],['oa_wb','Outside wet bulb','#9aa3ad']]},
@@ -210,7 +212,7 @@ function plTc(t){
 
 /* ================= demo simulation ================= */
 function plSimReset(){
-  PLSIM={t:300,st:0,run:true,fault:'',starts:[200],ar:0,lchw:44,chwr:52,chws:44.4,flow:480,ecwt:78,lcwt:86,oaDb:65,oaWb:58,sig:55,hz:33,fla:60,walk:36,cwp:true,chwp:true,phx:false,phxIn:57.5,phxOut:52.7,load:150,sp:44,hws:150,hwr:136,hwp:true,hwFlow:60,b1:0,b2:0,bLock:false};
+  PLSIM={t:300,st:0,run:true,fault:'',starts:[200],ar:0,lchw:44,chwr:52,chws:44.4,flow:480,ecwt:78,lcwt:86,oaDb:65,oaWb:58,sig:55,hz:33,fla:60,walk:36,frz:-4,reach:37,bar:38,cwp:true,chwp:true,phx:false,phxIn:57.5,phxOut:52.7,load:150,sp:44,hws:150,hwr:136,hwp:true,hwFlow:60,b1:0,b2:0,bLock:false};
   PLHIST=[];PLDEMO_ALM={};PLDEMO_LOG=[];PLDEMO_ACK=new Set();
   if(typeof ahuSimReset==='function')ahuSimReset();
   if(typeof eqSimReset==='function')eqSimReset();
@@ -259,6 +261,11 @@ function plStep(warm){
     s.ecwt+=((s.run||s.phx?tgt:target)-s.ecwt)*.15+plR(.2)}
   s.lcwt=s.ecwt+(s.run?3+7*s.load/220:.4);
   if(sc==='walkin')s.walk=Math.min(55,s.walk+.13+plR(.02));else s.walk+=(36-s.walk)*.2+plR(.25);
+  // other cold boxes: freezer, cook line reach-in, bar cooler (demo values)
+  if(s.frz==null){s.frz=-4;s.reach=37;s.bar=38}
+  if(sc==='freezer')s.frz=Math.min(28,s.frz+.18+plR(.03));else s.frz+=(-4-s.frz)*.15+plR(.3);
+  s.reach+=(37+(hr>11&&hr<14||hr>17&&hr<21?1.6:0)-s.reach)*.15+plR(.25);
+  s.bar+=(38+(hr>16&&hr<23?1.2:0)-s.bar)*.15+plR(.2);
   // heating hot water: outdoor reset, lead/lag boilers on firing rate
   const hwMax=s.hwMax==null?160:s.hwMax,hwSp=plClamp(hwMax-(s.oaDb-40)*1.1,Math.min(120,hwMax),hwMax);
   s.hwp=O.hw_pump!==0;s.hwFlow=s.hwp?60+plR(1.5):0;
@@ -271,7 +278,7 @@ function plStep(warm){
   s.hwr=s.bLock?Math.max(58,s.hwr+(s.hws-4-s.hwr)*.1):s.hws-(6+s.b1*.08+s.b2*.06)+plR(.2);
   if(sc!=='phx'){s.phxIn=s.lchw+1.5;s.phxOut=s.lchw}
   else{s.phxIn=57.5;s.phxOut=52.7}
-  PLHIST.push({t:s.t,lchwt:s.lchw,chwr:s.chwr,chws:s.chws,ecwt:s.ecwt,lcwt:s.lcwt,oa_wb:s.oaWb,tower_sig_hz:s.sig*.6,tower_hz:s.hz,fla_pct:s.fla,walkin_temp:s.walk,hws:s.hws,hwr:s.hwr,chw_gpm:s.flow});
+  PLHIST.push({t:s.t,lchwt:s.lchw,chwr:s.chwr,chws:s.chws,ecwt:s.ecwt,lcwt:s.lcwt,oa_wb:s.oaWb,tower_sig_hz:s.sig*.6,tower_hz:s.hz,fla_pct:s.fla,walkin_temp:s.walk,box_frz:s.frz,box_reach:s.reach,box_bar:s.bar,hws:s.hws,hwr:s.hwr,chw_gpm:s.flow});
   if(PLHIST.length>1440)PLHIST.shift();
   if(typeof ahuSimStep==='function')ahuSimStep(s);
   if(typeof eqSimStep==='function')eqSimStep(s);
@@ -289,7 +296,7 @@ function plView(){
     return {run:s.run,fault:s.fault,lchw:s.lchw,chwr:s.chwr,chws:s.chws,flow:s.flow,ecwt:s.ecwt,lcwt:s.lcwt,evap:s.run?plPsig(s.lchw-3):plPsig(s.lchw),cond:plPsig(s.lcwt+2),
       fla:s.fla,sig:s.sig,hz:s.hz,oaDb:s.oaDb,oaWb:s.oaWb,cwp:s.cwp,chwp:s.chwp,phx:s.phx,phxIn:s.phxIn,phxOut:s.phxOut,walk:s.walk,
       hws:s.hws,hwr:s.hwr,hwp:s.hwp,hwFlow:s.hwFlow,b1:s.b1,b2:s.b2,bLock:s.bLock,hour:(s.t/60)%24,
-      starts1h:s.starts.filter(x=>x>s.t-60).length,starts2h:s.starts.filter(x=>x>s.t-120).length,clock:plClock(s.t)};
+      starts1h:s.starts.filter(x=>x>s.t-60).length,starts2h:s.starts.filter(x=>x>s.t-120).length,clock:plClock(s.t),boxes:typeof plBoxes==='function'?plBoxes(s):[]};
   }
   const v={};(PL.points||[]).forEach(p=>v[p.key]=p);
   const n=k=>v[k]&&v[k].value!=null?+v[k].value:null, b=k=>n(k)===1;
@@ -301,7 +308,7 @@ function plView(){
   return {run,fault:v.fault_text&&v.fault_text.text?v.fault_text.text:'',lchw:n('lchwt'),chwr:n('chwr')!=null?n('chwr'):n('echwt'),chws:n('chws'),flow:n('chw_gpm'),
     ecwt:n('ecwt'),lcwt:n('lcwt'),evap:n('evap_psi'),cond:n('cond_psi'),fla,sig:n('tower_signal'),hz:n('tower_hz')!=null?n('tower_hz'):(n('tower_signal')!=null?n('tower_signal')*.6:null),oaDb:n('oa_db'),oaWb:n('oa_wb'),
     cwp:pump('cw_pump',run||(n('lcwt')!=null&&n('ecwt')!=null&&n('lcwt')-n('ecwt')>2)),chwp:pump('chw_pump',gpm!=null&&gpm>100),phx:b('phx_on'),hws:n('hws'),hwr:n('hwr'),hwp:n('hw_pump')!=null?n('hw_pump')>=1:(n('hw_gpm')>5?true:null),hwFlow:n('hw_gpm'),b1:n('boiler1_fire')!=null?n('boiler1_fire'):(b('boiler1_on')?60:null),b2:n('boiler2_fire')!=null?n('boiler2_fire'):(b('boiler2_on')?60:null),bLock1:n('boiler1_err')>=1,bLock2:n('boiler2_err')>=1,bLock:n('boiler1_err')>=1&&(n('boiler2_err')>=1||n('boiler2_err')==null&&n('boiler2_fire')==null&&n('boiler2_on')==null),hour:new Date().getHours()+new Date().getMinutes()/60,phxIn:n('phx_chw_in'),phxOut:n('phx_chw_out'),walk:n('walkin_temp'),
-    starts1h:PL.starts_1h,starts2h:PL.starts_2h,clock:PL.last_ts?'Updated '+plAgo(PL.last_ts):'No data yet'};
+    starts1h:PL.starts_1h,starts2h:PL.starts_2h,clock:PL.last_ts?'Updated '+plAgo(PL.last_ts):'No data yet',boxes:typeof plBoxes==='function'?plBoxes(null):[]};
 }
 
 /* Demo alarm rules: same rules the server runs on live data. */
@@ -309,6 +316,7 @@ function plRules(V){
   const out=[], dt=V.chwr!=null&&V.lchw!=null?V.chwr-V.lchw:null;
   if(V.fault)out.push({rule:'trip',level:'critical',equipment:'Chiller (York YK)',title:'Chiller shutdown: '+V.fault,detail:'Leaving chilled water '+plF(V.lchw)+'°F, flow '+Math.round(V.flow||0)+' gpm.',fault:V.fault});
   if(V.starts2h>=4)out.push({rule:'short',level:'warn',equipment:'Chiller (York YK)',title:'Chiller short cycling',detail:V.starts2h+' starts in the last 2 hours.',fault:'LEAVING CHILLED LIQUID - LOW TEMPERATURE'});
+  if(PLSCEN==='freezer'){const f=(V.boxes||[]).find(b=>b.k==='frz'&&b.src==='sim');if(f&&f.temp>10)out.push({rule:'freezer',level:'critical',equipment:'Walk-in freezer',title:'Walk-in freezer at '+plF(f.temp)+'°F',detail:'Over 10°F and climbing. Check the door, the evaporator and the condensing unit, and tell the chef so product can be moved.'});else if(f&&f.temp>0)out.push({rule:'freezer',level:'warn',equipment:'Walk-in freezer',title:'Walk-in freezer above 0°F',detail:'Box at '+plF(f.temp)+'°F. Could be a defrost; check again in 30 minutes.'})}
   if(V.walk>41)out.push({rule:'walkin',level:'critical',equipment:'Walk-in cooler',title:'Walk-in cooler above 41°F',detail:'Box at '+plF(V.walk)+'°F. Condenser water pump is '+(V.cwp?'on':'off')+'. Tell the chef so product can be moved.'});
   if(V.sig!=null&&V.hz!=null&&Math.abs(V.sig*.6-V.hz)>10)out.push({rule:'tower',level:'warn',equipment:'Tower VFD 505002',title:'Tower VFD not following the BAS',detail:'BAS signal '+Math.round(V.sig)+'% (about '+Math.round(V.sig*.6)+' Hz) but the drive runs '+Math.round(V.hz)+' Hz.'});
   if(V.run&&V.ecwt<55)out.push({rule:'coldcw',level:'warn',equipment:'Condenser water',title:'Condenser water too cold for the chiller',detail:'Entering condenser water '+plF(V.ecwt)+'°F.'});
@@ -385,7 +393,7 @@ function plSvg(){
   const stars=[];for(let i=0;i<40;i++){const hx=Math.sin(i*12.9898)*43758.5453,hy=Math.sin(i*78.233)*12543.17,x=Math.round((hx-Math.floor(hx))*1190)+5,y=Math.round((hy-Math.floor(hy))*200)+6;if(x>460&&x<800&&y<100)continue;stars.push('<circle class="pl-star" cx="'+x+'" cy="'+y+'" r="'+(i%3?1:1.6)+'" style="animation-delay:'+((i*.37)%3).toFixed(2)+'s"/>')}
   const drops=[];for(let i=0;i<16;i++){const x=88+i*9.5;drops.push('<circle class="pl-drop" cx="'+x.toFixed(1)+'" cy="'+(148+(i*7)%12)+'" r="1.8" style="animation-duration:'+(.62+(i*13)%7*.06).toFixed(2)+'s;animation-delay:-'+((i*.29)%.9).toFixed(2)+'s"/>')}
   const spl=[];for(let i=0;i<6;i++)spl.push('<ellipse class="pl-splash" cx="'+(96+i*26)+'" cy="235" rx="7" ry="2" style="animation-delay:'+(i*.17).toFixed(2)+'s"/>');
-  return '<svg viewBox="0 0 1200 772" role="img" aria-label="Central plant drawing: cooling tower, York chiller, pumps, PHX-1, boilers, clubhouse and walk-in">'+
+  return '<svg viewBox="0 0 1200 772" role="img" aria-label="Central plant drawing: cooling tower, York chiller, pumps, PHX-1, boilers, clubhouse, walk-in cooler, walk-in freezer, cook line reach-in and bar cooler">'+
   '<defs>'+
    '<linearGradient id="plBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#18345f"/><stop offset="1" stop-color="#0d1e3a"/></linearGradient>'+
    '<pattern id="plGrid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#fff" stroke-opacity=".035"/></pattern>'+
@@ -459,6 +467,7 @@ function plSvg(){
    '<rect x="214" y="510" width="22" height="26" rx="3" fill="url(#plMetal)" stroke="#55657a"/>'+
    '<text x="131" y="616" text-anchor="middle" font-size="12.5" font-weight="700" fill="#cfdcec">Walk-in cooler</text>'+
   '</g>'+
+  (typeof plBoxSvg==='function'?plBoxSvg():'')+
   // pumps
   plPump('plCwp',300,470,'CW pump')+plPump('plChp',900,470,'CHW pump')+
   // chiller
@@ -526,6 +535,7 @@ function plSvg(){
   '<rect id="plHtower" class="pl-halo" x="46" y="26" width="226" height="238" rx="18"/>'+
   '<rect id="plHchiller" class="pl-halo" x="410" y="184" width="408" height="296" rx="18"/>'+
   '<rect id="plHwalk" class="pl-halo" x="38" y="490" width="208" height="128" rx="14"/>'+
+  '<rect id="plHfrz" class="pl-halo" x="4" y="630" width="78" height="138" rx="12"/><rect id="plHreach" class="pl-halo" x="80" y="630" width="78" height="138" rx="12"/><rect id="plHbar" class="pl-halo" x="156" y="630" width="78" height="138" rx="12"/>'+
   '<rect id="plHphx" class="pl-halo" x="506" y="480" width="128" height="140" rx="14"/>'+
   '<rect id="plHbld" class="pl-halo" x="950" y="24" width="230" height="236" rx="18"/>'+
   '<rect id="plHboil" class="pl-halo" x="626" y="606" width="236" height="150" rx="18"/>'+
@@ -623,8 +633,9 @@ function plUpdateSvg(V,alarms){
   $('plWalkFrost').setAttribute('opacity',w!=null&&w<38?'.22':'0');
   $('plPhxTxt').textContent=V.phx?'FREE COOLING ON':'OFF';$('plPhxTxt').setAttribute('fill',V.phx?'#7fd8a6':'#7f97b5');
   const warm=V.chws>50,nt=$('plNight')&&+$('plNight').getAttribute('opacity')>.2;document.querySelectorAll('.plWin').forEach(x=>{x.setAttribute('fill',warm?'#ffb070':'#ffe7a6');x.setAttribute('filter',nt?'url(#plGlow)':'')});
-  const hal={tower:0,chiller:0,walk:0,phx:0,bld:0,boil:0},lv={};
-  alarms.forEach(a=>{const e=PL_EQ[a.rule]||(/^(ahu|fcu|ef|ref|zone|dev)\./.test(String(a.rule))?'bld':'');if(e){hal[e]=1;if(a.level==='critical'||lv[e]!=='critical')lv[e]=a.level}});
+  if(typeof plBoxSvgUpdate==='function')plBoxSvgUpdate(V);
+  const hal={tower:0,chiller:0,walk:0,phx:0,bld:0,boil:0,frz:0,reach:0,bar:0},lv={};
+  alarms.forEach(a=>{const e=PL_EQ[a.rule]||(typeof plBoxOfRule==='function'&&plBoxOfRule(a.rule))||(/^(ahu|fcu|ef|ref|zone|dev)\./.test(String(a.rule))?'bld':'');if(e){hal[e]=1;if(a.level==='critical'||lv[e]!=='critical')lv[e]=a.level}});
   Object.keys(hal).forEach(k=>{const h=$('plH'+k);h.classList.toggle('on',!!hal[k]);h.classList.toggle('pl-warnh',lv[k]==='warn')});
 }
 

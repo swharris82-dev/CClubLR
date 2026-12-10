@@ -302,13 +302,15 @@ function keyOk(req) {
 
 function status() {
   const v = latest();
+  const equip = bas.equipment(v);
   const lastTs = Object.values(v).reduce((m, r) => r.ts > m ? r.ts : m, '');
   const live = !!lastTs && (Date.now() - Date.parse(lastTs)) < STALE_MIN * 60000;
   return {
     live, last_ts: lastTs || null, gateway_key_set: (process.env.PLANT_INGEST_KEY || '').length >= 24,
     points: POINTS.map(p => Object.assign({}, p, v[p.key] ? { value: v[p.key].value, text: v[p.key].text, ts: v[p.key].ts } : {})),
     ahu_points: AHU_PTS,
-    equip: bas.equipment(v),
+    equip,
+    boxes: (() => { try { return require('./boxes').list(equip); } catch (e) { return []; } })(),
     equip_roles: bas.ROLES,
     hw_map: (() => { try { return bas.hwMap(); } catch (e) { return {}; } })(),
     ahus: AHUS.map(a => { const { x, ts } = ahuValues(v, a); return Object.assign({}, a, { values: x, ts: ts || null }); }),

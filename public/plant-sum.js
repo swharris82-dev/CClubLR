@@ -86,7 +86,7 @@ function plSumRows(V){
   ];
   const oth=[
     {l:'Walk-in cooler',v:V.walk,u:'°F',sp:36,band:[33,41],sc:[25,55],k:'walkin_temp',s:V.walk>41?'bad':''}
-  ];
+  ].concat(typeof plBoxSumRows==='function'?plBoxSumRows(V):[]);
   /* Commons Raypak (Mech 101), its own heating loop */
   const C=typeof blrVals==='function'?blrVals('blr.commons').v||{}:{}, n=v=>v==null||v===''||isNaN(+v)?null:+v;
   const rk='blr.commons.', rFlow=n(C.flow), rPump=n(C.pump)!=null?n(C.pump)>=1:null, rsp=n(C.sys_sp);
@@ -128,13 +128,13 @@ function plSumHtml(){
   return '<div class="panel pmap"><div class="pshd"><div><div class="big" id="psTitle">Central plant</div><div class="sub" id="psSub"></div></div><span class="psbadge" id="psBadge">--</span></div>'+(typeof plMapHtml==='function'?plMapHtml():'')+'</div>'+
     '<div class="panel" id="psAlmP"><div class="eyebrow">Needs attention <span id="plAlmN"></span></div><div id="plAlm"></div></div>'+
     sec('chw','Chilled water',"plSumTap('lchwt')")+sec('cw','Condenser water and tower',"plSumTap('ecwt')")+
-    sec('hw','Heating hot water',"PLVIEW='boilers';plBuilt='';drawPlant()")+sec('com','Commons Raypak',"PLVIEW='boilers';plBuilt='';drawPlant()")+sec('oth','Walk-in and free cooling',null)+
+    sec('hw','Heating hot water',"PLVIEW='boilers';plBuilt='';drawPlant()")+sec('com','Commons Raypak',"PLVIEW='boilers';plBuilt='';drawPlant()")+sec('oth','Walk-ins, coolers and free cooling',null)+
     (typeof ahuStripHtml==='function'?ahuStripHtml():'')+
     '<div class="panel"><details><summary class="eyebrow" style="cursor:pointer;margin:0">'+(PLMODE==='demo'?'Demo event log':'Alarm history')+'</summary><div class="pllog" id="plLog" style="margin-top:8px"></div></details></div>';
 }
 
 /* ---------- 4-hour traces ---------- */
-const PLS_KEYS=['lchwt','chws','chwr','chw_gpm','fla_pct','ecwt','lcwt','tower_hz','oa_wb','hws','hwr','hw_gpm','walkin_temp','blr.commons.sys_supply','blr.commons.bldg_supply','blr.commons.bldg_return','blr.commons.blr_hws','blr.commons.blr_hwr','blr.commons.flow','blr.commons.fire'];
+const PLS_KEYS=['lchwt','chws','chwr','chw_gpm','fla_pct','ecwt','lcwt','tower_hz','oa_wb','hws','hwr','hw_gpm','walkin_temp','ref.101105-8.temp','blr.commons.sys_supply','blr.commons.bldg_supply','blr.commons.bldg_return','blr.commons.blr_hws','blr.commons.blr_hwr','blr.commons.flow','blr.commons.fire'];
 function plSumHist(k){
   if(!k)return null;
   if(PLMODE==='demo'){const h=PLHIST.slice(-240);return h.map(r=>r[k]).filter(v=>v!=null&&!isNaN(v))}
@@ -164,13 +164,13 @@ function plSumRowHtml(r){
   const mk=has?'<span class="mk" style="left:'+pos(r.v)+'"></span>':'';
   const title=r.band?'Normal '+r.band[0]+' to '+r.band[1]+' '+r.u:'';
   return '<div class="psrow'+(r.s?' '+r.s:'')+'" onclick="plSumTap(\''+(r.k||'')+'\')" title="'+esc(title)+'">'+
-    '<span class="pl">'+esc(r.l)+'</span><span class="pv">'+(has?(+r.v).toFixed(d):'--')+'<small>'+esc(r.u)+'</small></span>'+
+    '<span class="pl">'+esc(r.l)+(r.sub?' <small style="font-weight:600;color:var(--dim)">'+esc(r.sub)+'</small>':'')+'</span><span class="pv">'+(has?(+r.v).toFixed(d):'--')+'<small>'+esc(r.u)+'</small></span>'+
     '<span class="ps">'+(r.sp!=null?(+r.sp).toFixed(r.d==null?1:r.d)+(r.u.startsWith('°')?'°':''):'--')+'</span>'+
-    '<span class="psbar" aria-hidden="true">'+band+spm+mk+'</span>'+plSpark(plSumHist(r.k),r.s)+'</div>';
+    '<span class="psbar" aria-hidden="true">'+band+spm+mk+'</span>'+plSpark(r.hist||plSumHist(r.k),r.s)+'</div>';
 }
 /* tap a row: open its trend */
 const PLS_TREND={lchwt:'chw',chws:'chw',chwr:'chw',chw_gpm:'chw',fla_pct:'motor',ecwt:'cw',lcwt:'cw',oa_wb:'cw',tower_hz:'tower',hws:'hw',hwr:'hw',hw_gpm:'hw',walkin_temp:'walkin'};
-function plSumTap(k){if(k&&k.startsWith('blr.commons.')){PLVIEW='boilers';plBuilt='';drawPlant();return}if(!k||!PLS_TREND[k])return;PLTREND=PLS_TREND[k];PLVIEW='trends';plBuilt='';drawPlant()}
+function plSumTap(k){if(k&&k.startsWith('box:')&&typeof plBoxSheet==='function'){plBoxSheet(k.slice(4));return}if(k&&k.startsWith('blr.commons.')){PLVIEW='boilers';plBuilt='';drawPlant();return}if(!k||!PLS_TREND[k])return;PLTREND=PLS_TREND[k];PLVIEW='trends';plBuilt='';drawPlant()}
 
 /* ---------- refresh ---------- */
 function plSumRefresh(){
