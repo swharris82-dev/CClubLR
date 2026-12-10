@@ -270,4 +270,55 @@ window.drawParts=(orig=>function(){
   openPartsLoad();
 })(window.drawParts);
 
+/* ================= Voice notes into work orders ================= */
+let VREC=null, VCHUNKS=[], VTIMER=null, VSTART=0;
+const VMAX=120;
+function voiceBar(){
+  const box=$('woNew'); if(!box||$('nwVoice')) return;
+  const d=document.createElement('div'); d.id='nwVoice'; d.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px';
+  const can=!!(navigator.mediaDevices&&window.MediaRecorder);
+  d.innerHTML=(can?'<button class="btn" id="nwMic" onclick="voiceToggle()">Speak it</button>':'')+
+    '<button class="btn-2" onclick="voiceType()">Type a quick note</button><span class="dim" id="nwVMsg" style="font-size:13px">'+(can?'Say the equipment, where, what is wrong and how urgent. I fill in the form.':'Type the note and I fill in the form.')+'</span>';
+  const eb=box.querySelector('.eyebrow'); if(eb) eb.insertAdjacentElement('afterend',d); else box.prepend(d);
+}
+window.newWoForm=(orig=>function(){ const r=orig.apply(this,arguments); try{ voiceBar(); }catch(e){} return r; })(window.newWoForm);
+window.staffRequestForm=(orig=>function(){ const r=orig.apply(this,arguments); try{ voiceBar(); }catch(e){} return r; })(window.staffRequestForm);
+window.voiceToggle=async function(){
+  const b=$('nwMic'), m=$('nwVMsg');
+  if(VREC&&VREC.state==='recording'){ VREC.stop(); return; }
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const type=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
+    VREC=new MediaRecorder(stream,type?{mimeType:type,audioBitsPerSecond:32000}:{}); VCHUNKS=[];
+    VREC.ondataavailable=e=>{ if(e.data&&e.data.size) VCHUNKS.push(e.data); };
+    VREC.onstop=async()=>{
+      clearInterval(VTIMER); stream.getTracks().forEach(t=>t.stop());
+      b.textContent='Speak it'; b.disabled=true; m.innerHTML='<span class="spin"></span> Listening to the note…';
+      const blob=new Blob(VCHUNKS,{type:VREC.mimeType||'audio/webm'});
+      try{ const data=await new Promise((ok,no)=>{ const r=new FileReader(); r.onload=()=>ok(String(r.result).split(',').pop()); r.onerror=no; r.readAsDataURL(blob); });
+        await voiceSend({audio:data,mime:blob.type}); }
+      catch(e){ m.innerHTML='<span style="color:var(--rose)">'+e2(e.message)+'</span>'; }
+      b.disabled=false;
+    };
+    VREC.start(1000); VSTART=Date.now(); b.textContent='Stop';
+    VTIMER=setInterval(()=>{ const s=Math.round((Date.now()-VSTART)/1000); m.textContent='Recording '+s+'s. Tap Stop when done.'; if(s>=VMAX) VREC.stop(); },500);
+  }catch(e){ m.innerHTML='<span style="color:var(--rose)">'+e2(e.name==='NotAllowedError'?'The microphone is blocked for this site. Allow it in the browser settings, or type the note.':e.message)+'</span>'; }
+};
+window.voiceType=function(){
+  const m=$('nwVMsg'); if($('nwVText')) return $('nwVText').focus();
+  m.insertAdjacentHTML('afterend','<div style="width:100%;display:flex;gap:8px"><input id="nwVText" placeholder="AHU-3 Grill Room blowing warm, today" style="flex:1"><button class="btn-2" onclick="voiceSend({text:$(\'nwVText\').value})">Fill in</button></div>');
+  $('nwVText').focus();
+};
+async function voiceSend(body){
+  const m=$('nwVMsg');
+  if(body.text!=null&&!String(body.text).trim()) return;
+  if(m) m.innerHTML='<span class="spin"></span> Filling in the form…';
+  let d; try{ d=(await api('/wo-voice',{method:'POST',body})).draft; }catch(e){ if(m) m.innerHTML='<span style="color:var(--rose)">'+e2(e.message)+'</span>'; return; }
+  const set=(id,v)=>{ const el=$(id); if(el&&v!=null&&v!=='') el.value=v; };
+  set('nwT',d.title); set('nwB',d.building); set('nwA',d.apt); set('nwL',d.location); set('nwD',d.description);
+  if($('nwP')&&d.priority) $('nwP').value=d.priority;
+  if($('nwC')&&d.category) $('nwC').value=d.category;
+  if(m) m.innerHTML='Filled in from your note'+(d.transcript?': <i>'+e2(d.transcript.slice(0,200))+'</i>':'')+'. Check it, then tap '+(isStaff()?'Send to maintenance':'Create')+'.';
+}
+
 })();

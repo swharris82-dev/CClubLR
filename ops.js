@@ -255,6 +255,7 @@ function gate(req) {
     let ph = p.match(/^\/api\/workorders\/(\d+)\/photos$/);
     if (ph && isRead) return own(ph[1]);
     if (p === '/api/workorders' && (isRead || method === 'POST')) return null;
+    if (p === '/api/wo-voice' && method === 'POST') return null;   // voice note to fill the request form
     let m = p.match(/^\/api\/workorders\/(\d+)(\/photo|\/note)?$/);
     if (m && (isRead || (m[2] === '/note' && method === 'POST'))) return own(m[1]);
     return 'Department staff accounts can submit and follow requests only';
