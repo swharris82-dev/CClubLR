@@ -262,6 +262,7 @@ function evaluate() {
   hits.push(...bas.hits(v));
   try { hits.push(...watchdog.hits(x)); } catch (e) { console.log('Watchdog check failed: ' + e.message); }
   try { hits.push(...require('./faults').ahuChecks(v, AHUS, ahuValues, x)); } catch (e) { console.log('AHU fault checks failed: ' + e.message); }
+  try { hits.push(...require('./plantwx').hits(x)); } catch (e) { console.log('Plant weather checks failed: ' + e.message); }
   const confirmed = persistFilter(hits);
   for (const h of confirmed) {
     const cur = open.find(a => a.rule === h.id);
@@ -315,6 +316,7 @@ function status() {
     starts_2h: startsSince(iso(new Date(Date.now() - 2 * 3600e3))),
     alarms: require('./faults').rank(db.prepare('SELECT * FROM plant_alarms WHERE cleared_at IS NULL ORDER BY level, started_at DESC').all().map(stripPrivate)),
     history: db.prepare('SELECT * FROM plant_alarms ORDER BY started_at DESC LIMIT 40').all().map(stripPrivate),
+    advice: (() => { try { const x = {}; for (const k of KEYS) x[k] = v[k] ? num(v[k].value) : null; return require('./plantwx').advice(x); } catch (e) { return []; } })(),
     gaps: watchdog.gaps(15),
     feeds: (() => { const ls = watchdog.lastSeen(); return Object.entries(watchdog.FEEDS).map(([k, f]) => ({ source: k, label: f.label, last_at: ls[k] || null })); })()
   };
@@ -403,7 +405,7 @@ function mount(app, auth) {
                     clears and comes back (default 60)
    Boiler alarms, the Raypak error and the gateway going quiet page even
    though some are "warn", because each means heat or monitoring is lost. */
-const ALWAYS = /(^stale$|^wd\.(gateway|scanner|control)$|b\d+alarm$|\.err$|^boiler$|^walkin$)/;
+const ALWAYS = /(^stale$|^frz\.oa$|^wd\.(gateway|scanner|control)$|b\d+alarm$|\.err$|^boiler$|^walkin$)/;
 function alarmNotices() {
   const levels = String(process.env.ALARM_LEVELS || 'critical').split(',').map(s => s.trim()).filter(Boolean);
   const delay = Math.max(0, parseFloat(process.env.ALARM_DELAY_MIN || '3')) * 60000;

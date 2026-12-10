@@ -30,7 +30,9 @@ const SCORES = {
   fan: [9, 1, 8], fight: [3, 9, 3], nocool: [8, 3, 4], hothd: [5, 6, 2], nooa: [6, 2, 2],
   g36matlo: [2, 4, 5], g36mathi: [2, 4, 4], g36chwleak: [3, 7, 3], g36hwleak: [4, 8, 3], g36econhot: [4, 7, 2], g36noecon: [0, 6, 1],
   // equipment off the BAS scanner (fcu./ef./ref./zone./dev.<id>.<rule>)
-  'ref.': [3, 3, 9]
+  'ref.': [3, 3, 9],
+  // weather tied to the plant (plantwx.js)
+  'frz.hw': [2, 1, 9], 'frz.boil': [6, 1, 7], 'frz.oa': [3, 1, 10], 'frz.cw': [0, 1, 8]
 };
 const WHY = ['comfort', 'energy', 'equipment'];
 

@@ -151,6 +151,7 @@ require('./weather').mount(app, auth);
 require('./manuals').mount(app, auth);
 require('./partslists').mount(app, auth);
 require('./refrigerant').mount(app, auth);
+require('./plantwx').mount(app, auth);
 require('./zones').mount(app, auth);
 langs.mount(app, auth);
 

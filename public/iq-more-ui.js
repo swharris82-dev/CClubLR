@@ -11,6 +11,10 @@ const when=t=>{try{return new Date(t).toLocaleString([], {month:'short',day:'num
 if(typeof PL_CHECKS==='object'){
   const pc=['On the HVAC PC (A8), open Task Scheduler and find the task named in the alarm.','If it shows Ready or Stopped instead of Running, right-click it and choose Run.','If it stopped on its own after about 3 days, run gateway\\fix_task_limits.bat as administrator once.','Check the PC is on, awake and online (sleep and Windows updates stop the tasks too).'];
   PL_CHECKS['wd.gateway']=pc; PL_CHECKS['wd.scanner']=pc; PL_CHECKS['wd.control']=pc.concat(['Setpoint and damper changes from the app wait until this task runs again.']);
+  PL_CHECKS['frz.hw']=['Start the hot water pump from the BAS or at its starter.','Check the pump shaft is turning, not just the motor.','Leave it running until the freeze is over.'];
+  PL_CHECKS['frz.boil']=['Enable at least one boiler and watch it light.','Check the boiler display for a lockout before night.','Confirm hot water supply climbs toward setpoint.'];
+  PL_CHECKS['frz.oa']=['Start the hot water pump now.','Walk the air handlers with outside air dampers open and check the freeze stats have not tripped.','Close outside air dampers on units that are off.'];
+  PL_CHECKS['frz.cw']=['Check the tower basin heater is on and its thermostat is set.','If the tower is not needed, drain the basin and exposed condenser piping.','Or run the condenser water pump to keep water moving.'];
   ['lchwt','chws','chwr','ecwt','oa_db','walkin_temp','hws','hwr'].forEach(k=>PL_CHECKS['wd.stuck.'+k]=['Compare with a hand thermometer or the pipe thermometer at the sensor.','In the BAS, see whether the point is overridden (a number in the override box). Release it.','Check the sensor wiring at the controller.']);
 }
 if(typeof AHU_CHECKS==='object') Object.assign(AHU_CHECKS,{
@@ -21,6 +25,30 @@ if(typeof AHU_CHECKS==='object') Object.assign(AHU_CHECKS,{
   g36econhot:['The outside air damper is well above minimum while it is hotter outside than inside.','Check the damper actuator and linkage, and whether the BAS output is overridden.','Hot, humid outside air here costs chilled water all afternoon.'],
   g36noecon:['It is cool enough outside to cool with outside air, but the unit is using chilled water with the damper near minimum.','Check the economizer is enabled in the BAS and its lockout setpoint.','Check the damper actuator moves when commanded. If this unit has a fixed outside air damper, add it to AHU_NO_ECON on the server.']
 });
+
+/* ================= Plant: weather advice and degree days ================= */
+function plAdvice(after){
+  const P=(typeof PL!=='undefined'&&PL)||{}; const A=P.advice||[];
+  let p=$('plAdvice');
+  if(!A.length){ if(p) p.remove(); return; }
+  if(!p){ p=document.createElement('div'); p.className='panel'; p.id='plAdvice'; after.insertAdjacentElement('afterend',p); }
+  p.innerHTML='<div class="eyebrow">Weather and the plant</div>'+A.map(a=>'<div class="note '+(a.kind==='freeze'?'n-warr':'n-hist')+'" style="margin-top:8px"><b>'+e2(a.title)+'</b>'+e2(a.detail)+'</div>').join('');
+}
+let DD=null, DD_AT=0;
+function ddLoad(){ if(DD_AT&&Date.now()-DD_AT<30*60e3) return; DD_AT=Date.now(); api('/degree-days?days=400').then(d=>{DD=d}).catch(()=>{}); }
+function ddHtml(){
+  ddLoad(); if(!DD||!DD.days.length) return '';
+  const last=DD.days[DD.days.length-1], m=last.day.slice(0,7), ly=(+m.slice(0,4)-1)+m.slice(4);
+  const sum=(arr,k)=>Math.round(arr.reduce((t,r)=>t+r[k],0));
+  const mtd=DD.days.filter(r=>r.day.slice(0,7)===m), lyd=DD.days.filter(r=>r.day.slice(0,7)===ly&&r.day.slice(8)<=last.day.slice(8));
+  const heat=sum(mtd,'hdd')>=sum(mtd,'cdd');
+  const k=heat?'hdd':'cdd', nm=heat?'heating':'cooling';
+  return '<div class="eyebrow" style="margin-top:14px">Degree days, base '+DD.base+'°F</div>'+
+    '<div class="mid" style="font-size:14px">'+e2(fmtDay(last.day))+': '+last.hdd+' heating, '+last.cdd+' cooling (high '+Math.round(last.hi)+'°, low '+Math.round(last.lo)+'°)</div>'+
+    '<div class="mid" style="font-size:14px">This month so far: '+sum(mtd,k)+' '+nm+' degree days'+(lyd.length>=mtd.length-2&&lyd.length?', '+sum(lyd,k)+' by this date last year':'')+'.</div>'+
+    '<div class="dim" style="font-size:12px">From '+e2(DD.source_note)+'.</div>';
+}
+const fmtDay=d=>{try{return new Date(d+'T12:00:00').toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})}catch(e){return d}};
 
 /* ================= Plant: data feeds and gaps ================= */
 function feedsHtml(){
@@ -40,7 +68,8 @@ window.plAlarmCards=(orig=>function(A){
   if(typeof PLMODE!=='undefined'&&PLMODE==='demo') return;
   const alm=$('plAlm'); if(!alm) return;
   const panel=alm.closest('.panel'); if(!panel) return;
-  let p=$('plFeeds'); const h=feedsHtml();
+  plAdvice(panel);
+  let p=$('plFeeds'); const h=feedsHtml()+ddHtml();
   if(!h){ if(p) p.remove(); return; }
   if(!p){ p=document.createElement('div'); p.className='panel'; p.id='plFeeds'; panel.insertAdjacentElement('afterend',p); }
   const keep=p.querySelector('details')&&p.querySelector('details').open;

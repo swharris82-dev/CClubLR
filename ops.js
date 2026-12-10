@@ -757,6 +757,7 @@ async function tick() {
     try { const plant = require('./plant'); if (plant.status().last_ts) plant.evaluate(); } catch (e) { /* no plant data yet */ }
     await announceAlarms();
     await announceWeather();
+    try { await require('./plantwx').rollup(); } catch (e) { /* degree days are extra */ }
 
     if (!smtpReady()) return;
     const t = today();
