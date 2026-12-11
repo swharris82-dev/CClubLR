@@ -318,11 +318,12 @@ function plMapRefresh(V,A){
 
   /* Commons Raypak, its own loop in Mech 101 */
   const C=typeof blrVals==='function'?blrVals('blr.commons'):{v:{},found:false}, c=C.v||{}, cn=v=>v==null||v===''||isNaN(+v)?null:+v;
-  const rf=cn(c.fire), re=cn(c.err), rbad=re!=null&&re>=1&&!(rf>2), ron=rf!=null&&rf>2&&!rbad, rflow=cn(c.flow);
+  // old readings (BAS scanner not reporting): no flame or flow, and say so
+  const rold=!!C.stale, rf=cn(c.fire), re=cn(c.err), rbad=re!=null&&re>=1&&!(rf>2), ron=rf!=null&&rf>2&&!rbad&&!rold, rflow=cn(c.flow);
   const rfl=$('pmFlR');if(rfl){rfl.setAttribute('opacity',ron?(.45+.55*Math.min(1,rf/100)).toFixed(2):rbad?'1':'0');rfl.setAttribute('fill',rbad?'#B8322A':'#E8692E');rfl.style.animationPlayState=ron?'running':'paused'}
   pmTx('pmC-rpk','Firing');pmTx('pmB-rpk',rbad?'Error '+Math.round(re):rf==null?'--':ron?Math.round(rf)+'%':'Idle');pmCls('pmB-rpk','pm-big',rbad?'bad':'');
-  pmTx('pmS-rpk',!C.found?'Not on the BAS scan yet':c.sys_supply==null?'No supply reading':'Supply '+deg(cn(c.sys_supply))+(c.sys_sp!=null?' · target '+deg(cn(c.sys_sp)):''));
-  const rp=cn(c.pump)!=null?cn(c.pump)>=1:rflow!=null?rflow>1:ron;
+  pmTx('pmS-rpk',!C.found?'Not on the BAS scan yet':rold?'Not live: last reading '+(typeof plAgo==='function'?plAgo(C.ts):''):c.sys_supply==null?'No supply reading':'Supply '+deg(cn(c.sys_supply))+(c.sys_sp!=null?' · target '+deg(cn(c.sys_sp)):''));
+  const rp=!rold&&(cn(c.pump)!=null?cn(c.pump)>=1:rflow!=null?rflow>1:ron);
   const rs=cn(c.bldg_supply)!=null?cn(c.bldg_supply):cn(c.sys_supply), rr=cn(c.bldg_return);
   pmPipe('rhw','s',deg(rs),rp,plHc(rs),'');
   pmPipe('rhw','r',deg(rr),rp,plHc(rr),'');

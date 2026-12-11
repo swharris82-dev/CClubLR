@@ -634,8 +634,8 @@ const S={
     let oa=null; try{ oa=plView().oaDb; }catch(e){}
     return {a,x:a.v||{},zones,oa,on:typeof ahuOn==='function'?ahuOn(a.v||{}):false};
   },
-  eq:id=>()=>{ const e=typeof eqVals==='function'?eqVals().find(x=>x.id===id):null; if(!e) return null; let oa=null; try{ oa=plView().oaDb; }catch(er){} return {e,x:e.v||{},oa,on:typeof eqFanOn==='function'?eqFanOn(e):false}; },
-  blr:id=>()=>{ if(typeof blrVals!=='function') return null; const r=blrVals(id==='dhw'?'dhw':'blr.heat'); let oa=null; try{ oa=plView().oaDb; }catch(e){} return {x:r.v||{},oa}; }
+  eq:id=>()=>{ const e=typeof eqVals==='function'?eqVals().find(x=>x.id===id):null; if(!e) return null; let oa=null; try{ oa=plView().oaDb; }catch(er){} return {e,x:e.v||{},oa,on:typeof eqFanOn==='function'?eqFanOn(e):false,stale:typeof blrStale==='function'&&e.kind==='raypak'&&blrStale(e.ts)}; },
+  blr:id=>()=>{ if(typeof blrVals!=='function') return null; const r=blrVals(id==='dhw'?'dhw':'blr.heat'); let oa=null; try{ oa=plView().oaDb; }catch(e){} return {x:r.v||{},oa,stale:!!r.stale}; }
 };
 
 /* ================= models ================= */
@@ -973,9 +973,10 @@ function buildRaypak(v,s0,big){
   const ls=v.label('',[2.3,2.6,.05],'sm hot',null,root), lr=v.label('',[2.3,.85,.9],'sm',null,root), lp=v.label('',[.9,1.45,.9],'sm',null,root);
   if(!big){ ls.hide=lr.hide=lp.hide=true; }
   const tmp=new THREE.Color();
-  return (s,dt,t)=>{ const x=s.x, fire=num(x.fire), err=num(x.err), flow=num(x.flow), lock=err!=null&&err>=1&&!(fire>2);
-    const pon=num(x.pump)!=null?num(x.pump)>=1:flow!=null?flow>1:fire>2;
-    B.set(fire,lock,lock?'ERR '+Math.round(err):'RAYPAK',t);
+  return (s,dt,t)=>{ const x=s.x, live=!s.stale, fire=num(x.fire), err=num(x.err), flow=num(x.flow), lock=err!=null&&err>=1&&!(fire>2);
+    // old readings (BAS not reporting): last values shown, nothing moves
+    const pon=live&&(num(x.pump)!=null?num(x.pump)>=1:flow!=null?flow>1:fire>2);
+    B.set(live?fire:0,lock,lock?'ERR '+Math.round(err):live?'RAYPAK':'NOT LIVE',t);
     const hot=num(x.blr_hws)!=null?num(x.blr_hws):num(x.sys_supply), cold=num(x.blr_hwr)!=null?num(x.blr_hwr):num(x.bldg_return);
     const go=(p,f,tt)=>{ p.set(tcol(tt,tmp),pon); f.on=pon; f.speed=2; f.color=(a,b,u,c)=>tcol(tt,c); };
     go(sup,Fs,hot); go(ret,Fr,cold); go(dis,Fd,cold);
@@ -1391,28 +1392,29 @@ function mountBlr(host,id){
   v.finish();
   const tmp=new THREE.Color();
   v.update=(s,dt,t)=>{
-    const x=s.x, fr=n=>{ const f=num(x['b'+n+'_fire']), st=num(x['b'+n+'_status']); return f!=null?f:(st>=1?60:0); }, lk=n=>num(x['b'+n+'_alarm'])>=1;
+    // old readings (BAS not reporting): show the last values, but nothing moves
+    const x=s.x, live=!s.stale, fr=n=>{ const f=num(x['b'+n+'_fire']), st=num(x['b'+n+'_status']); return f!=null?f:(st>=1?60:0); }, lk=n=>num(x['b'+n+'_alarm'])>=1;
     const f1v=fr(1), f2v=fr(2), lead=num(x.lead);
-    B1.set(f1v,lk(1),dhw?'BLR 1':'B-1',t); B2.set(f2v,lk(2),dhw?'BLR 2':'B-2',t);
-    const b=(n,f)=>'<b>'+(lk(n)?'ALARM':f>2?'FIRING '+Math.round(f)+'%':'IDLE')+'</b>';
+    B1.set(live?f1v:0,lk(1),dhw?'BLR 1':'B-1',t); B2.set(live?f2v:0,lk(2),dhw?'BLR 2':'B-2',t);
+    const b=(n,f)=>'<b>'+(live?'':'LAST: ')+(lk(n)?'ALARM':f>2?'FIRING '+Math.round(f)+'%':'IDLE')+'</b>';
     v.setLabel(lab.b1,(dhw?'Boiler 1':'B-1')+(lead===1?' · lead':'')+b(1,f1v),'sm '+(lk(1)?'bad':f1v>2?'hot':''));
     v.setLabel(lab.b2,(dhw?'Boiler 2':'B-2')+(lead===2?' · lead':'')+b(2,f2v),'sm '+(lk(2)?'bad':f2v>2?'hot':''));
-    const any=f1v>2||f2v>2;
+    const any=live&&(f1v>2||f2v>2);
     vv.forEach(q=>q.set(100));
     if(dhw){
-      const tk=num(x.tank), rc=num(x.recirc)>=1;
+      const tk=num(x.tank), rc=live&&num(x.recirc)>=1;
       T.set(tk,tk!=null?tk-22:null,any);
       const go=(k,on,tt,sp)=>{ P[k].set(tcol(tt,tmp),on); F[k].on=on; F[k].speed=sp; F[k].color=(a,b2,u,c)=>tcol(tt,c); };
-      go('h1',f1v>2||f2v>2,tk!=null?tk+20:150,2); go('h2',f2v>2,tk!=null?tk+20:150,2); go('ret',any,tk!=null?tk-15:110,1.6);
-      go('out',true,tk,1.4); go('rc',rc,tk!=null?tk-8:115,1.4); go('rc2',rc,tk!=null?tk-8:115,1.4); go('cold',true,58,1.0);
+      go('h1',any,tk!=null?tk+20:150,2); go('h2',live&&f2v>2,tk!=null?tk+20:150,2); go('ret',any,tk!=null?tk-15:110,1.6);
+      go('out',live,tk,1.4); go('rc',rc,tk!=null?tk-8:115,1.4); go('rc2',rc,tk!=null?tk-8:115,1.4); go('cold',live,58,1.0);
       pp.spin.rotation.x+=rc?dt*30:0; pp.led.set(0x4ee08f,rc);
       v.setLabel(lab.tank,'Storage tank<b>'+(tk==null?'--':Math.round(tk)+'°')+'</b>'+(x.tank_sp!=null?'setpoint '+Math.round(x.tank_sp)+'°':''),tk!=null&&tk<110?'bad':'hot');
       v.setLabel(lab.out,'To kitchens and lockers<b>'+f0(tk)+'°</b>','sm hot'); v.setLabel(lab.ret,'Recirc return','sm');
       v.setLabel(lab.pump,'Recirc pump<b>'+(x.recirc==null?'--':rc?'ON':'OFF')+'</b>','sm '+(rc?'ok':''));
     }else{
-      const hws=num(x.hws), hwr=num(x.hwr), on=num(x.hw_pump)>=1||(x.hw_pump==null&&any);
+      const hws=num(x.hws), hwr=num(x.hwr), on=live&&(num(x.hw_pump)>=1||(x.hw_pump==null&&any));
       const go=(k,f,tt)=>{ P[k].set(tcol(tt,tmp),f); F[k].on=f; F[k].speed=2.2; F[k].color=(a,b2,u,c)=>tcol(tt,c); };
-      go('h1',on,hws); go('h2',on&&f2v>2,hws); go('out',on,hws); go('ret',on,hwr);
+      go('h1',on&&(f1v>2||f2v>2),hws); go('h2',on&&f2v>2,hws); go('out',on,hws); go('ret',on,hwr);
       pp.spin.rotation.x+=on?dt*30:0; pp.led.set(0x4ee08f,on);
       v.setLabel(lab.out,'Supply to building<b>'+f1(hws)+'°</b>'+(x.hws_sp!=null?'setpoint '+f0(x.hws_sp)+'°':''),'sm hot');
       v.setLabel(lab.ret,'Return<b>'+f1(hwr)+'°</b>','sm');

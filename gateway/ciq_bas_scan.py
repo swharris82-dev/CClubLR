@@ -14,6 +14,13 @@ Usage (from C:\\ClubhouseIQ\\Gateway with the gateway's venv):
     python ciq_bas_scan.py test --send  same, and posts the results to the app
     python ciq_bas_scan.py discover     only find devices and save them
     python ciq_bas_scan.py run          keep scanning (what the scheduled task runs)
+    python ciq_bas_scan.py trends       list the trend logs kept in the boiler
+                                        controllers and how many records each has
+    python ciq_bas_scan.py trends --send  same, and send those records to the
+                                        app's history (safe to run again)
+        --dev 120,201110   which controllers (default: trend_devices below)
+        --dev all          every controller found
+        --days 90          how far back to send
 
 Settings come from the gateway's config.json (server URL, plant key, BACnet
 address) and can be overridden in bas_scan.json next to this file.
@@ -74,7 +81,7 @@ if os.name == "nt":
     except Exception:  # noqa: BLE001
         pass
 
-VERSION = "2026-12-03"
+VERSION = "2026-12-11"
 CACHE = os.path.join(HERE, "bas_scan_cache.json")
 LOG = os.path.join(HERE, "bas_scan.log")
 
@@ -107,6 +114,14 @@ DEFAULTS = {
     "discover_every_hours": 24,
     "device_budget_sec": 75,       # MS/TP is slow; cap time per device per cycle
     "max_objects": 3000,
+    # Trend logs (12/11): controllers whose BACnet trend-log objects the
+    # "trends" mode reads. 120 = VLX (central plant B-1/B-2, DHW), 201 = ACM
+    # (keeps logs for its MS/TP trunk), 201110 = HWS controller, 202001 =
+    # Commons Raypak VERSA.
+    "trend_devices": [120, 201, 201110, 202001],
+    "trend_days": 90,
+    "trend_chunk": 20,             # records per ReadRange (MS/TP frames are small)
+    "max_trend_logs": 200,
     "read_timeout": 6.0,
     "concurrency": 6,
     "probe_timeout": 3.0,
@@ -245,6 +260,34 @@ def to_value(v):
         return round(f, 3) if math.isfinite(f) else None
     except Exception:
         return s[:60]
+
+
+def log_record(r, keep_after):
+    """One trend-log record -> [utc iso, number], or None. Controller clocks
+    are taken to be on this PC's local time (both on club time)."""
+    try:
+        d, t = r.timestamp.date, r.timestamp.time
+        if 255 in (d[0], d[1], d[2]) or t[0] == 255:
+            return None
+        epoch = time.mktime((d[0] + 1900, d[1], d[2], t[0], 0 if t[1] == 255 else t[1], 0 if t[2] == 255 else t[2], 0, 0, -1))
+    except Exception:  # noqa: BLE001
+        return None
+    if epoch < keep_after or epoch > time.time() + 600:
+        return None
+    ld = r.logDatum
+    v = None
+    for a in ("realValue", "unsignedValue", "integerValue", "enumeratedValue", "booleanValue"):
+        x = getattr(ld, a, None)
+        if x is None:
+            continue
+        try:
+            v = (1 if bool(x) else 0) if a == "booleanValue" else float(x)
+        except Exception:  # noqa: BLE001
+            v = None
+        break
+    if v is None or not math.isfinite(v):
+        return None  # log status, time change, failure or null entries
+    return [time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch)), round(v, 3)]
 
 
 async def guarded(coro, timeout):
@@ -465,6 +508,80 @@ class Scanner:
                         out[o] = to_value(v)
         return out
 
+    # ---------- trend logs (12/11) ----------
+    async def rr(self, address, oid, params):
+        async with self.sem:
+            v, err = await guarded(self.app.read_range(Address(address), oid, "log-buffer", None, params), self.cfg["read_timeout"] + 6)
+        if v is None:
+            return None, err
+        try:
+            items = list(v) if not isinstance(v, (str, bytes)) else None
+        except Exception:  # noqa: BLE001
+            items = None
+        if items is None or not all(hasattr(x, "timestamp") for x in items):
+            return None, str(v)[:120]  # an error, reject or abort comes back as a value
+        return items, None
+
+    async def read_log(self, addr, oid, count, keep_after):
+        """Every buffered record of one trend log, oldest first: by position,
+        and by time when the controller doesn't take positions."""
+        step, recs, err = self.cfg["trend_chunk"], [], ""
+        if count:
+            for first in range(1, count + 1, step):
+                items, err = await self.rr(addr, oid, ("p", first, None, None, min(step, count - first + 1)))
+                if items is None:
+                    break
+                recs += items
+            if recs:
+                return recs, ""
+        # by time, starting trend_days back
+        ref = time.localtime(keep_after)
+        for _ in range(2000):
+            items, err2 = await self.rr(addr, oid, ("t", 0, time.strftime("%Y-%m-%d", ref), time.strftime("%H:%M:%S", ref), step))
+            if not items:
+                return recs, err or err2 or ""
+            recs += items
+            last = items[-1].timestamp
+            try:
+                ref = time.localtime(time.mktime((last.date[0] + 1900, last.date[1], last.date[2], last.time[0], last.time[1], last.time[2], 0, 0, -1)))
+            except Exception:  # noqa: BLE001
+                break
+            if len(items) < step:
+                break
+        return recs, err
+
+    async def trend_logs(self, dev, addr, days):
+        keep_after = time.time() - days * 86400
+        objs = [o for o in await self.object_list(addr, dev) if str(o[0]) == "trend-log"][: self.cfg["max_trend_logs"]]
+        out = []
+        for o in objs:
+            e = {"dev": dev, "log": f"TL {int(o[1])}", "name": "", "src_dev": dev, "src_obj": "", "interval": None, "records": [], "count": 0, "err": ""}
+            v, _ = await self.rp(addr, o, "object-name")
+            e["name"] = str(v) if v is not None else ""
+            ref, err = await self.rp(addr, o, "log-device-object-property")
+            if ref is not None:
+                try:
+                    if getattr(ref, "deviceIdentifier", None) is not None:
+                        e["src_dev"] = int(ref.deviceIdentifier[1])
+                    e["src_obj"] = short_obj(ref.objectIdentifier)
+                except Exception:  # noqa: BLE001
+                    pass
+            v, _ = await self.rp(addr, o, "log-interval")
+            try:
+                e["interval"] = int(v) // 100 if v else None  # centiseconds
+            except Exception:  # noqa: BLE001
+                pass
+            v, _ = await self.rp(addr, o, "record-count")
+            try:
+                e["count"] = int(v or 0)
+            except Exception:  # noqa: BLE001
+                e["count"] = 0
+            raw, e["err"] = await self.read_log(addr, o, e["count"], keep_after)
+            e["records"] = [x for x in (log_record(r, keep_after) for r in raw) if x]
+            log.info("Trend log %s %s %r (%s %s): %d of %d records", dev, e["log"], e["name"], e["src_dev"], e["src_obj"], len(e["records"]), e["count"])
+            out.append(e)
+        return out
+
     async def scan(self, names_due):
         devs = self.cache.get("devices", {})
         report = []
@@ -513,6 +630,66 @@ def post(cfg, report):
     return ok
 
 
+def post_history(cfg, logs):
+    """Send trend-log records to /api/plant/bas/history; returns the replies."""
+    replies = []
+    if not cfg["server_url"] or not cfg["plant_key"]:
+        log.info("No server URL or plant key; not sending")
+        return replies
+    batch, size = [], 0
+    for e in logs + [None]:
+        if e is not None:
+            batch.append({k: e[k] for k in ("dev", "log", "name", "src_dev", "src_obj", "interval", "records")})
+            size += len(e["records"])
+        if batch and (e is None or size > 15000 or len(batch) >= 40):
+            body = json.dumps({"logs": batch}).encode()
+            req = urllib.request.Request(cfg["server_url"] + "/api/plant/bas/history", data=body, method="POST",
+                                         headers={"Content-Type": "application/json", "X-Plant-Key": cfg["plant_key"]})
+            try:
+                with urllib.request.urlopen(req, timeout=120, context=ssl.create_default_context()) as r:
+                    replies.append(json.loads(r.read().decode(errors="replace")))
+            except Exception as ex:  # noqa: BLE001
+                detail = ""
+                try:
+                    detail = ex.read()[:300].decode(errors="replace")
+                except Exception:  # noqa: BLE001
+                    pass
+                replies.append({"error": f"{ex} {detail}".strip()})
+            batch, size = [], 0
+    return replies
+
+
+def trends_summary(logs, replies, sent):
+    lines = [f"Clubhouse IQ BAS trend logs {VERSION}", time.strftime("%Y-%m-%d %H:%M:%S"), ""]
+    if not logs:
+        lines.append("No trend logs found on these controllers.")
+    for e in logs:
+        r = e["records"]
+        span = f"{r[0][0][:10]} to {r[-1][0][:10]}" if r else "no records"
+        lines.append(f"{e['dev']:>7} {e['log']:<7} {e['name'][:30]:<30} logs {e['src_dev']} {e['src_obj']:<8} {len(r):>6} records  {span}"
+                     + (f"  ({e['err']})" if e["err"] and not r else ""))
+    if sent:
+        lines.append("")
+        for rep in replies:
+            if rep.get("error"):
+                lines.append("Send failed: " + rep["error"])
+            else:
+                lines.append(f"Sent {rep.get('logs')} logs: {rep.get('matched')} matched to equipment, "
+                             f"{rep.get('added')} readings added to the history")
+                for u in rep.get("unmatched") or []:
+                    lines.append("  not matched: " + u)
+    return "\n".join(lines)
+
+
+def save_result(name, text):
+    os.makedirs(os.path.join(HERE, "..", "update", "results"), exist_ok=True)
+    try:
+        with open(os.path.join(HERE, "..", "update", "results", name), "w", encoding="utf-8") as f:
+            f.write(text)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def summary(report, cache):
     lines = [f"Clubhouse IQ BAS scanner {VERSION}", time.strftime("%Y-%m-%d %H:%M:%S"), ""]
     devs = cache.get("devices", {})
@@ -542,9 +719,13 @@ async def main():
     port = None
     if mode != "run" and "--port" in sys.argv:
         port = int(sys.argv[sys.argv.index("--port") + 1])
+    elif mode == "trends":
+        port = cfg["port"] + 1  # the scheduled scanner keeps its own port
     sc = Scanner(cfg, port=port)
     await asyncio.sleep(1)
-    if mode in ("discover", "test") or not sc.cache.get("devices") or \
+    if mode == "trends" and sc.cache.get("devices"):
+        pass  # use the saved device addresses; a sweep takes minutes
+    elif mode in ("discover", "test") or not sc.cache.get("devices") or \
             time.time() - sc.cache.get("discovered_at", 0) > cfg["discover_every_hours"] * 3600:
         found = await sc.discover()
         log.info("Found %d devices", len(found))
@@ -552,6 +733,34 @@ async def main():
             for d, a in sorted(found.items()):
                 print(f"{d:>8}  {a}")
             return
+    if mode == "trends":
+        arg = lambda k: sys.argv[sys.argv.index(k) + 1] if k in sys.argv and sys.argv.index(k) + 1 < len(sys.argv) else None
+        devs_all = {int(k): v.get("address") for k, v in sc.cache.get("devices", {}).items() if v.get("address")}
+        for k, v in (cfg.get("extra_devices") or {}).items():
+            devs_all.setdefault(int(k), v)
+        want = arg("--dev")
+        if want == "all":
+            targets = sorted(d for d in devs_all if d not in cfg["skip_devices"])
+        elif want:
+            targets = [int(x) for x in want.split(",") if x.strip().isdigit()]
+        else:
+            targets = list(cfg["trend_devices"])
+        days = float(arg("--days") or cfg["trend_days"])
+        logs = []
+        for dev in targets:
+            addr = devs_all.get(dev)
+            if not addr:
+                print(f"Controller {dev}: address not known yet (run: python ciq_bas_scan.py discover)", flush=True)
+                continue
+            try:
+                logs += await sc.trend_logs(dev, addr, days)
+            except Exception as e:  # noqa: BLE001
+                print(f"Controller {dev} at {addr}: could not read trend logs: {e}", flush=True)
+        replies = post_history(cfg, logs) if send else []
+        text = trends_summary(logs, replies, send)
+        print(text)
+        save_result("bas_trends.txt", text)
+        return
     if mode == "test":
         # reuse names read in the last day (a full name read of 58 MS/TP
         # controllers takes about 20 minutes); devices without names still get them

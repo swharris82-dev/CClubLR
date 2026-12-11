@@ -156,7 +156,7 @@ function eqTempCol(t,lo,hi){ if(t==null) return '#6b7d95'; const k=plClamp((t-lo
 function eqSvg(e,big){
   const id=(big?'b':'c')+'-'+e.id.replace(/[^\w]/g,'_'), x=e.v||{};
   let s='<svg viewBox="0 0 260 110" aria-hidden="true">'+EQG;
-  if(e.kind==='raypak') return s+eqRaypakSvg(x)+'</svg>';
+  if(e.kind==='raypak') return s+'<g'+(typeof blrStale==='function'&&PLMODE!=='demo'&&blrStale(e.ts)?' class="blrstale"':'')+'>'+eqRaypakSvg(x)+'</g></svg>';
   if(e.kind==='fcu'){
     const on=eqFanOn(e), cw=(x.chw_vlv||0)/100, hw=(x.hw_vlv||0)/100;
     // return grille, cabinet
@@ -367,7 +367,8 @@ async function eqChart(){
   const svg=$('eqChart'); if(!svg) return;
   const e=eqList().find(x=>x.id===EQSEL); if(!e) return;
   const S=({fcu:[['space','Space','#17325C'],['sat','Supply','#3d8fd6'],['space_sp','Setpoint','#9aa3ad']],ef:[['status','Status (on=1)','#1F7A56'],['temp','Room','#e2603a']],
-    ref:[['temp','Box','#3d8fd6']],raypak:[['sys_supply','System supply','#e2603a'],['bldg_return','From building','#3d8fd6'],['sys_sp','Target','#9aa3ad']],zone:[['space','Space','#17325C'],['sat','Supply','#e2603a'],['space_sp','Setpoint','#9aa3ad']]})[e.kind]||[['space','Space','#17325C']];
+    ref:[['temp','Box','#3d8fd6']],raypak:[['sys_supply','System supply','#e2603a'],['bldg_return','From building','#3d8fd6'],['sys_sp','Target','#9aa3ad']],
+    hwplant:[['hws','HW supply','#d2452b'],['hwr','HW return','#e9a23b'],['hws_sp','Setpoint','#9aa3ad']],dhw:[['tank','Tank','#e2603a'],['tank_sp','Setpoint','#9aa3ad']],zone:[['space','Space','#17325C'],['sat','Supply','#e2603a'],['space_sp','Setpoint','#9aa3ad']]})[e.kind]||[['space','Space','#17325C']];
   $('eqLeg').innerHTML=S.map(([,n,c])=>'<span><i style="background:'+c+'"></i>'+n+'</span>').join('');
   const TD=await plTrendData(S.map(([k])=>[k,e.id+'.'+k]),EQHIST[e.id],v=>v>-100);
   if(!$('eqChart')) return;

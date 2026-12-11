@@ -20,6 +20,18 @@ Install (on the CCLR-HVAC PC)
 4. In the app: Plant > All BAS lists every device. Fan coils, Exhaust fans,
    Walk-ins and Zones fill in with live values.
 
+Boiler trend history (12/11)
+- read_bas_trends.bat reads the trend logs kept inside the boiler
+  controllers (VLX 120, ACM 201, HWS 201110, Commons Raypak 202001) and
+  sends them to Clubhouse IQ, which fills the boiler trend charts where it
+  has no readings of its own (for example while the PC was off).
+- Copy read_bas_trends.bat and ciq_bas_scan.py into C:\ClubhouseIQ\update,
+  double-click read_bas_trends.bat and click Yes. Read only; safe to repeat.
+- The list of logs it found, and which ones matched a boiler point, is in
+  C:\ClubhouseIQ\update\results\bas_trends.txt
+- Without sending: python ciq_bas_scan.py trends   (from the Gateway folder)
+  Other controllers: add --dev 101,201 or --dev all
+
 Results and log
 - C:\ClubhouseIQ\update\results\bas_scan_test.txt   first scan summary
 - C:\ClubhouseIQ\Gateway\bas_scan.log              background log

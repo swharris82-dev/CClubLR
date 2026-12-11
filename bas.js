@@ -47,6 +47,22 @@ CREATE TABLE IF NOT EXISTS bas_map (
   at    TEXT,
   PRIMARY KEY (eid, role)
 );
+-- Trend logs the scanner found on the controllers (BACnet trend-log objects)
+-- and how much of each reached Clubhouse IQ's history.
+CREATE TABLE IF NOT EXISTS bas_trendlogs (
+  dev      INTEGER NOT NULL,
+  log      TEXT NOT NULL,
+  name     TEXT DEFAULT '',
+  src_dev  INTEGER,
+  src_obj  TEXT,
+  keys     TEXT DEFAULT '',
+  first_ts TEXT,
+  last_ts  TEXT,
+  records  INTEGER DEFAULT 0,
+  added    INTEGER DEFAULT 0,
+  seen     TEXT,
+  PRIMARY KEY (dev, log)
+);
 `);
 
 const iso = d => (d || new Date()).toISOString();
@@ -313,6 +329,7 @@ function ingest(body) {
    a manager) feeds the plant keys. Gateway readings win when they are fresh. */
 const HW_KEYS = { hws: 'hws', hwr: 'hwr', hw_pump: 'hw_pump', b1_fire: 'boiler1_fire', b2_fire: 'boiler2_fire',
   b1_status: 'boiler1_on', b2_status: 'boiler2_on', b1_alarm: 'boiler1_err', b2_alarm: 'boiler2_err' };
+const HW_KEY_SET = new Set(Object.values(HW_KEYS));
 function hwMap(byDev) {
   byDev = byDev || pointsByDev();
   const e = EQUIP.find(x => x.id === 'blr.heat'), m = mapEquip(e, byDev, overridesAll()), out = {};
@@ -375,6 +392,76 @@ function writeReadings(touched) {
   return n;
 }
 
+/* ---------------- BAS trend logs (12/11) ----------------
+   The scanner's "trends" mode reads the trend-log buffers kept in the
+   controllers (BACnet ReadRange) and posts them here. Each log is matched to
+   the equipment role (and HW plant key) of the point it records, and its
+   records fill the history only where Clubhouse IQ has no reading of its own
+   within half a scan of that time, so a log can be sent again safely. */
+const HIST_DAYS = 90;
+function historyKeys() {
+  const byDev = pointsByDev(), ov = overridesAll(), out = {};
+  const add = (dev, obj, key) => { if (dev == null || !obj) return; (out[dev + ':' + obj] = out[dev + ':' + obj] || new Set()).add(key); };
+  for (const e of allEquip()) {
+    const m = mapEquip(e, byDev, ov);
+    for (const [role, r] of Object.entries(m)) if (r) add(r.dev, r.obj, `${e.id}.${role}`);
+    if (e.id === 'blr.heat') for (const [role, key] of Object.entries(HW_KEYS)) if (m[role]) add(m[role].dev, m[role].obj, key);
+  }
+  for (const dev of AHU_DEVS) {
+    const pts = byDev[dev] || [], am = mapAhu(dev, pts), o = ov['ahu.' + dev] || {};
+    for (const key of new Set([...Object.keys(am), ...Object.keys(o)])) {
+      if (o[key] === null) continue;
+      add(dev, o[key] ? o[key].obj : am[key], `ahu.${dev}.${key}`);
+    }
+  }
+  return out;
+}
+function ingestHistory(body) {
+  const logs = Array.isArray(body && body.logs) ? body.logs.slice(0, 500) : [];
+  const keysFor = historyKeys();
+  const now = Date.now(), oldest = now - HIST_DAYS * 864e5;
+  const near = db.prepare('SELECT 1 FROM plant_readings WHERE key=? AND ts>=? AND ts<=? LIMIT 1');
+  const ins = db.prepare('INSERT INTO plant_readings (ts, key, value, text) VALUES (?,?,?,?)');
+  const upLog = db.prepare(`INSERT INTO bas_trendlogs (dev, log, name, src_dev, src_obj, keys, first_ts, last_ts, records, added, seen) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(dev, log) DO UPDATE SET name=excluded.name, src_dev=excluded.src_dev, src_obj=excluded.src_obj, keys=excluded.keys,
+      first_ts=CASE WHEN bas_trendlogs.first_ts IS NULL OR excluded.first_ts < bas_trendlogs.first_ts THEN excluded.first_ts ELSE bas_trendlogs.first_ts END,
+      last_ts=CASE WHEN bas_trendlogs.last_ts IS NULL OR excluded.last_ts > bas_trendlogs.last_ts THEN excluded.last_ts ELSE bas_trendlogs.last_ts END,
+      records=excluded.records, added=bas_trendlogs.added+excluded.added, seen=excluded.seen`);
+  const out = { logs: 0, matched: 0, records: 0, added: 0, unmatched: [] };
+  db.transaction(() => {
+    for (const L of logs) {
+      const dev = parseInt(L.dev, 10), log = String(L.log || '').slice(0, 24);
+      if (!Number.isFinite(dev) || !log) continue;
+      const sdev = L.src_dev != null && Number.isFinite(parseInt(L.src_dev, 10)) ? parseInt(L.src_dev, 10) : dev;
+      const sobj = String(L.src_obj || '').slice(0, 24);
+      const keys = [...(keysFor[sdev + ':' + sobj] || [])].filter(k => validKey(k) || k.startsWith('ahu.') || HW_KEY_SET.has(k));
+      const gap = Math.max(60, Math.min(900, parseInt(L.interval, 10) || 300)) * 500; // half the log interval, in ms
+      let first = null, last = null, n = 0, added = 0;
+      for (const rec of Array.isArray(L.records) ? L.records : []) {
+        if (!Array.isArray(rec)) continue;
+        const t = Date.parse(rec[0]), v = num(rec[1]);
+        if (!Number.isFinite(t) || v == null || !Number.isFinite(v) || t < oldest || t > now + 600e3) continue;
+        n++;
+        const ts = new Date(t).toISOString();
+        if (!first || ts < first) first = ts; if (!last || ts > last) last = ts;
+        for (const k of keys) {
+          if (near.get(k, new Date(t - gap).toISOString(), new Date(t + gap).toISOString())) continue;
+          ins.run(ts, k, v, 'trend'); added++;
+        }
+      }
+      upLog.run(dev, log, String(L.name || '').slice(0, 80), sdev, sobj, keys.join(','), first, last, n, added, iso());
+      out.logs++; out.records += n; out.added += added;
+      if (keys.length) out.matched++; else out.unmatched.push(`${dev} ${log} ${String(L.name || '').slice(0, 40)} (logs ${sdev} ${sobj})`);
+    }
+  })();
+  out.unmatched = out.unmatched.slice(0, 60);
+  return out;
+}
+// What history the controllers' trend logs gave each key, for the trend panels.
+function trendlogSummary() {
+  return db.prepare('SELECT dev, log, name, src_dev, src_obj, keys, first_ts, last_ts, records, added, seen FROM bas_trendlogs ORDER BY dev, log').all();
+}
+
 /* ---------------- views ---------------- */
 const KEY_RE = /^(fcu|ef|ref|zone|dev|blr)\.[\w-]+\.\w+$|^dhw\.\w+$/;
 function validKey(k) { return KEY_RE.test(k); }
@@ -419,6 +506,15 @@ function mount(app, auth, { keyOk, evaluate, prune }) {
   const canSee = req => req.user.role !== 'staff';
   const isMgr = req => ['admin', 'manager'].includes(req.user.role);
 
+  app.post('/api/plant/bas/history', (req, res) => {
+    if (!keyOk(req)) return res.status(401).json({ error: 'Bad or missing plant key' });
+    try { const r = ingestHistory(req.body || {}); res.json(Object.assign({ ok: true }, r)); }
+    catch (e) { res.status(400).json({ error: e.message }); }
+  });
+  app.get('/api/plant/bas/trendlogs', auth, (req, res) => {
+    if (!canSee(req)) return res.status(403).json({ error: 'Not available for department staff' });
+    res.json({ logs: trendlogSummary() });
+  });
   app.post('/api/plant/bas', (req, res) => {
     if (!keyOk(req)) return res.status(401).json({ error: 'Bad or missing plant key' });
     try { const r = ingest(req.body || {}); require('./watchdog').seen('scanner'); evaluate(); prune(); res.json(Object.assign({ ok: true }, r)); }
@@ -475,4 +571,4 @@ function mount(app, auth, { keyOk, evaluate, prune }) {
   });
 }
 
-module.exports = { mount, equipment, hits, validKey, ROLES, EQUIP, ingest, hwMap, pointsByDev, allEquip, mapEquip, overridesAll, mapAhu, AHU_DEVS };
+module.exports = { mount, ingestHistory, trendlogSummary, equipment, hits, validKey, ROLES, EQUIP, ingest, hwMap, pointsByDev, allEquip, mapEquip, overridesAll, mapAhu, AHU_DEVS };
