@@ -203,7 +203,7 @@ function blrRpkInner(){
        ['Boiler flow',c.flow==null?'--':(Math.round(c.flow*10)/10)+' gpm'],['Boiler pump',blrOn(c.pump)],['Error code',c.err==null?'--':Math.round(c.err)||'none']].map(([l,v])=>'<div><span>'+l+'</span><b>'+v+'</b></div>').join('')+'</div>'+
       (cbad?'<div class="blrmiss" style="color:var(--rose)">Holding off. Error 59 on this boiler was the broken pump coupler (Nov 14): confirm the pump is moving water.</div>':'')+
       '<div class="blrmiss">'+(C.found?esc(blrAgo(C.ts))||'From the BAS':'Waiting for the BAS scan')+'</div>'+
-      '<div style="margin-top:8px">'+blrFixBtn('blr.commons')+'</div>'+blrMissing('blr.commons',c,roles('raypak'))+'</div></div>';
+      '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="rtOpen()">Trend log</button>'+blrFixBtn('blr.commons')+'</div>'+blrMissing('blr.commons',c,roles('raypak'))+'</div></div>';
 }
 
 /* ---------- trends (12/11) ----------
@@ -221,7 +221,7 @@ let BLRCH_T=0, BLRTL=null;
 function blrTrendsHtml(view){
   const ids=view==='dhw'?['dhw','dhwfire']:['heat','heatfire','rpk','rpkfire'];
   return '<div class="panel" style="margin-top:12px"><div class="plbar" style="justify-content:space-between;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div class="eyebrow" style="margin:0">Trends</div>'+plRangeHtml('blrCharts')+'</div>'+
-    ids.map(id=>'<div class="blrch"><h4>'+esc(BLR_CH[id].n)+'</h4><div class="pllegend" id="blrLeg-'+id+'"></div><div class="plstats" id="blrSt-'+id+'"></div><div class="plchart"><svg id="blrCh-'+id+'"></svg></div><div class="blrsrc" id="blrSrc-'+id+'"></div></div>').join('')+'</div>';
+    ids.map(id=>'<div class="blrch"><h4 style="display:flex;justify-content:space-between;align-items:center;gap:8px">'+esc(BLR_CH[id].n)+(/^rpk/.test(id)&&typeof rtOpen==='function'?'<button class="btn-2" style="min-height:30px;padding:0 10px;font-size:12.5px" onclick="rtOpen()">Trend log ›</button>':'')+'</h4><div class="pllegend" id="blrLeg-'+id+'"></div><div class="plstats" id="blrSt-'+id+'"></div><div class="plchart"><svg id="blrCh-'+id+'"></svg></div><div class="blrsrc" id="blrSrc-'+id+'"></div></div>').join('')+'</div>';
 }
 /* Demo history: built from the plant simulation's minutes so the ranges work. */
 function blrDemoRows(id){
@@ -267,7 +267,8 @@ async function blrDrawChart(id,logs){
   $('blrSrc-'+id).textContent=blrSrcText(c,logs||[]);
   const W=svg.clientWidth||600,H=svg.clientHeight||190,all=c.S.flatMap(([k])=>series[k]||[]);
   if(all.length<2){svg.innerHTML='<text x="20" y="40" fill="var(--dim)" font-size="14">No readings in this window yet.</text>';return}
-  const xs=all.map(p=>p[0]),x0=Math.min(...xs),x1=Math.max(...xs),pv=TD.prev.filter(p=>p[0]>=x0&&p[0]<=x1);
+  // the axis spans the whole chosen range (not just the readings), so 7 and 30 days look different even when history is short
+  const xs=all.map(p=>p[0]),dEnd=Math.max(...xs),x1=PLMODE==='demo'?dEnd:Math.max(dEnd,Date.now()),x0=PLMODE==='demo'?Math.min(...xs):x1-PLRANGE*3600e3,pv=TD.prev.filter(p=>p[0]>=x0&&p[0]<=x1);
   let lo=Math.min(...all.map(p=>p[1]),...pv.map(p=>p[1])),hi=Math.max(...all.map(p=>p[1]),...pv.map(p=>p[1]));const pad=(hi-lo)*.1||2;lo-=pad;hi+=pad;
   const L=34,R=8,T=8,B=24,X=v=>L+(W-L-R)*(v-x0)/((x1-x0)||1),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
   let o='';for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;o+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--edge)"/><text x="'+(L-5)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="11" fill="var(--dim)">'+v.toFixed(0)+'</text>'}

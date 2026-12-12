@@ -369,16 +369,28 @@ function mount(app, auth) {
     if (req.user.role === 'staff') return res.status(403).json({ error: 'Not available for department staff' });
     const hours = Math.min(Math.max(parseInt(req.query.hours, 10) || 4, 1), 2160);
     const offset = Math.min(Math.max(parseInt(req.query.offset, 10) || 0, 0), 2160);
-    const keys = String(req.query.keys || '').split(',').filter(validKey).slice(0, 6);
+    const keys = String(req.query.keys || '').split(',').filter(validKey).slice(0, 10);
     if (!keys.length) return res.json({ series: {} });
-    const bucket = hours <= 24 ? 300 : hours <= 168 ? 1800 : 7200;
-    const end = Date.now() - offset * 3600e3;
+    // Trend log screen (12/12): end = epoch ms the window ends at (to page back
+    // through history), bucket = seconds per point, tz = the phone's UTC offset
+    // in minutes so hour and day buckets line up with local clock time, and
+    // max = keys to report as the highest value in each bucket (error codes,
+    // pump on/off) instead of the average.
+    const auto = hours <= 24 ? 300 : hours <= 168 ? 1800 : 7200;
+    let bucket = parseInt(req.query.bucket, 10) || auto;
+    bucket = Math.min(Math.max(bucket, 60), 86400);
+    if (hours * 3600 / bucket > 2000) bucket = Math.ceil(hours * 3600 / 2000);
+    const tz = Math.min(Math.max(parseInt(req.query.tz, 10) || 0, -840), 840) * 60;
+    const endQ = parseInt(req.query.end, 10);
+    const end = (Number.isFinite(endQ) && endQ > 0 ? Math.min(endQ, Date.now()) : Date.now()) - offset * 3600e3;
     const since = iso(new Date(end - hours * 3600e3)), until = iso(new Date(end));
+    const maxSet = new Set(String(req.query.max || '').split(','));
     const out = {};
-    const q = db.prepare(`SELECT (CAST(strftime('%s', ts) AS INTEGER) / ${bucket}) * ${bucket} b, AVG(value) v
-                          FROM plant_readings WHERE key=? AND ts>=? AND ts<=? AND value IS NOT NULL GROUP BY b ORDER BY b`);
-    for (const k of keys) out[k] = q.all(k, since, until).map(r => [r.b * 1000 + offset * 3600e3, Math.round(r.v * 10) / 10]);
-    res.json({ hours, offset, bucket, series: out });
+    const sql = agg => `SELECT ((CAST(strftime('%s', ts) AS INTEGER) + ${tz}) / ${bucket}) * ${bucket} - ${tz} b, ${agg}(value) v, COUNT(*) n
+                          FROM plant_readings WHERE key=? AND ts>=? AND ts<=? AND value IS NOT NULL GROUP BY b ORDER BY b`;
+    const qAvg = db.prepare(sql('AVG')), qMax = db.prepare(sql('MAX'));
+    for (const k of keys) out[k] = (maxSet.has(k) ? qMax : qAvg).all(k, since, until).map(r => [r.b * 1000 + offset * 3600e3, Math.round(r.v * 10) / 10]);
+    res.json({ hours, offset, bucket, end, series: out });
   });
 
   app.post('/api/plant/alarms/:id/ack', auth, (req, res) => {
