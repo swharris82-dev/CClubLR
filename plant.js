@@ -83,7 +83,8 @@ const AHU_PTS = [
   ['mat', 'Mixed air', '°F'], ['cd', 'Cold deck / supply air', '°F'], ['cd_sp', 'Cold deck / supply setpoint', '°F'],
   ['hd', 'Hot deck', '°F'], ['hd_sp', 'Hot deck setpoint', '°F'], ['chw_vlv', 'CHW valve', '%'], ['hw_vlv', 'HW valve', '%'],
   ['oa_dmp', 'OA damper', '%'], ['oa_min', 'OA damper minimum', '%'], ['chw_req', 'Chilled water request', ''], ['space', 'Space / return air', '°F'],
-  ['sf_hours', 'Supply fan runtime', 'hr'], ['filter_dp', 'Filter pressure drop', 'in. wc']
+  ['sf_hours', 'Supply fan runtime', 'hr'], ['filter_dp', 'Filter pressure drop', 'in. wc'],
+  ['hw_req', 'Hot water request', ''], ['oat', 'Outside air (unit)', '°F'], ['clg_sig', 'Highest cooling signal', '%'], ['htg_sig', 'Highest heating signal', '%']
 ].map(([key, label, units]) => ({ key, label, units }));
 const AHU_KEYS = new Set();
 AHUS.forEach(a => AHU_PTS.forEach(p => AHU_KEYS.add(`ahu.${a.dev}.${p.key}`)));
@@ -290,7 +291,7 @@ function prune() {
   db.prepare(`DELETE FROM plant_readings WHERE ts < ? AND (key LIKE 'ahu.%' OR key LIKE 'fcu.%' OR key LIKE 'ef.%' OR key LIKE 'ref.%' OR key LIKE 'zone.%' OR key LIKE 'dev.%')`)
     .run(iso(new Date(Date.now() - 21 * 86400e3)));
   // Every Commons Raypak point is recorded (rpk.*); keep 30 days of those.
-  db.prepare(`DELETE FROM plant_readings WHERE ts < ? AND key LIKE 'rpk.%'`).run(iso(new Date(Date.now() - 30 * 86400e3)));
+  db.prepare(`DELETE FROM plant_readings WHERE ts < ? AND (key LIKE 'rpk.%' OR key LIKE 'pt.%')`).run(iso(new Date(Date.now() - 30 * 86400e3)));
   // Drop newest-value rows for points that have not reported in 90 days.
   db.prepare(`DELETE FROM plant_latest WHERE ts < ?`).run(iso(new Date(Date.now() - 90 * 86400e3)));
 }

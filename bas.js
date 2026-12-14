@@ -211,23 +211,35 @@ const PLANT_DEVS = new Set([120, 5001, 505002]);
 const AHU_DEVS = new Set([101101, 101102, 101103, 101104, 101105, 101106, 101107, 101109, 101110, 101111, 201101]);
 
 /* AHU point names on the Alerton AZ60 pages -> plant.js ahu.<dev>.<key> */
+/* Deck words (12/14). Multizone AZ60 points name the decks many ways: Hot
+   Deck, HD, HDT, Htg Deck, Heating Deck; Cold Deck, CD, CDT, Clg Deck,
+   Cooling Deck. Hot deck roles are claimed first, and the cold deck / supply
+   patterns skip anything that says hot deck, so a "Hot Deck Supply Air Temp"
+   can no longer land on the cold deck and leave the hot deck blank. */
+const HOT_DECK = /hot\s*d(ec)?k|\bh\.?d\.?\b|\bhdt\b|\bhds\b|(heat(ing)?|htg|warm)\s*d(ec)?k/i;
+const COLD_DECK = /cold\s*d(ec)?k|\bc\.?d\.?\b|\bcdt\b|\bcds\b|(cool(ing)?|clg)\s*d(ec)?k|cld\s*d(ec)?k/i;
+const SP_WORD = /set\s*point|stpt|\bsp\b|\bspt\b|setpt/i;
 const AHU_PAT = [
   ['occ', /^(?!.*(set\s*point|stpt|offset)).*(\bocc(upied)?\b|system mode)/i, ['BV', 'BI', 'MSV']],
   ['fan_cmd', /^(?!.*(alarm|fail|delay|hours|runtime)).*(supply fan.*(cmd|command|start|enable|s\/s)|\bsf\b.*(cmd|enable|s\/s)|^\s*(supply fan|sf)\s*$)/i, ['BO', 'BV']],
   ['fan_status', /^(?!.*(alarm|fail|delay|hours|runtime|exh|return|\bef\b|\brf\b)).*(supply fan.*(status|sts|proof|proven)|\bsf\b.*(sts|status|proof)|\bsfs\b|^\s*fan (status|proof))/i, ['BI', 'BV']],
-  ['cd_sp', /cold deck.*(set\s*point|stpt|sp)|supply.*(set\s*point|stpt)|clg.*sat.*sp|current supply temp.*\bsp\b/i, ['AV']],
-  ['hd_sp', /hot deck.*(set\s*point|stpt|sp)/i, ['AV']],
-  ['cd', /cold deck|supply air t|discharge air t|\bsat\b|\bdat\b/i, ['AI', 'AV'], true],
-  ['hd', /hot deck/i, ['AI', 'AV'], true],
-  ['mat', /mixed air|\bmat\b/i, ['AI', 'AV'], true],
-  ['chw_vlv', /(chw|chilled|cool(ing)?).*(valve|vlv)/i, ['AO', 'AV']],
-  ['hw_vlv', /(hw|hot water|heat(ing)?|reheat).*(valve|vlv)/i, ['AO', 'AV']],
-  ['oa_min', /(oa|osa|outside air).*(min(imum)?\b|min pos)|min(imum)?\s*(oa|osa|outside air|damper)/i, ['AV']],
-  ['oa_dmp', /^(?!.*(min(imum)?\b|max(imum)?\b|\blimit)).*(oa|osa|outside air).*(damper|dmpr)/i, ['AO', 'AV']],
-  ['chw_req', /chilled water req|chw req|needs chilled/i, ['BV', 'BI']],
-  ['space', /space\s*t|return air t|\brat\b/i, ['AI', 'AV'], true],
+  ['hd_sp', new RegExp(`(${HOT_DECK.source}).*(${SP_WORD.source})|(${SP_WORD.source}).*(${HOT_DECK.source})`, 'i'), ['AV'], false, /reset|limit|\bhi\b|\blo\b|warm\s*up|warmup|manual|startup/i],
+  ['cd_sp', new RegExp(`(${COLD_DECK.source}).*(${SP_WORD.source})|(${SP_WORD.source}).*(${COLD_DECK.source})|(supply|discharge|\bsa\b|\bda\b).*(${SP_WORD.source})|clg.*sat.*sp|current supply temp.*\\bsp\\b`, 'i'), ['AV'], false, new RegExp(`${HOT_DECK.source}|reset|limit|\\bhi\\b|\\blo\\b|warm\\s*up|warmup|manual|startup|low limit`, 'i')],
+  ['hd', new RegExp(`${HOT_DECK.source}`, 'i'), ['AI', 'AV'], true],
+  ['cd', new RegExp(`${COLD_DECK.source}|supply\\s*(air\\s*)?t(emp)?\\b|discharge\\s*(air\\s*)?t(emp)?\\b|\\bsat\\b|\\bdat\\b`, 'i'), ['AI', 'AV'], true, HOT_DECK],
+  ['mat', /mixed air(?!.*(low limit|limit))|\bmat\b|\bma\s*t(emp)?\b/i, ['AI', 'AV'], true],
+  ['chw_vlv', /^(?!.*(status|feedback|\bfb\b|alarm|request|\breq\b)).*(chw|chilled|cool(ing)?|clg).*(valve|vlv)/i, ['AO', 'AV']],
+  ['hw_vlv', /^(?!.*(status|feedback|\bfb\b|alarm|request|\breq\b)).*(hw|hot water|heat(ing)?|htg|reheat).*(valve|vlv)/i, ['AO', 'AV']],
+  ['oa_min', /(oa|osa|outside air|damper).*(min(imum)?\b|min pos)|min(imum)?\s*(oa|osa|outside air|damper|pos)/i, ['AV']],
+  ['oa_dmp', /^(?!.*(min(imum)?\b|max(imum)?\b|\blimit|speed|stroke|time|alarm)).*((oa|osa|outside air|fresh air|econ(omizer)?|mixed air).*(damper|dmpr|dmp)|^\s*econ(omizer)?\s*(output|signal|%)?\s*$)/i, ['AO', 'AV']],
+  ['chw_req', /chilled water req|chw req|needs chilled|cooling req/i, ['BV', 'BI']],
+  ['hw_req', /hot water req|hw req|heating req/i, ['BV', 'BI']],
+  ['oat', /outside air t|outdoor air t|\boat\b|\bosa\s*t(emp)?\b|^\s*(oa|osa|outdoor|outside)\s*(temp)?\s*$/i, ['AI', 'AV'], true],
+  ['space', /space\s*t|return air t|\brat\b|\bra\s*t(emp)?\b/i, ['AI', 'AV'], true],
   ['sf_hours', /(sf|fan).*(runtime|run time|hours)/i, ['AV']],
-  ['filter_dp', /filter.*(dp|press|diff)/i, ['AI', 'AV']]
+  ['filter_dp', /filter.*(dp|press|diff)/i, ['AI', 'AV']],
+  ['clg_sig', /(highest|max)?\s*cool(ing)?\s*(signal|demand|request %)/i, ['AV', 'AI']],
+  ['htg_sig', /(highest|max)?\s*heat(ing)?\s*(signal|demand|request %)/i, ['AV', 'AI']]
 ];
 
 /* ---------------- discovered devices -> equipment ---------------- */
@@ -279,8 +291,8 @@ function mapEquip(e, ptsByDev, overrides) {
 }
 function mapAhu(dev, pts) {
   const m = {}, used = new Set();
-  for (const [key, re, types, isVal] of AHU_PAT) {
-    const hit = pts.find(p => !used.has(p.obj) && types.includes(p.obj.split(' ')[0]) && re.test(p.name) && !(isVal && NOT_VALUE.test(p.name)));
+  for (const [key, re, types, isVal, not] of AHU_PAT) {
+    const hit = pts.find(p => !used.has(p.obj) && types.includes(p.obj.split(' ')[0]) && re.test(p.name) && !(not && not.test(p.name)) && !(isVal && NOT_VALUE.test(p.name)));
     if (hit) { m[key] = hit.obj; used.add(hit.obj); }
   }
   return m;
@@ -367,6 +379,8 @@ function pointsByDev(devs) {
 }
 const RPK_DEVS = [202001, 201110];
 const rpkKey = (dev, obj) => `rpk.${dev}.${String(obj).replace(/\s+/g, '_')}`;
+const ptKey = (dev, obj) => `pt.${dev}.${String(obj).replace(/\s+/g, '_')}`;
+const PT_LAST = new Map();
 // Copy mapped values into plant_readings (trends + alarms).
 function writeReadings(touched) {
   if (!touched.size) return 0;
@@ -391,6 +405,19 @@ function writeReadings(touched) {
         const use = o[key] ? o[key].obj : am[key];
         const p = pts.find(x => x.obj === use); if (!p || p.value == null) continue;
         ins.run(p.ts || iso(), `ahu.${dev}.${key}`, p.value, null); n++;
+      }
+    }
+    // Every other controller: every numeric point, kept when it moves (analog
+    // over a small deadband, any binary change) and at least every 30 minutes,
+    // so any point on any device can be trended without storing each scan.
+    for (const dev of touched) {
+      if (RPK_DEVS.includes(dev)) continue;
+      for (const p of byDev[dev] || []) {
+        const v = num(p.value); if (v == null) continue;
+        const k = ptKey(dev, p.obj), last = PT_LAST.get(k), t = Date.parse(p.ts || iso()) || Date.now();
+        const bin = /^(BI|BO|BV|MSV|MSI|MSO)\b/.test(p.obj), db = bin ? 0 : Math.max(0.2, Math.abs(v) * 0.005);
+        if (last && Math.abs(v - last.v) <= db && t - last.t < 30 * 60000) continue;
+        PT_LAST.set(k, { v, t }); ins.run(p.ts || iso(), k, v, null); n++;
       }
     }
     // Commons Raypak: every numeric point on the VERSA and the HWS controller, so
@@ -426,6 +453,7 @@ function historyKeys() {
     }
   }
   for (const dev of RPK_DEVS) for (const p of byDev[dev] || []) add(dev, p.obj, rpkKey(dev, p.obj));
+  for (const [dev, pts] of Object.entries(byDev)) if (!RPK_DEVS.includes(+dev)) for (const p of pts) add(+dev, p.obj, ptKey(+dev, p.obj));
   return out;
 }
 function ingestHistory(body) {
@@ -475,7 +503,7 @@ function trendlogSummary() {
 }
 
 /* ---------------- views ---------------- */
-const KEY_RE = /^(fcu|ef|ref|zone|dev|blr|rpk)\.[\w-]+\.\w+$|^dhw\.\w+$/;
+const KEY_RE = /^(fcu|ef|ref|zone|dev|blr|rpk|pt|ahu)\.[\w-]+\.\w+$|^dhw\.\w+$/;
 function validKey(k) { return KEY_RE.test(k); }
 function equipment(v) {
   v = v || {};
@@ -562,6 +590,32 @@ function mount(app, auth, { keyOk, evaluate, prune }) {
     const dev = parseInt(req.params.dev, 10);
     res.json({ device: db.prepare('SELECT * FROM bas_devices WHERE dev=?').get(dev) || null,
       points: db.prepare('SELECT obj, name, value, text, units, ts FROM bas_points WHERE dev=? ORDER BY obj').all(dev) });
+  });
+  // Air handler point check (12/14): for each AHU, which roles found a point,
+  // which are missing, and the points that look like a deck, damper or valve
+  // but were not used, so a manager can see why a reading is blank.
+  app.get('/api/plant/ahu-audit', auth, (req, res) => {
+    if (!canSee(req)) return res.status(403).json({ error: 'Not available for department staff' });
+    let AH = []; try { AH = require('./plant').AHUS; } catch (e) {}
+    let ctl = []; try { ctl = require('./controls').ahuControls(); } catch (e) {}
+    const byDev = pointsByDev(), ov = overridesAll();
+    const want = mz => ['fan_cmd', 'fan_status', 'cd', 'cd_sp', 'mat', 'chw_vlv', 'oa_dmp', 'oa_min', 'space'].concat(mz ? ['hd', 'hd_sp', 'hw_vlv'] : []);
+    const LOOKS = /deck|supply|discharge|damper|dmpr|valve|vlv|mixed|\bsat\b|\bdat\b|\bmat\b|econ/i;
+    const out = AH.map(a => {
+      const pts = byDev[a.dev] || [], am = mapAhu(a.dev, pts), o = ov['ahu.' + a.dev] || {}, roles = {};
+      for (const k of new Set([...Object.keys(am), ...Object.keys(o)])) {
+        if (o[k] === null) continue; const obj = o[k] ? o[k].obj : am[k], p = pts.find(x => x.obj === obj);
+        roles[k] = p ? { obj, name: p.name, value: p.value, ts: p.ts, manual: !!o[k] } : null;
+      }
+      const used = new Set(Object.values(roles).filter(Boolean).map(r => r.obj));
+      const dev = db.prepare('SELECT name, last_seen, points FROM bas_devices WHERE dev=?').get(a.dev) || null;
+      return { dev: a.dev, tag: a.tag, name: a.name, mz: !!a.mz, device: dev, points: pts.length, roles,
+        missing: want(a.mz).filter(k => !roles[k]),
+        unused: pts.filter(p => !used.has(p.obj) && LOOKS.test(p.name || '')).map(p => ({ obj: p.obj, name: p.name, value: p.value })).slice(0, 40),
+        controls: ctl.filter(c => c.ahu === a.dev).map(c => ({ role: c.role, label: c.label, obj: c.obj, point: c.point, manual: c.manual, current: c.current })) };
+    });
+    let gw = null; try { gw = require('./controls').gatewayStatus ? require('./controls').gatewayStatus() : null; } catch (e) {}
+    res.json({ ahus: out, gateway: gw });
   });
   // Commons Raypak: every point on both of its controllers, unfiltered, with
   // the trend key for each and which point feeds each role.

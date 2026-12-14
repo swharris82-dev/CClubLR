@@ -97,19 +97,22 @@ function zoneControls() {
    Key: ahu.<device>.<role>. The object is found by name on the AZ60 point
    list (outputs preferred over values for overrides), or set by a manager
    (stored in bas_map as eid ahuctl.<device>). */
+const HOT_DECK = /hot\s*d(ec)?k|\bh\.?d\.?\b|\bhdt\b|\bhds\b|(heat(ing)?|htg|warm)\s*d(ec)?k/i;
+const COLD_DECK = /cold\s*d(ec)?k|\bc\.?d\.?\b|\bcdt\b|\bcds\b|(cool(ing)?|clg)\s*d(ec)?k|cld\s*d(ec)?k/i;
+const SP_LIMITS = /reset|limit|\bhi\b|\blo\b|warm\s*up|warmup|manual|startup/i;
 const AHU_CTL = [
   { role: 'oa_dmp', label: 'Outside air damper', kind: 'ao', units: '%', min: 0, max: 100, step: 5, types: ['AO'],
-    re: /^(?!.*(min(imum)?\b|max(imum)?\b|\blimit|status|feedback|\bfb\b|alarm)).*(oa|osa|outside air|fresh air).*(damper|dmpr|dmp)/i,
+    re: /^(?!.*(min(imum)?\b|max(imum)?\b|\blimit|status|feedback|\bfb\b|alarm|speed|stroke|time)).*((oa|osa|outside air|fresh air|econ(omizer)?|mixed air).*(damper|dmpr|dmp)|^\s*econ(omizer)?\s*(output|signal|%)?\s*$)/i,
     help: 'Holds the outside air damper at this position at priority 8. Auto hands it back to the economizer and minimum position logic.' },
   { role: 'oa_min', label: 'OA damper minimum position', kind: 'sp', units: '%', min: 0, max: 100, step: 5, types: ['AV'],
     re: /(oa|osa|outside air|damper).*(min(imum)?\b|min pos)|min(imum)?\s*(oa|osa|outside air|damper|pos)/i,
     help: 'Fresh air floor while occupied. 0% means no ventilation air (found on AHU-5 11/13). 15 to 20% is typical.' },
-  { role: 'cd_sp', label: 'Discharge / cold deck setpoint', kind: 'sp', units: '°F', min: 50, max: 65, step: 0.5, types: ['AV'],
-    re: /cold deck.*(set\s*point|stpt|\bsp\b)|(supply|discharge|sa|da)\s*(air)?\s*(temp)?.*(set\s*point|stpt|\bsp\b)|clg.*sat.*sp/i,
-    help: 'Supply air the cooling coil aims for. Raising it 1 to 2°F on mild days saves chilled water; above about 58°F humidity climbs.' },
   { role: 'hd_sp', label: 'Hot deck setpoint', kind: 'sp', units: '°F', min: 75, max: 120, step: 1, types: ['AV'], mz: true,
-    re: /hot deck.*(set\s*point|stpt|\bsp\b)/i,
+    re: /(hot\s*d(ec)?k|\bh\.?d\.?\b|\bhdt\b|(heat(ing)?|htg)\s*d(ec)?k).*(set\s*point|stpt|\bsp\b|setpt)/i, not: SP_LIMITS,
     help: 'Multizone hot deck target. Most of these reset with outside air; a fixed value here can be overwritten by the reset program.' },
+  { role: 'cd_sp', label: 'Discharge / cold deck setpoint', kind: 'sp', units: '°F', min: 50, max: 65, step: 0.5, types: ['AV'],
+    re: /(cold\s*d(ec)?k|\bc\.?d\.?\b|\bcdt\b|(cool(ing)?|clg)\s*d(ec)?k).*(set\s*point|stpt|\bsp\b|setpt)|(supply|discharge|\bsa\b|\bda\b)\s*(air)?\s*(temp)?.*(set\s*point|stpt|\bsp\b|setpt)|clg.*sat.*sp/i, not: new RegExp(HOT_DECK.source + '|' + SP_LIMITS.source, 'i'),
+    help: 'Supply air the cooling coil aims for. Raising it 1 to 2°F on mild days saves chilled water; above about 58°F humidity climbs.' },
   { role: 'chw_vlv', label: 'Chilled water valve', kind: 'ao', units: '%', min: 0, max: 100, step: 5, types: ['AO'],
     re: /^(?!.*(status|feedback|\bfb\b|alarm|request|\breq\b)).*(chw|chilled|cool(ing)?|clg).*(valve|vlv)/i,
     help: 'Holds the cooling valve. Use for testing a coil, then set back to Auto.' },
@@ -135,7 +138,7 @@ function ahuControls() {
         if (o[c.role] !== undefined) obj = o[c.role] ? o[c.role].obj : '';
         else {
           for (const t of c.types) {
-            const hit = pts.find(p => !used.has(p.obj) && p.obj.split(' ')[0] === t && c.re.test(p.name));
+            const hit = pts.find(p => !used.has(p.obj) && p.obj.split(' ')[0] === t && c.re.test(p.name) && !(c.not && c.not.test(p.name)));
             if (hit) { obj = hit.obj; break; }
           }
         }
@@ -365,4 +368,12 @@ function mount(app, auth, keyOk) {
   });
 }
 
-module.exports = { mount, CATALOG, zoneControls, ahuControls, AHU_CTL, zoneDampers };
+/* For the air handler point check: is remote control able to reach the
+   dampers right now, and how did the last damper commands end. */
+function gatewayStatus() {
+  const gw = getS('gw_last_poll'), age = gw ? (Date.now() - Date.parse(gw)) / 60000 : null, ver = getS('gw_version') || '';
+  const recent = db.prepare(`SELECT key, action, value, status, result, created_at, done_at FROM bas_commands WHERE key LIKE 'ahu.%' OR key LIKE 'zdmp.%' ORDER BY id DESC LIMIT 12`).all();
+  return { enabled: getS('enabled') === '1', last_poll: gw, online: age != null && age < 3, writes_allowed: getS('gw_allow') === '1', version: ver,
+    ahu_capable: /^ctl-2026-12-0[3-9]|^ctl-2026-12-[1-3]\d|^ctl-202[7-9]/.test(ver), recent };
+}
+module.exports = { mount, CATALOG, zoneControls, ahuControls, AHU_CTL, zoneDampers, gatewayStatus };

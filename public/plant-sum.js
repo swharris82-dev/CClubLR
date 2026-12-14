@@ -52,9 +52,9 @@ let PLS_HIST={t:0,series:{},busy:false};
 document.head.appendChild(s)})();
 
 function plOvSwitchHtml(){
-  return '<span class="plsw" role="group" aria-label="Plant view"><button class="'+(PLOV==='sum'?'on':'')+'" onclick="plSetOv(\'sum\')">Plant</button><button class="'+(PLOV==='draw'?'on':'')+'" onclick="plSetOv(\'draw\')">Full drawing</button></span>';
+  return '<span class="plsw" role="group" aria-label="Plant view"><button class="'+(PLOV==='sum'?'on':'')+'" onclick="plSetOv(\'sum\')">Plant</button><button class="'+(PLOV==='draw'?'on':'')+'" onclick="plSetOv(\'draw\',1)">'+(window.H3&&H3.webgl&&H3.webgl()?'3D plant':'Full drawing')+'</button></span>';
 }
-function plSetOv(v){PLOV=v;try{localStorage.setItem('plOv2',v)}catch(e){}plBuilt='';drawPlant()}
+function plSetOv(v,threeD){PLOV=v;try{localStorage.setItem('plOv2',v)}catch(e){}if(threeD&&window.H3&&H3.setPlant&&!H3.plantOn()){H3.setPlant(1);return}plBuilt='';drawPlant()}
 
 /* ---------- row definitions ----------
    Each row: label, value, unit, setpoint (or null), normal band [lo,hi],

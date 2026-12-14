@@ -198,6 +198,7 @@ function ahuViewHtml(){
   return '<div class="ahsum" id="ahSum"></div>'+
     '<div class="filters" id="ahF" style="margin-bottom:10px">'+[['all','All'],['alarm','Alarms'],['run','Running'],['off','Off']].map(([k,l])=>'<div class="'+(AHFILT===k?'on':'')+'" onclick="AHFILT=\''+k+'\';ahuFilter()">'+l+'</div>').join('')+'</div>'+
     '<div class="ahgrid" id="ahGrid">'+ahuMeta().map(ahuCard).join('')+'</div>'+
+    (PLMODE==='demo'?'':'<div style="margin-top:10px"><button class="btn-2" onclick="ahuAudit()">Point check: missing readings and damper control</button></div>')+
     '<div class="dim" style="font-size:12.5px;margin-top:10px">Tap an air handler for its full picture, alarms, and trend. '+(PLMODE==='demo'?'Demo values start from the 11/13 findings on AHU-2 and AHU-5.':'Values come from the plant gateway.')+'</div>';
 }
 function ahuFilter(){

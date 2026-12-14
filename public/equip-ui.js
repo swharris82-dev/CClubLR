@@ -352,9 +352,13 @@ async function eqPts(id){
   if(!pts.length){ el.textContent='No points from this device yet. It shows up after the BAS scanner reaches it.'; return; }
   const roleOf={}; Object.entries(map).forEach(([r,ref])=>{ if(ref) roleOf[ref.dev+':'+ref.obj]=r; });
   const mgr=typeof isMgr==='function'&&isMgr();
+  const ctx=id, tr=typeof ptxStar==='function';
   el.className=''; el.innerHTML='<table class="eqpts"><tbody>'+pts.map(p=>{ const r=roleOf[p.dev+':'+p.obj]||'';
-    return '<tr><td class="ob">'+esc(p.obj)+'</td><td>'+esc(p.name)+'</td><td class="n">'+eqFmtPt(p)+'</td>'+(mgr?'<td><select onchange="eqMap(\''+id+'\','+p.dev+',\''+p.obj+'\',this.value,\''+r+'\')"><option value="">—</option>'+roles.map(([k,l])=>'<option value="'+k+'"'+(k===r?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select></td>':(r?'<td class="dim">'+esc((roles.find(z=>z[0]===r)||[,r])[1])+'</td>':'<td></td>'))+'</tr>'; }).join('')+'</tbody></table>'+
-    (mgr?'<p class="dim" style="font-size:12px">Clubhouse IQ picks the points by name. If one is wrong, choose the right role next to the right point.</p>':'');
+    const tk=r?id+'.'+r:(typeof ptxKeyOf==='function'?ptxKeyOf(p.dev,p.obj):''), rn=r?(roles.find(z=>z[0]===r)||[])[2]:'';
+    return '<tr><td class="ob">'+esc(p.obj)+'</td><td>'+esc(p.name)+'</td><td class="n">'+eqFmtPt(p)+'</td>'+(tr?'<td style="width:46px">'+ptxStar(ctx,tk,p.name||p.obj,rn||p.units||'')+'</td>':'')+(mgr?'<td><select onchange="eqMap(\''+id+'\','+p.dev+',\''+p.obj+'\',this.value,\''+r+'\')"><option value="">—</option>'+roles.map(([k,l])=>'<option value="'+k+'"'+(k===r?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select></td>':(r?'<td class="dim">'+esc((roles.find(z=>z[0]===r)||[,r])[1])+'</td>':'<td></td>'))+'</tr>'; }).join('')+'</tbody></table>'+
+    (mgr?'<p class="dim" style="font-size:12px">Clubhouse IQ picks the points by name. If one is wrong, choose the right role next to the right point.</p>':'')+
+    (tr?'<p class="dim" style="font-size:12px">Tap ☆ on any point to chart it below.</p>'+ptxBoxHtml(ctx):'');
+  if(tr) ptxCharts(ctx,true);
 }
 async function eqMap(id,dev,obj,role,prev){
   try{
