@@ -289,6 +289,8 @@ function prune() {
   // Air side and BAS equipment points are many; keep three weeks of those.
   db.prepare(`DELETE FROM plant_readings WHERE ts < ? AND (key LIKE 'ahu.%' OR key LIKE 'fcu.%' OR key LIKE 'ef.%' OR key LIKE 'ref.%' OR key LIKE 'zone.%' OR key LIKE 'dev.%')`)
     .run(iso(new Date(Date.now() - 21 * 86400e3)));
+  // Every Commons Raypak point is recorded (rpk.*); keep 30 days of those.
+  db.prepare(`DELETE FROM plant_readings WHERE ts < ? AND key LIKE 'rpk.%'`).run(iso(new Date(Date.now() - 30 * 86400e3)));
   // Drop newest-value rows for points that have not reported in 90 days.
   db.prepare(`DELETE FROM plant_latest WHERE ts < ?`).run(iso(new Date(Date.now() - 90 * 86400e3)));
 }

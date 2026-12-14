@@ -92,7 +92,7 @@ const BLR = n => [[`b${n}_cmd`, `Boiler ${n} request`, ''], [`b${n}_status`, `Bo
 ROLES.hwplant = [['hws', 'HW supply', '°F'], ['hwr', 'HW return', '°F'], ['hws_sp', 'HW supply setpoint', '°F'], ['hw_pump', 'HW pump', ''], ['oat', 'Outside air', '°F'], ...BLR(1), ...BLR(2)];
 ROLES.dhw = [['tank', 'Tank temp', '°F'], ['tank_sp', 'Tank setpoint', '°F'], ['lead', 'Lead boiler', ''], ['recirc', 'Recirc pump', ''], ...BLR(1), ...BLR(2)];
 ROLES.raypak = [['sys_supply', 'System supply', '°F'], ['sys_sp', 'Supply target', '°F'], ['bldg_supply', 'To building', '°F'], ['bldg_return', 'From building', '°F'],
-  ['blr_hws', 'Boiler outlet', '°F'], ['blr_hwr', 'Boiler inlet', '°F'], ['flow', 'Boiler flow', 'gpm'], ['pump', 'Boiler pump', ''], ['fire', 'Firing rate', '%'], ['err', 'Error code', '']];
+  ['blr_hws', 'Boiler outlet', '°F'], ['blr_hwr', 'Boiler inlet', '°F'], ['flow', 'Boiler flow', 'gpm'], ['pump', 'Boiler pump', ''], ['fire', 'Firing rate', '%'], ['err', 'Error code', ''], ['cycles', 'Cycle count', '']];
 // Name patterns. Order matters: setpoints are claimed before the temps they resemble.
 const NOT_VALUE = /set\s*point|stpt|\bsp\b|offset|limit|alarm|\bhi\b|\blo\b|min|max|delay|reset|deadband|runtime|run time|hours/i;
 const PAT = {
@@ -126,13 +126,16 @@ const PAT = {
   // The VERSA names its points SUPPLY / TARGET / OUTLET / INLET / FIRE RATE / ACTIVE ERROR, often shortened.
   sys_supply: { re: /(system|sys)\.?\s*(supply|sup\b|hws)(?!.*(set|\bsp\b|stpt|target))|^supply( temp(erature)?)?$/i, types: ['AI', 'AV'], value: true },
   sys_sp: { re: /target( temp(erature)?)?|(system|sys)\.?\s*(supply|sup\b).*(set|\bsp\b|stpt)|^supply\s*(set\s*point|sp|stpt)$/i, types: ['AV', 'AI'] },
-  bldg_supply: { re: /to (bldg|building|commons)|(bldg|building|commons) (supply|hws)/i, types: ['AI', 'AV'], value: true },
-  bldg_return: { re: /from (bldg|building|commons)|(bldg|building|commons) (return|hwr)|(system|sys)\.?\s*(return|ret\b|hwr)/i, types: ['AI', 'AV'], value: true },
+  bldg_supply: { re: /to (bldg|building|commons)|(bldg|building|commons)\.?\s*(supply|sup\b|hws)|^(hw|hot water|heating water)\s*(supply|sup\b)|\bhws\b/i, types: ['AI', 'AV'], value: true, not: /boil|blr|lead|outlet|set|\bsp\b|stpt/i },
+  // HWS controller (201110) graphic says "From building"; its point may just be named HW return / HWR.
+  bldg_return: { re: /from (bldg|building|commons)|(bldg|building|commons)\.?\s*(return|ret\b|hwr)|(system|sys)\.?\s*(return|ret\b|hwr)|^(hw|hot water|heating water)\s*(return|ret\b)|\bhwr\b/i, types: ['AI', 'AV'], value: true, not: /boil|blr|lead|inlet/i },
   blr_hws: { re: /(boiler|blr|boil)\.?\s*(hws|supply|outlet|out\b)|lead blr outlet|^outlet( temp(erature)?)?$|\boutlet temp/i, types: ['AI', 'AV'], value: true },
   blr_hwr: { re: /(boiler|blr|boil)\.?\s*(hwr|return|inlet|in\b)|lead blr inlet|^inlet( temp(erature)?)?$|\binlet temp/i, types: ['AI', 'AV'], value: true },
   flow: { re: /flow(?!.*(switch|sw\b|status|error|override))/i, types: ['AI', 'AV'], value: true },
   pump: { re: /(boiler|blr|boil).*(pump|circ)(?!.*(runtime|hours|speed|delay))/i, types: ['BO', 'BV', 'BI', 'MSV', 'AV', 'AI'] },
   fire: { re: /mod(ulation)?\s*(rate|%|level)?$|mod(ulation)?\s*rate|firing( rate)?|fire\s*(rate|%)|burner\s*(rate|output|%)/i, types: ['AI', 'AV'] },
+  // VERSA lifetime ignition cycles (signed 16-bit, rolls over negative); read as a counter.
+  cycles: { re: /cycles?\b|cycle count/i, types: ['AI', 'AV'], not: /history|runtime|hours|pump|per\b/i },
   err: { re: /(error|alarm|fault) code|active (error|fault)|boiler alarm|lockout|^error$/i, types: ['AI', 'AV', 'MSV', 'MSI'], not: /history|\d\s*$/i }
 };
 for (const n of [1, 2]) {
@@ -200,7 +203,7 @@ const EQUIP = [
   // Boilers
   { id: 'blr.heat', kind: 'hwplant', devs: [120, 201110], only: /hw|hot water|heating|boiler|blr|\bb[\s-]?[12]\b|pump|outside|outdoor|\boat\b|reset/i, exclude: /dhw|domestic|tank|water heater|storage|recirc|commons|versa|lead blr/i, tag: 'HW plant', name: 'Heating boilers B-1 and B-2', building: 'Central Plant' },
   { id: 'dhw', kind: 'dhw', devs: [120, 201110], only: /dhw|domestic|tank|water heater|storage|recirc/i, tag: 'DHW', name: 'Domestic hot water (Boilers 1 and 2, tank)', building: 'Clubhouse' },
-  { id: 'blr.commons', kind: 'raypak', devs: [202001, 201110], exclude: /dhw|domestic|tank|history|runtime|cycles/i, tag: 'B-C1', name: 'Commons Raypak (Mech 101)', building: 'Commons' }
+  { id: 'blr.commons', kind: 'raypak', devs: [202001, 201110], exclude: /dhw|domestic|tank|history|runtime/i, tag: 'B-C1', name: 'Commons Raypak (Mech 101)', building: 'Commons' }
 ];
 // Devices the plant monitor already reads point by point; the scanner skips
 // their bulk object lists. AHU controllers are read by ahu.<dev> mapping.
@@ -362,6 +365,8 @@ function pointsByDev(devs) {
   for (const r of rows) (out[r.dev] = out[r.dev] || []).push(r);
   return out;
 }
+const RPK_DEVS = [202001, 201110];
+const rpkKey = (dev, obj) => `rpk.${dev}.${String(obj).replace(/\s+/g, '_')}`;
 // Copy mapped values into plant_readings (trends + alarms).
 function writeReadings(touched) {
   if (!touched.size) return 0;
@@ -387,6 +392,12 @@ function writeReadings(touched) {
         const p = pts.find(x => x.obj === use); if (!p || p.value == null) continue;
         ins.run(p.ts || iso(), `ahu.${dev}.${key}`, p.value, null); n++;
       }
+    }
+    // Commons Raypak: every numeric point on the VERSA and the HWS controller, so
+    // any of them can be trended on Plant > Commons Raypak.
+    for (const dev of RPK_DEVS) {
+      if (!touched.has(dev)) continue;
+      for (const p of byDev[dev] || []) { const v = num(p.value); if (v == null) continue; ins.run(p.ts || iso(), rpkKey(dev, p.obj), v, null); n++; }
     }
   })();
   return n;
@@ -414,6 +425,7 @@ function historyKeys() {
       add(dev, o[key] ? o[key].obj : am[key], `ahu.${dev}.${key}`);
     }
   }
+  for (const dev of RPK_DEVS) for (const p of byDev[dev] || []) add(dev, p.obj, rpkKey(dev, p.obj));
   return out;
 }
 function ingestHistory(body) {
@@ -463,7 +475,7 @@ function trendlogSummary() {
 }
 
 /* ---------------- views ---------------- */
-const KEY_RE = /^(fcu|ef|ref|zone|dev|blr)\.[\w-]+\.\w+$|^dhw\.\w+$/;
+const KEY_RE = /^(fcu|ef|ref|zone|dev|blr|rpk)\.[\w-]+\.\w+$|^dhw\.\w+$/;
 function validKey(k) { return KEY_RE.test(k); }
 function equipment(v) {
   v = v || {};
@@ -472,6 +484,24 @@ function equipment(v) {
     roles.forEach(([r]) => { const rd = v[`${e.id}.${r}`]; x[r] = rd ? num(rd.value) : null; if (rd && rd.ts > ts) ts = rd.ts; });
     return { id: e.id, kind: e.kind, ahu: e.ahu || null, dev: e.dev != null ? e.dev : (e.devs ? e.devs[0] : null), devs: e.devs || null, tag: e.tag, name: e.name, building: e.building, verify: !!e.verify, discovered: !!e.discovered, hi: e.hi || null, values: x, ts: ts || null };
   });
+}
+/* Raypak short cycling. Prefer the VERSA's cycle counter (change over the last
+   hour, 16-bit rollover handled). Without it, count off-to-on edges in the
+   firing rate, which at the 5-minute scan only catches the slower cycles. */
+const CYCLE_MAX = 6;
+function raypakCycles(id) {
+  const since = iso(new Date(Date.now() - 3600e3));
+  const rows = k => db.prepare('SELECT ts, value FROM plant_readings WHERE key=? AND ts>=? AND value IS NOT NULL ORDER BY ts').all(`${id}.${k}`, since);
+  let peak = null; for (const r of rows('blr_hws')) if (peak == null || r.value > peak) peak = r.value;
+  const cy = rows('cycles');
+  if (cy.length >= 2 && Date.parse(cy[cy.length - 1].ts) - Date.parse(cy[0].ts) >= 40 * 60000) {
+    let d = Math.round(cy[cy.length - 1].value - cy[0].value);
+    if (d < 0) d += 65536;
+    if (d >= 0 && d < 1000) return { n: Math.round(d * 3600e3 / (Date.parse(cy[cy.length - 1].ts) - Date.parse(cy[0].ts))), src: 'counter', peak };
+  }
+  const fr = rows('fire'); let n = 0, prev = null, last = '';
+  for (const r of fr) { if (r.ts === last) continue; last = r.ts; const on = r.value > 2; if (prev === false && on) n++; prev = on; }
+  return fr.length >= 6 ? { n, src: 'fire', peak } : null;
 }
 function hits(v) {
   const out = [], now = Date.now();
@@ -491,6 +521,8 @@ function hits(v) {
     }
     if (e.kind === 'dhw' && x.tank != null && x.tank > 20 && x.tank < 110) add('tank', 'critical', `DHW tank at ${f1(x.tank)}°F`, 'Domestic hot water is below 110°F. Check that a boiler is firing and the lead boiler is not locked out.');
     if (e.kind === 'raypak' && x.err >= 1 && !(x.fire > 2)) add('err', 'critical', `Commons Raypak error ${Math.round(x.err)}`, `Boiler holding off with error ${Math.round(x.err)}${x.flow != null ? `, flow ${f1(x.flow)} gpm` : ''}. Error 59 on this boiler was a flow error (broken pump coupler, Nov 14).`);
+    if (e.kind === 'raypak') { const c = raypakCycles(e.id); const lim = c && c.src === 'counter' ? CYCLE_MAX : 3; if (c && c.n > lim) add('cycling', 'warn', `${e.tag} short cycling: ${c.n} ${c.src === 'counter' ? 'cycles' : 'starts seen'} in the last hour`,
+      `${e.name}. ${c.src === 'counter' ? 'The VERSA cycle counter shows' : 'Firing rate samples show'} more than ${lim} burner starts an hour${c.peak != null ? `; boiler outlet peaked at ${f1(c.peak)}°F` : ''}. Check boiler flow and outlet minus inlet while firing (over 25-30°F is low flow), whether it modulates down before shutting off, and the on/off differential.`); }
     if (e.kind === 'ef' && x.cmd === 1 && x.status === 0) add('fan', 'warn', `${e.tag} commanded on but not proven`, `${e.name}. Fan status off with the command on.`);
     if (e.kind === 'ref' && x.temp != null && e.hi != null) {
       if (sensorBad(x.temp) && x.temp > 120) add('sensor', 'warn', `${e.tag} sensor reads ${f1(x.temp)}°F`, `${e.name}. Check the sensor.`);
@@ -530,6 +562,17 @@ function mount(app, auth, { keyOk, evaluate, prune }) {
     const dev = parseInt(req.params.dev, 10);
     res.json({ device: db.prepare('SELECT * FROM bas_devices WHERE dev=?').get(dev) || null,
       points: db.prepare('SELECT obj, name, value, text, units, ts FROM bas_points WHERE dev=? ORDER BY obj').all(dev) });
+  });
+  // Commons Raypak: every point on both of its controllers, unfiltered, with
+  // the trend key for each and which point feeds each role.
+  app.get('/api/plant/raypak', auth, (req, res) => {
+    if (!canSee(req)) return res.status(403).json({ error: 'Not available for department staff' });
+    const byDev = pointsByDev(RPK_DEVS), e = allEquip().find(x => x.id === 'blr.commons');
+    const map = e ? mapEquip(e, pointsByDev(), overridesAll()) : {};
+    const devs = db.prepare(`SELECT dev, name, model FROM bas_devices WHERE dev IN (${RPK_DEVS.join(',')})`).all();
+    const points = [];
+    for (const dev of RPK_DEVS) for (const p of byDev[dev] || []) points.push({ dev, obj: p.obj, name: p.name, value: p.value, text: p.text, units: p.units, ts: p.ts, key: rpkKey(dev, p.obj) });
+    res.json({ devices: devs, points, map, roles: ROLES.raypak });
   });
   // Points for one piece of equipment, with which object feeds each role.
   app.get('/api/plant/equip/:id', auth, (req, res) => {

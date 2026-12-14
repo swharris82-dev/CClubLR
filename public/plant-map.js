@@ -348,7 +348,8 @@ function plMapRefresh(V,A){
 
 /* tap: equipment to its trend or screen */
 function plMapTap(k){
-  if(k==='boil'||k==='rpk'||k==='bldc'){PLVIEW='boilers';plBuilt='';drawPlant();return}
+  if(k==='rpk'){PLVIEW='raypak';plBuilt='';drawPlant();return}
+  if(k==='boil'||k==='bldc'){PLVIEW='boilers';plBuilt='';drawPlant();return}
   if((k==='frz'||k==='reach'||k==='bar')&&typeof plBoxSheet==='function'){plBoxSheet(k);return}
   const t={tower:'tower',chiller:'chw',bld:'chw',phx:'chw',walk:'walkin',bldh:'hw'}[k];
   if(t){PLTREND=t;PLVIEW='trends';plBuilt='';drawPlant()}
