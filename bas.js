@@ -93,6 +93,17 @@ ROLES.hwplant = [['hws', 'HW supply', '°F'], ['hwr', 'HW return', '°F'], ['hws
 ROLES.dhw = [['tank', 'Tank temp', '°F'], ['tank_sp', 'Tank setpoint', '°F'], ['lead', 'Lead boiler', ''], ['recirc', 'Recirc pump', ''], ...BLR(1), ...BLR(2)];
 ROLES.raypak = [['sys_supply', 'System supply', '°F'], ['sys_sp', 'Supply target', '°F'], ['bldg_supply', 'To building', '°F'], ['bldg_return', 'From building', '°F'],
   ['blr_hws', 'Boiler outlet', '°F'], ['blr_hwr', 'Boiler inlet', '°F'], ['flow', 'Boiler flow', 'gpm'], ['pump', 'Boiler pump', ''], ['fire', 'Firing rate', '%'], ['err', 'Error code', ''], ['cycles', 'Cycle count', '']];
+/* Deck words (12/14). Multizone AZ60 points name the decks many ways: Hot
+   Deck, HD, HDT, Htg Deck, Heating Deck; Cold Deck, CD, CDT, Clg Deck,
+   Cooling Deck. */
+const HOT_DECK = /hot\s*d(ec)?k|\bh\.?d\.?\b|\bhdt\b|\bhds\b|(heat(ing)?|htg|warm)\s*d(ec)?k/i;
+const COLD_DECK = /cold\s*d(ec)?k|\bc\.?d\.?\b|\bcdt\b|\bcds\b|(cool(ing)?|clg)\s*d(ec)?k|cld\s*d(ec)?k/i;
+/* Discharge air (12/15). Alerton zone and fan coil controllers name it many
+   ways: Discharge Air Temp, Disch Air, Dis Air Temp, DA-T, DA Temp, DAT, SA
+   Temp, SAT, Supply Air, Supply Temp, Leaving Air, LAT. Deck, water, mixed,
+   outside and return temps are left out so they never land on a zone. */
+const SAT_RE = /\b(supply|discharge|disch|dis|leaving|lvg)[\s._-]*(air)?[\s._-]*(t\b|tmp|temp)|\b(supply|discharge|disch)[\s._-]*air\b|\b(sat|dat|lat)\b|\b[sd]\.?a\.?[\s._-]*t(e?mp)?\b/i;
+const SAT_NOT = new RegExp(`${HOT_DECK.source}|${COLD_DECK.source}|water|\\bhw|\\bchw|mixed|\\bmat\\b|outside|outdoor|\\boat\\b|return|\\brat\\b|refrig|suction|press|static|\\bfan\\b|alarm|valve|vlv|damper|dmpr|flow|cfm|humid|\\brh\\b`, 'i');
 // Name patterns. Order matters: setpoints are claimed before the temps they resemble.
 const NOT_VALUE = /set\s*point|stpt|\bsp\b|offset|limit|alarm|\bhi\b|\blo\b|min|max|delay|reset|deadband|runtime|run time|hours/i;
 const PAT = {
@@ -104,12 +115,12 @@ const PAT = {
   space_sp: { re: /(space|zone|room|occ|eff|active).*(set\s*point|stpt|\bsp\b)|^(set\s*point|stpt)$/i, types: ['AV'] },
   sp: { re: /set\s*point|stpt|\bsp\b/i, types: ['AV'] },
   space: { re: /space\s*t|zone\s*t|room\s*t|\bspace\b|\bznt\b|wall sensor/i, types: ['AI', 'AV'], value: true },
-  sat: { re: /(supply|discharge|leaving)\s*(air)?\s*t|\bsat\b|\bdat\b|\bsa\s*temp/i, types: ['AI', 'AV'], value: true },
+  sat: { re: SAT_RE, types: ['AI', 'AV'], value: true, not: SAT_NOT },
   temp: { re: /temp|freezer|cooler|\bbox\b/i, types: ['AI', 'AV'], value: true },
   chw_vlv: { re: /(chw|chilled|cool(ing)?|clg).*(valve|vlv)/i, types: ['AO', 'AV'] },
   hw_vlv: { re: /(hw|hot water|heat(ing)?|htg|reheat).*(valve|vlv)/i, types: ['AO', 'AV'] },
   rh: { re: /humid|\brh\b/i, types: ['AI', 'AV'], value: true },
-  damper: { re: /damper|dmpr/i, types: ['AO', 'AV'] },
+  damper: { re: /damper|dmpr/i, types: ['AO', 'AV'], not: /min(imum)?\b|max(imum)?\b|vent|set\s*point|stpt|\bsp\b|limit|feedback|\bfb\b|alarm|desired/i },
   htg: { re: /(heat(ing)?|htg).*(signal|demand|%)/i, types: ['AV'] },
   clg: { re: /(cool(ing)?|clg).*(signal|demand|%)/i, types: ['AV'] },
   // heating plant (names must not say DHW/domestic/tank; equipment filter handles that)
@@ -210,14 +221,10 @@ const EQUIP = [
 const PLANT_DEVS = new Set([120, 5001, 505002]);
 const AHU_DEVS = new Set([101101, 101102, 101103, 101104, 101105, 101106, 101107, 101109, 101110, 101111, 201101]);
 
-/* AHU point names on the Alerton AZ60 pages -> plant.js ahu.<dev>.<key> */
-/* Deck words (12/14). Multizone AZ60 points name the decks many ways: Hot
-   Deck, HD, HDT, Htg Deck, Heating Deck; Cold Deck, CD, CDT, Clg Deck,
-   Cooling Deck. Hot deck roles are claimed first, and the cold deck / supply
-   patterns skip anything that says hot deck, so a "Hot Deck Supply Air Temp"
-   can no longer land on the cold deck and leave the hot deck blank. */
-const HOT_DECK = /hot\s*d(ec)?k|\bh\.?d\.?\b|\bhdt\b|\bhds\b|(heat(ing)?|htg|warm)\s*d(ec)?k/i;
-const COLD_DECK = /cold\s*d(ec)?k|\bc\.?d\.?\b|\bcdt\b|\bcds\b|(cool(ing)?|clg)\s*d(ec)?k|cld\s*d(ec)?k/i;
+/* AHU point names on the Alerton AZ60 pages -> plant.js ahu.<dev>.<key>.
+   Hot deck roles are claimed first, and the cold deck / supply patterns skip
+   anything that says hot deck, so a "Hot Deck Supply Air Temp" can no longer
+   land on the cold deck and leave the hot deck blank. */
 const SP_WORD = /set\s*point|stpt|\bsp\b|\bspt\b|setpt/i;
 const AHU_PAT = [
   ['occ', /^(?!.*(set\s*point|stpt|offset)).*(\bocc(upied)?\b|system mode)/i, ['BV', 'BI', 'MSV']],
@@ -505,12 +512,56 @@ function trendlogSummary() {
 /* ---------------- views ---------------- */
 const KEY_RE = /^(fcu|ef|ref|zone|dev|blr|rpk|pt|ahu)\.[\w-]+\.\w+$|^dhw\.\w+$/;
 function validKey(k) { return KEY_RE.test(k); }
+/* Calculated discharge air for a multizone zone (12/15). A multizone zone
+   damper mixes the air handler's hot deck and cold deck, and the BAS shows it
+   as % hot, so the air leaving into the zone is about
+   cold deck + (hot deck - cold deck) x damper / 100. Used only where the
+   zone controller has no discharge air sensor of its own, and always marked
+   as calculated. All three readings must be within 20 minutes of each other. */
+const CALC_SKEW = 20 * 60000;
+const tempOk = t => t != null && t > 20 && t < 160;
+function satCalc(e, v) {
+  if (!e || e.kind !== 'zone' || !e.ahu) return null;
+  const d = v[`${e.id}.damper`], hd = v[`ahu.${e.ahu}.hd`], cd = v[`ahu.${e.ahu}.cd`];
+  if (!d || !hd || !cd) return null;
+  const dv = num(d.value), h = num(hd.value), c = num(cd.value);
+  if (dv == null || dv < 0 || dv > 100 || !tempOk(h) || !tempOk(c)) return null;
+  const ts = [d.ts, hd.ts, cd.ts].map(t => Date.parse(t)).filter(Number.isFinite);
+  if (ts.length < 3 || Math.max(...ts) - Math.min(...ts) > CALC_SKEW) return null;
+  return { value: Math.round((c + (h - c) * dv / 100) * 10) / 10, ts: new Date(Math.min(...ts)).toISOString() };
+}
+// The same, over time, for the trend charts: bucket averages of the damper
+// joined to the newest hot and cold deck bucket at or before it (within 20 min).
+function satCalcSeries(dev, since, until, bucket) {
+  const e = allEquip().find(x => x.id === `zone.${dev}`);
+  if (!e || !e.ahu) return [];
+  const q = db.prepare(`SELECT (CAST(strftime('%s', ts) AS INTEGER) / ${bucket}) * ${bucket} b, AVG(value) v
+    FROM plant_readings WHERE key=? AND ts>=? AND ts<=? AND value IS NOT NULL GROUP BY b ORDER BY b`);
+  const from = iso(new Date(Date.parse(since) - CALC_SKEW));
+  const dmp = q.all(`${e.id}.damper`, since, until), hd = q.all(`ahu.${e.ahu}.hd`, from, until), cd = q.all(`ahu.${e.ahu}.cd`, from, until);
+  if (!dmp.length || !hd.length || !cd.length) return [];
+  const at = (rows, b) => { let lo = 0, hi = rows.length - 1, r = null; while (lo <= hi) { const m = (lo + hi) >> 1; if (rows[m].b <= b) { r = rows[m]; lo = m + 1; } else hi = m - 1; } return r && b - r.b <= CALC_SKEW / 1000 ? r.v : null; };
+  const out = [];
+  for (const r of dmp) {
+    const h = at(hd, r.b), c = at(cd, r.b);
+    if (r.v < 0 || r.v > 100 || !tempOk(h) || !tempOk(c)) continue;
+    out.push([r.b * 1000, Math.round((c + (h - c) * r.v / 100) * 10) / 10]);
+  }
+  return out;
+}
 function equipment(v) {
   v = v || {};
   return allEquip().map(e => {
     const roles = ROLES[e.kind] || ROLES.other, x = {}; let ts = '';
     roles.forEach(([r]) => { const rd = v[`${e.id}.${r}`]; x[r] = rd ? num(rd.value) : null; if (rd && rd.ts > ts) ts = rd.ts; });
-    return { id: e.id, kind: e.kind, ahu: e.ahu || null, dev: e.dev != null ? e.dev : (e.devs ? e.devs[0] : null), devs: e.devs || null, tag: e.tag, name: e.name, building: e.building, verify: !!e.verify, discovered: !!e.discovered, hi: e.hi || null, values: x, ts: ts || null };
+    // Discharge air: the unit's own sensor when one is mapped, else the calculated mix.
+    let sat_src = null, sat_ts = null;
+    if (e.kind === 'fcu' || e.kind === 'zone') {
+      const rd = v[`${e.id}.sat`];
+      if (x.sat != null) { sat_src = 'sensor'; sat_ts = rd ? rd.ts : null; }
+      else { const c = satCalc(e, v); if (c) { x.sat_calc = c.value; sat_src = 'calc'; sat_ts = c.ts; } }
+    }
+    return { id: e.id, kind: e.kind, ahu: e.ahu || null, dev: e.dev != null ? e.dev : (e.devs ? e.devs[0] : null), devs: e.devs || null, tag: e.tag, name: e.name, building: e.building, verify: !!e.verify, discovered: !!e.discovered, hi: e.hi || null, values: x, ts: ts || null, sat_src, sat_ts };
   });
 }
 /* Raypak short cycling. Prefer the VERSA's cycle counter (change over the last
@@ -668,4 +719,4 @@ function mount(app, auth, { keyOk, evaluate, prune }) {
   });
 }
 
-module.exports = { mount, ingestHistory, trendlogSummary, equipment, hits, validKey, ROLES, EQUIP, ingest, hwMap, pointsByDev, allEquip, mapEquip, overridesAll, mapAhu, AHU_DEVS };
+module.exports = { mount, satCalc, satCalcSeries, ingestHistory, trendlogSummary, equipment, hits, validKey, ROLES, EQUIP, ingest, hwMap, pointsByDev, allEquip, mapEquip, overridesAll, mapAhu, AHU_DEVS };

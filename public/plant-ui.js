@@ -672,7 +672,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&TAB==='pl
 function plSetMode(m){PLFORCE=m;PLMODE=m;if(m==='demo'&&!PLSIM)plSimReset();plBuilt='';drawPlant();plStartTimers()}
 function drawPlant(){
   const groups=[['Plant',[['plant','Overview'],['boilers','Heating boilers'],['raypak','Commons Raypak'],['dhw','Domestic hot water'],['controls','Controls'],['trends','Trends'],['faults','York faults']]],
-    ['Air side',[['floors','Floor plans'],['ahus','Air handlers'],['fcus','Fan coils'],['zones','Zones'],['efs','Exhaust fans'],['refs','Walk-ins']]],
+    ['Air side',[['floors','Floor plans'],['ahus','Air handlers'],['fcus','Fan coils'],['zones','Zones'],['dat','Discharge air'],['efs','Exhaust fans'],['refs','Walk-ins']]],
     ['BAS',[['bas','All points'],['setup','Gateway']]]];
   const gi=Math.max(0,groups.findIndex(g=>g[1].some(x=>x[0]===PLVIEW)));
   let h='<div class="subnav plgroups">'+groups.map(([n,L],i)=>'<div class="'+(i===gi?'on':'')+'" onclick="PLVIEW=\''+L[0][0]+'\';plBuilt=\'\';drawPlant()">'+n+'</div>').join('')+'</div>'+
@@ -707,6 +707,8 @@ function drawPlant(){
     h+=fpViewHtml();
   }else if(PLVIEW==='ahus'){
     h+=ahuViewHtml();
+  }else if(PLVIEW==='dat'&&typeof datViewHtml==='function'){
+    h+=datViewHtml();
   }else if(typeof eqViewHtml==='function'&&['fcus','efs','refs','zones','bas'].includes(PLVIEW)){
     h+=eqViewHtml(PLVIEW);
   }else if(PLVIEW==='trends'){
@@ -722,6 +724,7 @@ function drawPlant(){
   if(PLVIEW==='trends'){plChart();try{new ResizeObserver(()=>plChart()).observe($('plChartBox'))}catch(e){}}
   if(PLVIEW==='faults')plFaults();
   if(PLVIEW==='raypak'&&typeof rpkAfter==='function')rpkAfter();
+  if(PLVIEW==='dat'&&typeof datAfter==='function')datAfter();
   plRefresh();
 }
 function plScenario(k){
@@ -739,6 +742,7 @@ function plRefresh(){
   if(PLVIEW==='floors'&&typeof fpRefresh==='function')fpRefresh();
   if((PLVIEW==='boilers'||PLVIEW==='dhw')&&typeof blrRefresh==='function')blrRefresh();
   if(PLVIEW==='raypak'&&typeof rpkRefresh==='function')rpkRefresh();
+  if(PLVIEW==='dat'&&typeof datRefresh==='function')datRefresh();
   if(typeof eqRefresh==='function'&&['fcus','efs','refs','zones'].includes(PLVIEW))eqRefresh(PLVIEW,A);
   if(PLVIEW==='trends'&&PLMODE==='demo'&&PLRANGE<=24&&!(document.querySelector('.pltip')&&document.querySelector('.pltip').style.display==='block'))plChart();
 }

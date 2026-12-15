@@ -380,7 +380,12 @@ function mount(app, auth) {
     const out = {};
     const q = db.prepare(`SELECT (CAST(strftime('%s', ts) AS INTEGER) / ${bucket}) * ${bucket} b, AVG(value) v
                           FROM plant_readings WHERE key=? AND ts>=? AND ts<=? AND value IS NOT NULL GROUP BY b ORDER BY b`);
-    for (const k of keys) out[k] = q.all(k, since, until).map(r => [r.b * 1000 + offset * 3600e3, Math.round(r.v * 10) / 10]);
+    for (const k of keys) {
+      // Calculated zone discharge air (no sensor): built from the zone damper and the air handler decks.
+      const cm = k.match(/^zone\.(\d+)\.sat_calc$/);
+      out[k] = cm ? bas.satCalcSeries(+cm[1], since, until, bucket).map(([t, v]) => [t + offset * 3600e3, v])
+        : q.all(k, since, until).map(r => [r.b * 1000 + offset * 3600e3, Math.round(r.v * 10) / 10]);
+    }
     res.json({ hours, offset, bucket, series: out });
   });
 

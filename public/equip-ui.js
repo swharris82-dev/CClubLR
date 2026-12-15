@@ -264,11 +264,11 @@ function eqRaypakSvg(x){
 }
 function eqReadout(e){
   const x=e.v||{}, T=v=>v==null?'--':plF(v,0)+'°', P=v=>v==null?'--':Math.round(v)+'%';
-  if(e.kind==='fcu') return [['Space',x.space!=null&&(x.space<10||x.space>120)?'BAD':T(x.space)],['Setpoint',T(x.space_sp)],['Fan',x.fan_status==null?'--':x.fan_status?'ON':x.fan_cmd?'FAIL':'OFF']];
+  if(e.kind==='fcu') return [['Space',x.space!=null&&(x.space<10||x.space>120)?'BAD':T(x.space)],['Supply',T(x.sat)],['Fan',x.fan_status==null?'--':x.fan_status?'ON':x.fan_cmd?'FAIL':'OFF']];
   if(e.kind==='ef') return [['Command',x.cmd==null?'--':x.cmd?'ON':'OFF'],['Status',x.status==null?'--':x.status?'RUNNING':'OFF'],x.temp!=null?['Room',T(x.temp)]:['BAS device',e.dev==null?'by name':String(e.dev)]];
   if(e.kind==='ref') return [['Box',T(x.temp)],['Limit',e.hi?e.hi+'°':'--'],['Setpoint',T(x.sp)]];
   if(e.kind==='raypak') return [['Supply',T(x.sys_supply)],['Firing',P(x.fire)],['Error',x.err==null?'--':+x.err>=1?String(Math.round(x.err)):'none']];
-  return [['Space',T(x.space)],['Supply',T(x.sat)],['Damper',P(x.damper)]];
+  return [['Space',T(x.space)],['Supply',(x.sat==null&&x.sat_calc!=null?'≈'+T(x.sat_calc):T(x.sat))],['Damper',P(x.damper)]];
 }
 const EQ_ST={bad:'ALARM',warn:'CHECK',run:'RUNNING',off:'OFF',none:'NO DATA'};
 function eqCard(e,i){
@@ -342,7 +342,7 @@ function eqDetRefresh(A){
   const mine=A.filter(a=>String(a.rule||'').startsWith(e.id+'.'));
   $('eqDetAlm').innerHTML=mine.length?mine.map(r=>'<div class="plalm '+(r.level==='critical'?'':'pl-warn')+'"><h4>'+esc(r.title)+'</h4><p>'+esc(r.detail)+'</p><ul>'+(plEqChecks(r.rule)||[]).map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul></div>').join(''):'<div class="dim" style="font-size:14px">No alarms.</div>';
   const roles=eqRoles(e.kind), x=e.v;
-  $('eqDetTiles').innerHTML=roles.map(([k,l,u])=>{ const v=x[k]; const onoff=/^(occ|fan_cmd|fan_status|cmd|status|pump)$/.test(k); let t=v==null?'?':(onoff?(+v>=1?'ON':'OFF'):k==='err'?(+v>=1?String(Math.round(v)):'none'):plF(v,u==='%'?0:1)); return plTile(l,t,u&&v!=null&&!onoff?u:''); }).join('');
+  $('eqDetTiles').innerHTML=(x.sat==null&&x.sat_calc!=null?plTile('Supply air (calculated)','≈'+plF(x.sat_calc,1),'°F'):'')+roles.map(([k,l,u])=>{ const v=x[k]; const onoff=/^(occ|fan_cmd|fan_status|cmd|status|pump)$/.test(k); let t=v==null?'?':(onoff?(+v>=1?'ON':'OFF'):k==='err'?(+v>=1?String(Math.round(v)):'none'):plF(v,u==='%'?0:1)); return plTile(l,t,u&&v!=null&&!onoff?u:''); }).join('');
   if(PLMODE==='demo') eqChart();
 }
 async function eqPts(id){
@@ -373,6 +373,7 @@ async function eqChart(){
   const S=({fcu:[['space','Space','#17325C'],['sat','Supply','#3d8fd6'],['space_sp','Setpoint','#9aa3ad']],ef:[['status','Status (on=1)','#1F7A56'],['temp','Room','#e2603a']],
     ref:[['temp','Box','#3d8fd6']],raypak:[['sys_supply','System supply','#e2603a'],['bldg_return','From building','#3d8fd6'],['sys_sp','Target','#9aa3ad']],
     hwplant:[['hws','HW supply','#d2452b'],['hwr','HW return','#e9a23b'],['hws_sp','Setpoint','#9aa3ad']],dhw:[['tank','Tank','#e2603a'],['tank_sp','Setpoint','#9aa3ad']],zone:[['space','Space','#17325C'],['sat','Supply','#e2603a'],['space_sp','Setpoint','#9aa3ad']]})[e.kind]||[['space','Space','#17325C']];
+  if(e.kind==='zone'&&e.v&&e.v.sat==null&&e.v.sat_calc!=null){ const i=S.findIndex(z=>z[0]==='sat'); if(i>=0) S[i]=['sat_calc','Supply (calculated)','#e2603a']; }
   $('eqLeg').innerHTML=S.map(([,n,c])=>'<span><i style="background:'+c+'"></i>'+n+'</span>').join('');
   const TD=await plTrendData(S.map(([k])=>[k,e.id+'.'+k]),EQHIST[e.id],v=>v>-100);
   if(!$('eqChart')) return;
