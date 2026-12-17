@@ -44,6 +44,7 @@ function ctlDemoCur(key){
     const m={oa_dmp:u.oa,oa_min:u.ov&&u.ov.oa_min!=null?u.ov.oa_min:(+dev===101105||+dev===101102?0:20),cd_sp:u.cdsp,hd_sp:u.hdsp,chw_vlv:u.chw,hw_vlv:u.hw,fan_cmd:u.cmd};
     return m[role];
   }
+  if(typeof CHW_DEMO!=='undefined'&&['chw_sys_disable','chw_continuous','chiller_manual','phx_disable'].includes(key))return CHW_DEMO.flags[key]||0;
   const s=PLSIM,O=s.ov||{},V=plView();
   const m={chw_sp:s.sp,tower_approach:s.appr==null?5:s.appr,tower_min:s.twMin==null?70:s.twMin,phx_wb:s.phxWb==null?52:s.phxWb,hw_sp:s.hwMax==null?160:s.hwMax,
     chiller_en:O.chiller_en===0?0:1,chw_pump:V.chwp?1:0,cw_pump:V.cwp?1:0,tower_fan_en:O.tower_fan_en===0?0:1,tower_fan_sig:V.sig,tower_bypass:O.tower_bypass==null?0:O.tower_bypass,
@@ -63,20 +64,20 @@ async function ctlLoad(){
 function ctlTimer(){
   clearTimeout(CTL_T);
   if(TAB!=='plant'||PLVIEW!=='controls')return;
-  const busy=CTL&&!CTL.demo&&CTL.controls&&CTL.controls.concat(CTL.ahus||[],CTL.dampers||[]).some(c=>c.last&&(c.last.status==='pending'||c.last.status==='sent'));
+  const busy=CTL&&!CTL.demo&&CTL.controls&&(CTL.controls.concat(CTL.ahus||[],CTL.dampers||[]).some(c=>c.last&&(c.last.status==='pending'||c.last.status==='sent'))||(CTL.chw&&(CTL.chw.seqs||[]).some(q=>q.open>0)));
   CTL_T=setTimeout(async()=>{if(TAB!=='plant'||PLVIEW!=='controls')return;if(CTL&&CTL.demo){ctlRefreshVals();ctlTimer();return}await ctlLoad()},CTL&&CTL.demo?2000:busy?3000:20000);
 }
 
 /* ---------- view ---------- */
 function ctlViewHtml(){setTimeout(ctlLoad,0);return '<div id="ctlBody"><div class="panel"><span class="spin"></span> <span class="dim">Loading controls</span></div></div>'}
-function ctlFmt(c,v){if(v==null||isNaN(v))return'--';if(c.kind==='bin')return +v>=.5?'ON':'OFF';return(+v).toFixed(c.step<1?1:0)+(c.units?(c.units==='%'?'%':c.units):'')}
+function ctlFmt(c,v){if(v==null||isNaN(v))return'--';if(c.kind==='bin'||c.kind==='flag')return +v>=.5?'ON':'OFF';return(+v).toFixed(c.step<1?1:0)+(c.units?(c.units==='%'?'%':c.units):'')}
 function ctlAgo(ts){return typeof plAgo==='function'?plAgo(ts):ts}
 function ctlCur(c){
   if(CTL.demo)return ctlDemoCur(c.key);
   return c.current?c.current.value:null;
 }
 function ctlHeld(c){
-  if(c.kind==='sp')return false;
+  if(c.kind==='sp'||c.kind==='flag')return false;
   if(CTL.demo){if(c.zdmp)return CTL_DEMO_DMP[c.zdmp]!=null;if(c.ahu){const u=AHSIM&&AHSIM[c.ahu];return !!(u&&u.ov&&u.ov[c.role]!=null)}const O=(PLSIM.ov||{});return O[c.key]!=null}
   const l=c.last;return !!(l&&l.status==='done'&&l.action==='write');
 }
@@ -94,6 +95,7 @@ function ctlDraw(){
     (!g.last_poll?'<br>Install the control program on the HVAC PC (gateway folder: install_bas_control.bat). Until then, requests expire after 10 minutes without being written.':'')+'</div>';
   if(!CTL.can_write&&!CTL.demo)h+='<div class="dim" style="font-size:13px;margin-top:6px">Your role can view these but not change them.</div>';
   h+='</div>';
+  if(typeof chwPanelHtml==='function')h+=chwPanelHtml();
   const groups=[...new Set(CTL.controls.map(c=>c.group))];
   groups.forEach(gn=>{
     h+='<div class="ctlg"><div class="eyebrow">'+esc(gn)+'</div>'+CTL.controls.filter(c=>c.group===gn).map(ctlRowHtml).join('')+'</div>';
@@ -107,7 +109,13 @@ function ctlRowHtml(c,i){
   const cur=ctlCur(c),k=c.key;
   let ed='';
   if(!c.mapped&&!CTL.demo){
-    ed='<span class="dim" style="font-size:13px">Not tied to a BAS point yet.</span>'+(CTL.can_map?' <button class="btn-2" onclick="ctlMap(\''+k+'\')">Set BAS point</button>':'');
+    ed='<span class="dim" style="font-size:13px">Not tied to a BAS point yet.'+(c.suggest?' Found by name: '+esc(c.suggest.object+' · '+c.suggest.name)+'.':'')+'</span>'+(CTL.can_map?' <button class="btn-2" onclick="ctlMap(\''+k+'\')">Set BAS point</button>':'');
+  }else if(c.kind==='flag'){
+    const on=+cur>=.5;
+    ed='<div class="ctlseg" role="group" aria-label="'+esc(c.label)+'">'+
+      '<button class="off'+(cur!=null&&!on?' sel':'')+'" '+(ok?'':'disabled')+' onclick="ctlAsk(\''+k+'\',0)">Off</button>'+
+      '<button class="on'+(cur!=null&&on?' sel':'')+'" '+(ok?'':'disabled')+' onclick="ctlAsk(\''+k+'\',1)">On</button></div>'+
+      (!CTL.demo&&CTL.can_map?' <button class="btn-2" style="padding:6px 10px;min-height:34px;font-size:12px" onclick="ctlMap(\''+k+'\')">'+esc(c.device+' '+c.object)+'</button>':'');
   }else if(c.kind==='bin'){
     const held=ctlHeld(c),hv=CTL.demo?(c.zdmp?CTL_DEMO_DMP[c.zdmp]:c.ahu?((AHSIM[c.ahu]||{}).ov||{})[c.role]:(PLSIM.ov||{})[k]):(c.last&&c.last.value);
     const sel=v=>v==='auto'?!held:held&&+hv===v;
@@ -142,7 +150,7 @@ function ctlStatus(c){
     '<span>'+esc(what)+' by '+esc(l.requested_by||'')+' '+esc(ctlAgo(l.created_at))+'</span>';
   if(l.result&&(l.status==='failed'||l.status==='expired'||l.status==='done'))h+='<span class="dim">· '+esc(l.result)+'</span>';
   if(l.status==='pending'&&!CTL.demo)h+='<button class="btn-2" style="padding:4px 10px;min-height:30px;font-size:12px" onclick="ctlCancel('+l.id+')">Cancel</button>';
-  if(l.status==='done'&&l.prev!=null&&c.kind!=='bin'&&Math.abs(l.prev-(l.value==null?l.prev:l.value))>1e-6)h+='<button class="btn-2" style="padding:4px 10px;min-height:30px;font-size:12px" onclick="ctlAsk(\''+c.key+'\','+l.prev+',\'Put back to the earlier value\')">Put back to '+esc(ctlFmt(c,l.prev))+'</button>';
+  if(l.status==='done'&&l.prev!=null&&c.kind!=='bin'&&c.kind!=='flag'&&Math.abs(l.prev-(l.value==null?l.prev:l.value))>1e-6)h+='<button class="btn-2" style="padding:4px 10px;min-height:30px;font-size:12px" onclick="ctlAsk(\''+c.key+'\','+l.prev+',\'Put back to the earlier value\')">Put back to '+esc(ctlFmt(c,l.prev))+'</button>';
   if(ctlHeld(c)&&l.status!=='pending')h+='<span class="chip held">HELD BY APP</span>';
   return h;
 }
@@ -154,6 +162,7 @@ function ctlLogHtml(){
 }
 function ctlRefreshVals(){
   if(!CTL||!$('ctlBody'))return;
+  if(typeof chwRefresh==='function')chwRefresh();
   CTL.controls.forEach(c=>{const e=$('ctlCur-'+c.key);if(e)plTween(e,ctlFmt(c,ctlCur(c)));const s=$('ctlSrc-'+c.key);if(s)s.textContent=ctlSrc(c)});
 }
 
@@ -230,8 +239,12 @@ function ctlAsk(k,v,why){
   const warn={chw_pump:v===0?'The chiller trips on its flow switch if this pump stops while it runs.':'',cw_pump:v===0?'The water-cooled walk-in loses condenser water and trips on head pressure.':'',
     chiller_en:v===0?'The chiller stops and the building loses chilled water.':'',hw_pump:v===0?'The boilers lock out on no flow.':'',boiler_en:v===0?'No heat to the hot decks and fan coils.':'',
     tower_fan_sig:!rel?'The fan stays at this speed until you set it back to Auto.':'',tower_min:!rel&&v<60?'Under about 55°F to the chiller, the York trips on low evaporator pressure.':'',
-    chw_sp:!rel&&v<42?'Low setpoints at light load drive low-temperature short cycling.':''}[k]||(c.ahu||c.zdmp?ctlAhuWarn(c,v,rel):'');
-  sheet('Change '+(c.ahu?c.tag+' ':'')+c.label,CTL.demo?'Demo · simulation only':'Writes to BAS '+c.device+' '+c.object+(c.priority?' at priority '+c.priority:''),
+    chw_sp:!rel&&v<42?'Low setpoints at light load drive low-temperature short cycling.':'',
+    chw_sys_disable:v===1?'Stops the whole chilled water program. The building loses cooling and the walk-in may lose condenser water.':'',
+    chiller_manual:v===1?'The BAS starts the pumps, waits for flow, then runs the chiller until you turn this off.':'',
+    chw_continuous:v===1?'The chiller runs even with no AHU calling. At light load it short cycles on low leaving temperature (why it was turned off 11/10).':'',
+    phx_disable:v===0?'The BAS can change over to free cooling when the wet bulb drops. Confirm the PHX-1 valves stroke and move water first (11/16 to-do).':''}[k]||(c.ahu||c.zdmp?ctlAhuWarn(c,v,rel):'');
+  sheet('Change '+(c.ahu?c.tag+' ':'')+c.label,CTL.demo?'Demo · simulation only':'Writes to BAS '+c.device+' '+c.object+(c.priority?' at priority '+c.priority:c.kind==='flag'?' (program checkbox, like Compass)':''),
     '<div class="ctlbig">'+big+'</div>'+(warn?'<div class="note" style="background:#FBEBE9;color:var(--rose);margin:10px 0"><b>Heads up</b> '+esc(warn)+'</div>':'')+
     '<label class="fl">Why</label><textarea id="ctlWhy" rows="2" placeholder="Mild weather, troubleshooting, comfort call...">'+esc(why||'')+'</textarea>'+
     '<div class="ctlchips">'+['Mild weather','Energy savings','Troubleshooting','Comfort complaint','Testing','Back to normal'].map(t=>'<span onclick="$(\'ctlWhy\').value=\''+t+'\'">'+t+'</span>').join('')+'</div>'+
@@ -254,6 +267,7 @@ function ctlDemoApply(c,v,why){
   setTimeout(()=>{
     if(c.zdmp){if(rel)delete CTL_DEMO_DMP[c.zdmp];else CTL_DEMO_DMP[c.zdmp]=v}
     else if(c.ahu){const u=AHSIM&&AHSIM[c.ahu];if(u){u.ov=u.ov||{};if(rel)delete u.ov[c.role];else u.ov[c.role]=v}}
+    else if(c.kind==='flag'){CHW_DEMO.flags[c.key]=v}
     else if(c.kind==='sp'){({chw_sp:()=>s.sp=v,tower_approach:()=>s.appr=v,tower_min:()=>s.twMin=v,phx_wb:()=>s.phxWb=v,hw_sp:()=>s.hwMax=v})[c.key]()}
     else if(rel)delete s.ov[c.key];else s.ov[c.key]=v;
     entry.status='done';entry.result=rel?'Released. The simulated BAS is back in control.':'Applied to the simulation.';
@@ -271,8 +285,9 @@ function ctlMap(k){
   if(c&&(c.ahu||c.ahu_dev)&&$('ahCtl'))CTL_RETURN=()=>ahuOpen(c.ahu||c.ahu_dev);
   sheet('BAS point for '+c.label,'Find it in Compass: open the point and note its object type and number',
     '<label class="fl">Device</label><input id="ctlDev" type="number" value="'+esc(c.device||120)+'"'+(c.ahu||c.zdmp?' disabled':'')+'>'+(c.point?'<div class="dim" style="font-size:12.5px;margin-top:4px">Now: '+esc(c.object+' · '+c.point)+(c.manual?' (set by hand)':' (found by name)')+'</div>':'')+
-    '<label class="fl">Object</label><input id="ctlObj" placeholder="'+(c.kind==='bin'?'BO 3':'AV 23')+'" value="'+esc(c.object||'')+'">'+
-    '<div class="dim" style="font-size:13px;margin-top:6px">'+(c.kind==='bin'?'On/off controls use a BO or BV.':'Setpoints are usually an AV. Overrides use an AO.')+' Leave it blank to unlink.</div>'+
+    '<label class="fl">Object</label><input id="ctlObj" placeholder="'+(c.kind==='flag'?'BV 12':c.kind==='bin'?'BO 3':'AV 23')+'" value="'+esc(c.object||(c.suggest?c.suggest.object:''))+'">'+
+    (c.suggest&&!c.object?'<div class="dim" style="font-size:12.5px;margin-top:4px">Suggested from the BAS scan: '+esc(c.suggest.object+' · '+c.suggest.name)+'. Check it in Compass before saving.</div>':'')+
+    '<div class="dim" style="font-size:13px;margin-top:6px">'+(c.kind==='flag'?'The checkbox on the Compass Chilled Water System Setup page. Open its point to see the BV number.':c.kind==='bin'?'On/off controls use a BO or BV.':'Setpoints are usually an AV. Overrides use an AO.')+' Leave it blank to unlink.</div>'+
     '<button class="btn full" style="margin-top:12px" onclick="ctlMapSave(\''+k+'\')">Save</button><div class="dim" id="ctlErr" style="margin-top:8px"></div>');
 }
 async function ctlMapSave(k){

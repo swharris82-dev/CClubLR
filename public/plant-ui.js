@@ -235,6 +235,7 @@ function plStep(warm){
   if(O.chw_pump===0){s.chwp=false;s.flow=0}else if(O.chw_pump===1)s.chwp=true;
   if(O.cw_pump===0)s.cwp=false;else if(O.cw_pump===1)s.cwp=true;
   if(O.chiller_en===0&&s.run){s.run=false;plDemoLog('Chiller stopped: enable turned off from Controls')}
+  const cm=typeof chwDemoStep==='function'?chwDemoStep(s):'';
   if(s.ar>0)s.ar--;
   if(s.run){
     if(s.flow<150)plTrip('LEAVING CHILLED LIQUID - FLOW SWITCH OPEN');
@@ -242,7 +243,7 @@ function plStep(warm){
   }else if(s.fault){
     const ok=s.fault.indexOf('FLOW')>=0?s.flow>300:s.lchw>s.sp+2;
     if(ok&&s.ar===0)plStart();
-  }else if(sc!=='walkin'&&sc!=='phx'&&O.chiller_en!==0)plStart();
+  }else if(cm!=='off'&&cm!=='phx'&&O.chiller_en!==0&&((sc!=='walkin'&&sc!=='phx')||O.chiller_en===1||cm==='start'))plStart();
   const dT=s.flow>50?s.load*24/s.flow:0;
   if(s.run){
     if(sc==='lowtemp')s.lchw+=-0.35+plR(.05);else s.lchw+=(s.sp-s.lchw)*.25+plR(.15);

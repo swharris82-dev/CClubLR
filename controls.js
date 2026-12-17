@@ -26,6 +26,10 @@ CREATE TABLE IF NOT EXISTS bas_commands (
   result TEXT, readback REAL, created_at TEXT, sent_at TEXT, done_at TEXT);
 CREATE TABLE IF NOT EXISTS bas_ctl_state (k TEXT PRIMARY KEY, v TEXT);
 `);
+// Chilled water sequences: steps share a seq id; a step is not sent before not_before.
+for (const col of ['seq TEXT', 'not_before TEXT', 'seq_label TEXT']) {
+  try { db.exec('ALTER TABLE bas_commands ADD COLUMN ' + col); } catch (e) { /* already there */ }
+}
 
 const iso = d => (d || new Date()).toISOString();
 const getS = k => { const r = db.prepare('SELECT v FROM bas_ctl_state WHERE k=?').get(k); return r ? r.v : null; };
@@ -39,6 +43,14 @@ const setS = (k, v) => db.prepare('INSERT INTO bas_ctl_state (k,v) VALUES (?,?) 
 const CATALOG = [
   { key: 'chw_sp', group: 'Chilled water', label: 'Chilled water supply setpoint', kind: 'sp', units: '°F', min: 40, max: 50, step: 0.5, dev: 120, obj: '', read: 'chw_sp',
     help: 'What the chiller makes. Raising it 1 to 2°F on mild days saves energy; too low drives low-temperature short cycling.' },
+  { key: 'chw_sys_disable', group: 'CHW system program', label: 'Disable CHW system', kind: 'flag', dev: 120, obj: '', find: /disable.*(chw|chill).*(sys|system|plant)|(chw|chill).*(sys|system).*disable/i,
+    help: 'The "Disable CHW system" checkbox on the Compass Chilled Water System Setup page. On stops the whole chilled water program (chiller, pumps, tower).' },
+  { key: 'chw_continuous', group: 'CHW system program', label: 'Run mechanical cooling continuously', kind: 'flag', dev: 120, obj: '', find: /(mech(anical)?\s*cool|chiller).*continu|continu.*(mech|cool|chiller)/i,
+    help: 'On: the chiller runs whenever the CHW system is enabled. Off: it runs only when AHU polling calls for it (set Off on 11/10).' },
+  { key: 'chiller_manual', group: 'CHW system program', label: 'Manual Run Chiller', kind: 'flag', dev: 120, obj: '', find: /manual\s*run.*chill|chill.*manual\s*run/i,
+    help: 'The BAS program starts the chiller with its own sequence: pumps first, flow proof, then the chiller. Safest way to run it by hand.' },
+  { key: 'phx_disable', group: 'CHW system program', label: 'Disable PHX-1', kind: 'flag', dev: 120, obj: '', find: /disable.*(phx|hx|heat\s*ex|plate)|(phx|heat\s*ex).*disable/i,
+    help: 'On keeps the plant out of free cooling. Off lets the BAS change over to PHX-1 when the wet bulb is below the enable setpoint.' },
   { key: 'chiller_en', group: 'Chilled water', label: 'Chiller enable', kind: 'bin', dev: 120, obj: 'BO 3', read: 'comp_running',
     help: 'BAS run permission to the chiller. Auto gives control back to the BAS program (polling / Manual Run).' },
   { key: 'chw_pump', group: 'Chilled water', label: 'Building CHW pump', kind: 'bin', dev: 120, obj: 'BO 1', read: 'chw_pump',
@@ -195,13 +207,15 @@ function mapped(c) {
 function priorityFor(c, obj) {
   // Commandable outputs get the manual operator priority. AV setpoints are
   // written straight to present value, which is how Compass changes them.
+  if (c.kind === 'flag') return null; // program checkbox: present value, like Compass
   if (/^(AO|BO|BV|MSO)\b/.test(obj) && c.kind !== 'sp') return 8;
   if ((c.ahu || c.zdmp) && /^AV\b/.test(obj) && c.kind === 'ao') return 8; // commandable AV used as an override
   return null;
 }
 function expire() {
   db.prepare(`UPDATE bas_commands SET status='expired', done_at=?, result='The HVAC PC did not pick it up within 10 minutes. Nothing was written.'
-              WHERE status='pending' AND created_at < ?`).run(iso(), iso(new Date(Date.now() - 10 * 60000)));
+              WHERE status='pending' AND COALESCE(not_before, created_at) < ?`).run(iso(), iso(new Date(Date.now() - 10 * 60000)));
+  cancelBrokenSeqs();
   db.prepare(`UPDATE bas_commands SET status='failed', done_at=?, result='Sent to the HVAC PC but no result came back.'
               WHERE status='sent' AND sent_at < ?`).run(iso(), iso(new Date(Date.now() - 5 * 60000)));
 }
@@ -219,7 +233,13 @@ function view(user) {
     const cv = db.prepare('SELECT * FROM bas_ctl_values WHERE key=?').get(c.key);
     const pv = plantVal(c.read);
     const last = db.prepare('SELECT * FROM bas_commands WHERE key=? ORDER BY id DESC LIMIT 1').get(c.key);
-    return Object.assign({}, c, { dev: undefined, obj: undefined, device: m.device, object: m.object, mapped: !!m.object,
+    let suggest = null;
+    if (c.find && !m.object) try {
+      bas = bas || require('./bas');
+      const hit = (bas.pointsByDev()[c.dev] || []).find(p => /^BV /.test(p.obj) && c.find.test(p.name || ''));
+      if (hit) suggest = { object: hit.obj, name: hit.name, value: hit.value };
+    } catch (e) { /* scanner data not available */ }
+    return Object.assign({}, c, { dev: undefined, obj: undefined, find: undefined, suggest, device: m.device, object: m.object, mapped: !!m.object,
       priority: m.object ? priorityFor(c, m.object) : null,
       current: cv ? { value: cv.value, text: cv.text, priority: cv.priority, ts: cv.ts, src: 'bas' } : pv ? { value: pv.value, ts: pv.ts, src: 'plant' } : null,
       last: last || null });
@@ -229,6 +249,7 @@ function view(user) {
     gateway: { last_poll: gw, online: gwAge != null && gwAge < 3, writes_allowed: getS('gw_allow') === '1', version: getS('gw_version') },
     can_write: WRITE_ROLES.includes(user.role), can_map: MAP_ROLES.includes(user.role),
     controls: list,
+    chw: chwView(),
     zones: zoneControls().map(z => {
       const last = db.prepare('SELECT * FROM bas_commands WHERE key=? ORDER BY id DESC LIMIT 1').get(z.key);
       return Object.assign({}, z, { device: z.dev, object: z.obj, mapped: !!z.obj, last: last || null });
@@ -244,6 +265,129 @@ function view(user) {
     }),
     log: db.prepare('SELECT * FROM bas_commands ORDER BY id DESC LIMIT 40').all()
   };
+}
+
+/* ---------- Chilled water system control ----------
+   Plant-level actions built from the controls above. Each one is a short
+   sequence of commands sharing a seq id. Steps wait for their not_before time
+   (so pumps prove flow before the chiller is enabled), and if any step fails,
+   the steps after it are cancelled instead of being written blind.
+   Preferred path: the BAS program's own checkboxes (Manual Run Chiller,
+   Disable PHX-1, Disable CHW system), which keep every interlock in the BAS.
+   Fallback when those aren't mapped yet: priority 8 holds on the outputs. */
+const CHW_KEYS = ['chw_sys_disable', 'chw_continuous', 'chiller_manual', 'phx_disable', 'chiller_en', 'chw_pump', 'cw_pump', 'tower_fan_en', 'phx_cond_vlv', 'phx_chw_vlv'];
+const PROOF_SEC = 90;     // pumps run this long before the chiller is enabled
+const COAST_SEC = 180;    // York coastdown before pumps go back to the BAS
+function cancelBrokenSeqs() {
+  const bad = db.prepare(`SELECT DISTINCT seq FROM bas_commands WHERE seq IS NOT NULL AND status IN ('failed','expired')
+                          AND seq IN (SELECT seq FROM bas_commands WHERE status='pending' AND seq IS NOT NULL)`).all();
+  for (const r of bad) db.prepare(`UPDATE bas_commands SET status='cancelled', done_at=?, result='An earlier step in this sequence failed, so this step was not sent.' WHERE seq=? AND status='pending'`).run(iso(), r.seq);
+}
+function cancelSeqsTouching(keys, why) {
+  const q = db.prepare(`SELECT DISTINCT seq FROM bas_commands WHERE status='pending' AND seq IS NOT NULL AND key IN (${keys.map(() => '?').join(',')})`).all(...keys);
+  for (const r of q) db.prepare(`UPDATE bas_commands SET status='cancelled', done_at=?, result=? WHERE seq=? AND status='pending'`).run(iso(), String(why).slice(0, 300), r.seq);
+}
+function cur(key) {
+  const c = BY[key]; if (!c) return null;
+  const cv = db.prepare('SELECT value FROM bas_ctl_values WHERE key=?').get(key);
+  if (cv && cv.value != null) return cv.value;
+  const pv = plantVal(c.read); return pv ? pv.value : null;
+}
+function held(key) { // an app hold that is still in place on an output
+  const l = db.prepare(`SELECT action, status FROM bas_commands WHERE key=? AND status IN ('done','pending','sent') ORDER BY id DESC LIMIT 1`).get(key);
+  return !!(l && l.action === 'write');
+}
+const isMapped = k => BY[k] && !!mapped(BY[k]).object;
+function plantNow() {
+  const r = k => { const v = plantVal(k); return v && Date.now() - Date.parse(v.ts) < 15 * 60000 ? v.value : null; };
+  const fla = r('fla_pct'), gpm = r('chw_gpm');
+  return { run: r('comp_running') === 1 || (fla != null && fla > 10), fla, chws: r('chws'), chwr: r('chwr'), lchw: r('lchwt'), gpm, ecwt: r('ecwt'),
+    oa_wb: r('oa_wb'), oa_db: r('oa_db'), phx: r('phx_on') === 1, chwp: r('chw_pump') != null ? r('chw_pump') >= 1 : gpm != null ? gpm > 100 : null,
+    cwp: r('cw_pump'), sp: r('chw_sp'), fault: (() => { const f = db.prepare(`SELECT text FROM plant_readings WHERE key='fault_text' ORDER BY ts DESC LIMIT 1`).get(); return f && f.text ? f.text : ''; })() };
+}
+/* step: [key, 'on'|'off'|'auto', delaySec] */
+const SEQS = {
+  manual_run: { label: 'Manual run chiller', steps: () => isMapped('chiller_manual')
+      ? [...(cur('chw_sys_disable') === 1 && isMapped('chw_sys_disable') ? [['chw_sys_disable', 'off', 0]] : []), ['chiller_manual', 'on', 0]]
+      : SEQS.direct_start.steps(),
+    how: () => isMapped('chiller_manual') ? 'program' : 'direct' },
+  direct_start: { label: 'Direct start chiller (hold outputs)', steps: () => [['chw_pump', 'on', 0], ['cw_pump', 'on', 0], ['tower_fan_en', 'auto', 0], ['chiller_en', 'on', PROOF_SEC]], how: () => 'direct' },
+  chiller_auto: { label: 'Chiller back to Auto', steps: () => [
+      ...(isMapped('chiller_manual') && cur('chiller_manual') !== 0 ? [['chiller_manual', 'off', 0]] : []),
+      ['chiller_en', 'auto', 0],
+      ...(held('chw_pump') ? [['chw_pump', 'auto', COAST_SEC]] : []), ...(held('cw_pump') ? [['cw_pump', 'auto', COAST_SEC]] : [])], how: () => 'mixed' },
+  chiller_off: { label: 'Hold chiller off', steps: () => [
+      ...(isMapped('chiller_manual') && cur('chiller_manual') !== 0 ? [['chiller_manual', 'off', 0]] : []), ['chiller_en', 'off', 0],
+      ...(held('chw_pump') ? [['chw_pump', 'auto', COAST_SEC]] : []), ...(held('cw_pump') ? [['cw_pump', 'auto', COAST_SEC]] : [])], how: () => 'direct' },
+  continuous_on: { label: 'Run mechanical cooling continuously', steps: () => [['chw_continuous', 'on', 0]], how: () => 'program', needs: ['chw_continuous'] },
+  continuous_off: { label: 'Chiller on AHU demand (polling)', steps: () => [['chw_continuous', 'off', 0]], how: () => 'program', needs: ['chw_continuous'] },
+  phx_disable: { label: 'Disable PHX-1 free cooling', steps: () => isMapped('phx_disable') ? [['phx_disable', 'on', 0]] : [['phx_cond_vlv', 'off', 0], ['phx_chw_vlv', 'off', 0]],
+    how: () => isMapped('phx_disable') ? 'program' : 'direct' },
+  phx_enable: { label: 'Enable PHX-1 free cooling (BAS decides)', steps: () => [
+      ...(isMapped('phx_disable') ? [['phx_disable', 'off', 0]] : []), ...(held('phx_cond_vlv') ? [['phx_cond_vlv', 'auto', 0]] : []), ...(held('phx_chw_vlv') ? [['phx_chw_vlv', 'auto', 0]] : [])],
+    how: () => isMapped('phx_disable') ? 'program' : 'direct' },
+  phx_force: { label: 'Force PHX-1 free cooling on', steps: () => [['chw_pump', 'on', 0], ['phx_chw_vlv', 'on', 30], ['phx_cond_vlv', 'on', 30], ['cw_pump', 'on', 30]], how: () => 'direct' },
+  chw_disable: { label: 'Disable CHW system', steps: () => [['chw_sys_disable', 'on', 0]], how: () => 'program', needs: ['chw_sys_disable'] },
+  chw_enable: { label: 'Enable CHW system', steps: () => [['chw_sys_disable', 'off', 0]], how: () => 'program', needs: ['chw_sys_disable'] },
+  release_all: { label: 'Release every CHW hold to the BAS', steps: () => {
+      const out = [];
+      if (isMapped('chiller_manual') && cur('chiller_manual') !== 0) out.push(['chiller_manual', 'off', 0]);
+      for (const k of ['chiller_en', 'tower_fan_en', 'phx_cond_vlv', 'phx_chw_vlv']) if (held(k)) out.push([k, 'auto', 0]);
+      for (const k of ['chw_pump', 'cw_pump']) if (held(k)) out.push([k, 'auto', out.some(s => s[0] === 'chiller_en') ? COAST_SEC : 0]);
+      return out; }, how: () => 'mixed' }
+};
+function seqBlock(name, P) {
+  if (name === 'phx_force') {
+    if (P.run) return 'The chiller is running. Hold it off or let it stop before forcing free cooling, or the evaporator loses flow (the 11/7 trip).';
+    if (P.oa_wb != null && P.oa_wb > 56) return `Outside wet bulb is ${P.oa_wb.toFixed(1)}°F. The tower can't make water cold enough for free cooling.`;
+  }
+  if (name === 'direct_start' || (name === 'manual_run' && !isMapped('chiller_manual'))) {
+    if (P.phx) return 'PHX-1 is in free cooling. Disable PHX-1 first so the chiller and the heat exchanger don\'t fight over the flow.';
+  }
+  return '';
+}
+function seqWarn(name, P) {
+  const w = [], sp = P.sp != null && P.sp > 30 ? P.sp : 44;
+  const starting = ['manual_run', 'direct_start', 'continuous_on'].includes(name);
+  if (starting) {
+    if (P.chws != null && P.chws < sp + 2) w.push(`Chilled water is already ${P.chws.toFixed(1)}°F (setpoint about ${sp}°F). With little load the York may trip on low leaving temperature and short cycle.`);
+    if (P.ecwt != null && P.ecwt < 55) w.push(`Condenser water is ${P.ecwt.toFixed(1)}°F. Under about 55°F the York can trip on low evaporator pressure.`);
+    if (P.fault) w.push('The chiller panel shows a fault: ' + P.fault + '. A safety lockout has to be reset at the OptiView.');
+    const starts = db.prepare(`SELECT value FROM plant_readings WHERE key='comp_running' AND ts >= ? ORDER BY ts`).all(iso(new Date(Date.now() - 3600e3)));
+    let n = 0; for (let i = 1; i < starts.length; i++) if (starts[i - 1].value !== 1 && starts[i].value === 1) n++;
+    if (n >= 2) w.push(`${n} starts in the last hour already. Each start loads the motor and starter.`);
+  }
+  if (name === 'direct_start' || (name === 'manual_run' && !isMapped('chiller_manual')))
+    w.push(`Direct start: the app holds the CHW and condenser pumps on, then enables the chiller ${PROOF_SEC} seconds later. The BAS program's polling and alarms no longer control these outputs until you use Chiller back to Auto.`);
+  if (name === 'chiller_off' || name === 'chw_disable') w.push('The building loses chilled water. Front of house warms in 30 to 60 minutes on a warm day.');
+  if (name === 'chw_disable') w.push('The water-cooled walk-in needs the condenser pump. Check the walk-in temperature, or hold the condenser pump on.');
+  if (name === 'phx_force') w.push('Force is for testing PHX-1 (the 11/16 flow checks). On 11/13 and 11/14 PHX-1 ran with no chilled water flow. Watch CHW supply; if it climbs above 50°F, release.', 'Free cooling stays forced until you use Enable PHX-1 or Release every hold.');
+  if (name === 'phx_enable' && P.oa_wb != null && P.oa_wb < 52) w.push(`Wet bulb is ${P.oa_wb.toFixed(1)}°F, below the 52°F start, so the BAS will likely change over to PHX-1 now.`);
+  if (name === 'phx_disable' && !isMapped('phx_disable')) w.push('Disable PHX-1 isn\'t mapped yet, so the app holds both PHX-1 changeover valves off at priority 8 instead.');
+  return w;
+}
+function chwView() {
+  const P = plantNow();
+  const flags = Object.fromEntries(['chw_sys_disable', 'chw_continuous', 'chiller_manual', 'phx_disable'].map(k => [k, { mapped: isMapped(k), value: cur(k) }]));
+  const holds = ['chiller_en', 'chw_pump', 'cw_pump', 'tower_fan_en', 'phx_cond_vlv', 'phx_chw_vlv'].filter(held);
+  let mode = 'auto';
+  if (flags.chw_sys_disable.value === 1) mode = 'disabled';
+  else if (holds.includes('chiller_en') && cur('chiller_en') === 0) mode = 'held_off';
+  else if (flags.chiller_manual.value === 1 || (holds.includes('chiller_en') && cur('chiller_en') === 1)) mode = 'manual';
+  else if (flags.chw_continuous.value === 1) mode = 'continuous';
+  const phx = flags.phx_disable.value === 1 || (holds.includes('phx_cond_vlv') && cur('phx_cond_vlv') === 0) ? 'disabled'
+    : (holds.includes('phx_chw_vlv') && cur('phx_chw_vlv') === 1) ? 'forced' : 'auto';
+  const seqs = db.prepare(`SELECT seq, seq_label, requested_by, MIN(created_at) created_at,
+      SUM(status IN ('pending','sent')) open, SUM(status='done') done, SUM(status IN ('failed','expired')) bad, COUNT(*) n
+      FROM bas_commands WHERE seq IS NOT NULL GROUP BY seq ORDER BY MIN(id) DESC LIMIT 6`).all()
+    .map(r => Object.assign(r, { steps: db.prepare(`SELECT id, key, action, value, status, result, not_before, done_at FROM bas_commands WHERE seq=? ORDER BY id`).all(r.seq) }));
+  const actions = Object.fromEntries(Object.entries(SEQS).map(([k, d]) => {
+    const steps = d.steps(), miss = (d.needs || []).concat(steps.map(s => s[0])).filter(x => !isMapped(x));
+    return [k, { label: d.label, how: d.how(), steps: steps.map(([key, act, sec]) => ({ key, act, sec, label: BY[key].label })),
+      ready: !miss.length && steps.length > 0, missing: [...new Set(miss)].map(x => BY[x].label), block: seqBlock(k, P), warn: seqWarn(k, P),
+      nothing: !steps.length && !miss.length }];
+  }));
+  return { plant: P, flags, holds, mode, phx, seqs, actions, proof_sec: PROOF_SEC, coast_sec: COAST_SEC };
 }
 
 function mount(app, auth, keyOk) {
@@ -289,8 +433,9 @@ function mount(app, auth, keyOk) {
     const object = String(b.object || '').trim().toUpperCase().replace(/\s+/g, ' ');
     const device = parseInt(b.device, 10) || c.dev;
     if (object && !OBJ_RE.test(object)) return res.status(400).json({ error: 'Object looks like "AV 23" or "BO 3"' });
+    if (c.kind === 'flag' && object && !/^BV/.test(object)) return res.status(400).json({ error: 'Program checkboxes are BV objects, like "BV 12"' });
     if (c.kind === 'bin' && object && !/^(BO|BV)/.test(object)) return res.status(400).json({ error: 'An on/off control needs a BO or BV object' });
-    if (c.kind !== 'bin' && object && !/^(AO|AV)/.test(object)) return res.status(400).json({ error: 'A value control needs an AO or AV object' });
+    if (c.kind !== 'bin' && c.kind !== 'flag' && object && !/^(AO|AV)/.test(object)) return res.status(400).json({ error: 'A value control needs an AO or AV object' });
     db.prepare(`INSERT INTO bas_ctl_map (key, device, object, updated_by, updated_at) VALUES (?,?,?,?,?)
                 ON CONFLICT(key) DO UPDATE SET device=excluded.device, object=excluded.object, updated_by=excluded.updated_by, updated_at=excluded.updated_at`)
       .run(c.key, device, object, req.user.name, iso());
@@ -310,17 +455,18 @@ function mount(app, auth, keyOk) {
     let action = b.action === 'release' ? 'release' : 'write', value = null;
     if (action === 'write') {
       value = Number(b.value);
-      if (c.kind === 'bin') { if (value !== 0 && value !== 1) return res.status(400).json({ error: 'On or off only' }); }
+      if (c.kind === 'bin' || c.kind === 'flag') { if (value !== 0 && value !== 1) return res.status(400).json({ error: 'On or off only' }); }
       else {
         if (!isFinite(value)) return res.status(400).json({ error: 'Enter a number' });
         if (value < c.min || value > c.max) return res.status(400).json({ error: `Allowed range is ${c.min} to ${c.max} ${c.units || ''}`.trim() });
         value = Math.round(value / c.step) * c.step;
       }
-    } else if (c.kind === 'sp') return res.status(400).json({ error: 'Setpoints are changed, not released. Enter the value you want.' });
+    } else if (c.kind === 'sp' || c.kind === 'flag') return res.status(400).json({ error: c.kind === 'flag' ? 'Program checkboxes are turned on or off, not released.' : 'Setpoints are changed, not released. Enter the value you want.' });
     // rate limit: 20 commands per person per hour
-    const n = db.prepare('SELECT COUNT(*) n FROM bas_commands WHERE requested_by_id=? AND created_at>?').get(req.user.id, iso(new Date(Date.now() - 3600e3))).n;
+    const n = db.prepare(`SELECT COUNT(DISTINCT COALESCE(seq, 'c' || id)) n FROM bas_commands WHERE requested_by_id=? AND created_at>?`).get(req.user.id, iso(new Date(Date.now() - 3600e3))).n;
     if (n >= 20) return res.status(429).json({ error: 'Too many changes in the last hour. Wait a bit or make the change in Compass.' });
     db.prepare(`UPDATE bas_commands SET status='cancelled', done_at=?, result='Replaced by a newer change' WHERE key=? AND status='pending'`).run(iso(), c.key);
+    if (BY[c.key] && CHW_KEYS.includes(c.key)) cancelSeqsTouching([c.key], 'Replaced by a change to ' + c.label);
     const cv = db.prepare('SELECT value FROM bas_ctl_values WHERE key=?').get(c.key);
     const pv = plantVal(c.read);
     const prev = c.zone ? c.sp : (c.ahu || c.zdmp) ? (c.current ? c.current.value : null) : cv ? cv.value : pv ? pv.value : null;
@@ -328,6 +474,41 @@ function mount(app, auth, keyOk) {
                 VALUES (?,?,?,?,?,?,?,?,?,?, 'pending', ?)`)
       .run(c.key, m.device, m.object, action, value, prev, priorityFor(c, m.object), reason, req.user.name, req.user.id, iso());
     res.json(c.zone && req.query.lite ? { ok: true, zone: view(req.user).zones.find(z => z.key === c.key) } : view(req.user));
+  });
+
+
+  app.post('/api/plant/chw/:action', auth, (req, res) => {
+    if (!WRITE_ROLES.includes(req.user.role)) return res.status(403).json({ error: 'Your role can view controls but not change them' });
+    if (getS('enabled') !== '1') return res.status(400).json({ error: 'Remote control is off. An admin or manager can turn it on at the top of this screen.' });
+    const name = req.params.action, d = SEQS[name]; if (!d) return res.status(404).json({ error: 'Unknown chilled water action' });
+    const reason = String((req.body || {}).reason || '').trim().slice(0, 300);
+    if (reason.length < 3) return res.status(400).json({ error: 'Say why, so the log makes sense later' });
+    const v = chwView(), a = v.actions[name];
+    if (a.missing.length) return res.status(400).json({ error: 'Map these BAS points first: ' + a.missing.join(', ') });
+    if (a.nothing) return res.status(400).json({ error: 'Nothing to change: the BAS is already in control.' });
+    if (a.block && !(req.body || {}).override_block) return res.status(400).json({ error: a.block });
+    const n = db.prepare(`SELECT COUNT(DISTINCT COALESCE(seq, 'c' || id)) n FROM bas_commands WHERE requested_by_id=? AND created_at>?`).get(req.user.id, iso(new Date(Date.now() - 3600e3))).n;
+    if (n >= 20) return res.status(429).json({ error: 'Too many changes in the last hour. Wait a bit or make the change in Compass.' });
+    const steps = d.steps(), keys = steps.map(s => s[0]);
+    cancelSeqsTouching(CHW_KEYS, 'Replaced by ' + d.label);
+    db.prepare(`UPDATE bas_commands SET status='cancelled', done_at=?, result=? WHERE status='pending' AND key IN (${keys.map(() => '?').join(',')})`).run(iso(), 'Replaced by ' + d.label, ...keys);
+    const seq = 'chw-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6), t0 = Date.now();
+    const ins = db.prepare(`INSERT INTO bas_commands (key, device, object, action, value, prev, priority, reason, requested_by, requested_by_id, status, created_at, seq, seq_label, not_before)
+                            VALUES (?,?,?,?,?,?,?,?,?,?, 'pending', ?, ?, ?, ?)`);
+    db.transaction(() => {
+      for (const [key, act, sec] of steps) {
+        const c = BY[key], m = mapped(c);
+        ins.run(key, m.device, m.object, act === 'auto' ? 'release' : 'write', act === 'auto' ? null : act === 'on' ? 1 : 0, cur(key),
+          priorityFor(c, m.object), `${d.label}: ${reason}`, req.user.name, req.user.id, iso(), seq, d.label, sec ? iso(new Date(t0 + sec * 1000)) : null);
+      }
+    })();
+    res.json(view(req.user));
+  });
+
+  app.post('/api/plant/chw/seq/:seq/cancel', auth, (req, res) => {
+    if (!WRITE_ROLES.includes(req.user.role)) return res.status(403).json({ error: 'Not allowed' });
+    db.prepare(`UPDATE bas_commands SET status='cancelled', done_at=?, result=? WHERE seq=? AND status='pending'`).run(iso(), 'Sequence stopped by ' + req.user.name, req.params.seq);
+    res.json(view(req.user));
   });
 
   app.post('/api/plant/commands/:id/cancel', auth, (req, res) => {
@@ -351,17 +532,19 @@ function mount(app, auth, keyOk) {
     if (Array.isArray(b.results)) {
       const up = db.prepare(`UPDATE bas_commands SET status=?, result=?, readback=?, done_at=? WHERE id=? AND status='sent'`);
       for (const r of b.results.slice(0, 50)) up.run(r.ok ? 'done' : 'failed', String(r.message || (r.ok ? 'Written and read back' : 'Write failed')).slice(0, 300), r.readback == null || isNaN(+r.readback) ? null : +r.readback, iso(), parseInt(r.id, 10));
+      cancelBrokenSeqs();
     }
     expire();
     let cmds = [];
     if (getS('enabled') === '1') {
-      cmds = db.prepare(`SELECT id, key, device, object, action, value, priority FROM bas_commands WHERE status='pending' ORDER BY id LIMIT 10`).all();
+      cmds = db.prepare(`SELECT id, key, device, object, action, value, priority FROM bas_commands
+                         WHERE status='pending' AND (not_before IS NULL OR not_before <= ?) ORDER BY COALESCE(not_before, created_at), id LIMIT 10`).all(iso());
       const mark = db.prepare(`UPDATE bas_commands SET status='sent', sent_at=? WHERE id=?`);
       for (const c of cmds) mark.run(iso(), c.id);
     }
     const watch = CATALOG.map(c => Object.assign({ key: c.key }, mapped(c))).filter(m => m.object);
     res.json({ enabled: getS('enabled') === '1', commands: cmds, watch,
-      limits: Object.assign(Object.fromEntries(CATALOG.filter(c => c.kind !== 'bin').map(c => [c.key, [c.min, c.max]])),
+      limits: Object.assign(Object.fromEntries(CATALOG.filter(c => c.kind !== 'bin').map(c => [c.key, c.kind === 'flag' ? [0, 1] : [c.min, c.max]])),
         Object.fromEntries(cmds.filter(c => String(c.key).startsWith('zsp.')).map(c => [c.key, [ZONE_MIN, ZONE_MAX]])),
         Object.fromEntries(cmds.filter(c => String(c.key).startsWith('ahu.')).map(c => [c.key, AHU_LIMITS[String(c.key).split('.')[2]]]).filter(x => x[1])),
         Object.fromEntries(cmds.filter(c => String(c.key).startsWith('zdmp.')).map(c => [c.key, [0, 100]]))) });
@@ -376,4 +559,4 @@ function gatewayStatus() {
   return { enabled: getS('enabled') === '1', last_poll: gw, online: age != null && age < 3, writes_allowed: getS('gw_allow') === '1', version: ver,
     ahu_capable: /^ctl-2026-12-0[3-9]|^ctl-2026-12-[1-3]\d|^ctl-202[7-9]/.test(ver), recent };
 }
-module.exports = { mount, CATALOG, zoneControls, ahuControls, AHU_CTL, zoneDampers, gatewayStatus };
+module.exports = { mount, chwView, SEQS, CATALOG, zoneControls, ahuControls, AHU_CTL, zoneDampers, gatewayStatus };
