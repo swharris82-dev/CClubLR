@@ -303,11 +303,38 @@ function keyOk(req) {
   return crypto.timingSafeEqual(Buffer.from(got), Buffer.from(want));
 }
 
+/* Remote control changes show up in the drawings right away. The BAS scan
+   only comes around every few minutes, so until a reading newer than the
+   write arrives, the value the HVAC PC read back after writing stands in for
+   it. Pending changes go to the client too, so it can start moving there. */
+function recentCmds() {
+  const out = {};
+  try {
+    db.prepare(`SELECT id, key, action, value, status, readback, created_at, done_at FROM bas_commands
+      WHERE (key LIKE 'ahu.%' OR key LIKE 'zdmp.%') AND created_at >= ? ORDER BY id DESC`)
+      .all(iso(new Date(Date.now() - 30 * 60000))).forEach(c => { if (!out[c.key]) out[c.key] = c; });
+  } catch (e) { /* controls table not created yet */ }
+  return out;
+}
+function cmdApply(x, v, cmds, prefix, ptKey, zoneKey) {
+  const one = (cmdKey, role) => {
+    const c = cmds[cmdKey];
+    if (!c || c.status !== 'done' || c.readback == null) return;
+    const r = v[ptKey(role)], at = Date.parse(c.done_at || c.created_at);
+    if (r && Date.parse(r.ts) >= at) return;  // the scan has caught up
+    x[role] = c.readback;
+  };
+  if (zoneKey) one(zoneKey, 'damper');
+  else ['oa_dmp', 'oa_min', 'chw_vlv', 'hw_vlv', 'fan_cmd', 'cd_sp', 'hd_sp'].forEach(r => one(prefix + r, r));
+}
+
 function status() {
   const v = latest();
   const equip = bas.equipment(v);
   const lastTs = Object.values(v).reduce((m, r) => r.ts > m ? r.ts : m, '');
   const live = !!lastTs && (Date.now() - Date.parse(lastTs)) < STALE_MIN * 60000;
+  const cmds = recentCmds();
+  equip.forEach(e => { if (e.kind === 'zone' && e.values) cmdApply(e.values, v, cmds, null, r => `${e.id}.${r}`, `zdmp.${e.id}`); });
   return {
     live, last_ts: lastTs || null, gateway_key_set: (process.env.PLANT_INGEST_KEY || '').length >= 24,
     points: POINTS.map(p => Object.assign({}, p, v[p.key] ? { value: v[p.key].value, text: v[p.key].text, ts: v[p.key].ts } : {})),
@@ -316,7 +343,8 @@ function status() {
     boxes: (() => { try { return require('./boxes').list(equip); } catch (e) { return []; } })(),
     equip_roles: bas.ROLES,
     hw_map: (() => { try { return bas.hwMap(); } catch (e) { return {}; } })(),
-    ahus: AHUS.map(a => { const { x, ts } = ahuValues(v, a); return Object.assign({}, a, { values: x, ts: ts || null }); }),
+    ahus: AHUS.map(a => { const { x, ts } = ahuValues(v, a); cmdApply(x, v, cmds, `ahu.${a.dev}.`, r => `ahu.${a.dev}.${r}`); return Object.assign({}, a, { values: x, ts: ts || null }); }),
+    cmds: Object.values(cmds),
     starts_1h: startsSince(iso(new Date(Date.now() - 3600e3))),
     starts_2h: startsSince(iso(new Date(Date.now() - 2 * 3600e3))),
     alarms: require('./faults').rank(db.prepare('SELECT * FROM plant_alarms WHERE cleared_at IS NULL ORDER BY level, started_at DESC').all().map(stripPrivate)),

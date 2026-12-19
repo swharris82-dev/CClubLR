@@ -34,6 +34,43 @@ let CTL_DEMO_DMP={};
   document.head.appendChild(s);
 })();
 
+/* ---------- live overlay: the drawings follow a change as soon as it's made ----------
+   The BAS scan comes around every few minutes. Until it does, a change sent from
+   here shows in the animations: a pending write moves the part toward its new
+   position, and a finished one holds at the value the HVAC PC read back. A
+   failed or cancelled write drops out, so the part goes back to the BAS reading. */
+function ctlLiveCmds(){
+  const by={},take=c=>{ if(!c||!c.key)return; const o=by[c.key];
+    if(!o||(c.id||0)>(o.id||0)||((c.id||0)===(o.id||0)&&(o.status==='pending'||o.status==='sent')&&c.status!=='pending'&&c.status!=='sent'))by[c.key]=c; };
+  ((typeof PL!=='undefined'&&PL&&PL.cmds)||[]).forEach(take);
+  if(CTL&&!CTL.demo)(CTL.ahus||[]).concat(CTL.dampers||[]).forEach(c=>take(c.last));
+  return by;
+}
+function ctlLiveMerge(vals,ts,keyFor,roles){
+  const x=Object.assign({},vals||{}); if(typeof PLMODE!=='undefined'&&PLMODE==='demo')return x;
+  const by=ctlLiveCmds(),T=ts?Date.parse(ts):0,now=Date.now(),mv={}; Object.defineProperty(x,'_moving',{value:mv,enumerable:false});
+  roles.forEach(r=>{ const c=by[keyFor(r)]; if(!c)return; const at=Date.parse(c.created_at)||0;
+    if(now-at>30*60000)return;
+    if((c.status==='pending'||c.status==='sent')&&c.action!=='release'&&c.value!=null){ x[r]=+c.value; mv[r]=true; }
+    else if(c.status==='done'&&c.readback!=null&&(!T||T<(Date.parse(c.done_at)||at))) x[r]=+c.readback; });
+  return x;
+}
+const CTL_AHU_ROLES=['oa_dmp','oa_min','chw_vlv','hw_vlv','fan_cmd','cd_sp','hd_sp'];
+function ctlLiveAhu(a){ return ctlLiveMerge(a.values,a.ts,r=>'ahu.'+a.dev+'.'+r,CTL_AHU_ROLES); }
+function ctlLiveEq(e){ return e.kind==='zone'?ctlLiveMerge(e.values,e.ts,()=>'zdmp.'+e.id,['damper']):(e.values||{}); }
+/* After a send, keep checking until the HVAC PC has written it, wherever the
+   change was made from (Controls, an air handler sheet, a floor plan pin). */
+let CTL_WATCH=null;
+function ctlWatch(n){
+  clearTimeout(CTL_WATCH); n=n==null?60:n; if(n<=0)return;
+  CTL_WATCH=setTimeout(async()=>{
+    try{ CTL=await api('/plant/controls'); }catch(e){ return ctlWatch(n-1); }
+    const busy=(CTL.controls||[]).concat(CTL.ahus||[],CTL.dampers||[]).some(c=>c.last&&(c.last.status==='pending'||c.last.status==='sent'));
+    if(typeof plRefresh==='function'&&TAB==='plant')try{plRefresh()}catch(e){}
+    if(busy)ctlWatch(n-1); else if(typeof plPollOnce==='function'&&TAB==='plant')plPollOnce();
+  },3000);
+}
+
 /* ---------- data ---------- */
 const CTL_DEMO_DEF=[['chw_sp','sp'],['chiller_en','bin'],['chw_pump','bin'],['cw_pump','bin'],['tower_approach','sp'],['tower_min','sp'],['tower_fan_en','bin'],['tower_fan_sig','ao'],['tower_bypass','ao'],['phx_wb','sp'],['phx_cond_vlv','bin'],['phx_chw_vlv','bin'],['hw_sp','sp'],['hw_pump','bin'],['boiler_en','bin'],['mech_ef','bin']];
 function ctlDemoCur(key){
@@ -244,7 +281,7 @@ async function ctlSend(k,v){
   const c=ctlFind(k),rel=v==='auto';
   if(CTL.demo){ctlDemoApply(c,v,why);closeSheet();ctlAfter();return}
   $('ctlGo').disabled=true;
-  try{CTL=await api('/plant/controls/'+k,{method:'POST',body:rel?{action:'release',reason:why}:{value:v,reason:why}});closeSheet();toast('Sent. Waiting for the HVAC PC.');ctlAfter();ctlTimer()}
+  try{CTL=await api('/plant/controls/'+k,{method:'POST',body:rel?{action:'release',reason:why}:{value:v,reason:why}});closeSheet();toast('Sent. Waiting for the HVAC PC.');ctlAfter();ctlTimer();ctlWatch();if(typeof plRefresh==='function'&&TAB==='plant')try{plRefresh()}catch(e){}}
   catch(e){$('ctlGo').disabled=false;$('ctlErr').innerHTML='<span style="color:var(--rose)">'+esc(e.message)+'</span>'}
 }
 function ctlDemoApply(c,v,why){

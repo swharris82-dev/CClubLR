@@ -383,7 +383,7 @@ function globe(p,r,o){
   const pin=add(act,box(r*.1,r*.22,r*.03,MT.dark),0,-r*.1,r*.66);
   const L=led(act,r*.65,r*.35,r*.64,r*.09);
   const e=easer(o.init||0,cur=>{ const k=cur/100; stem.position.y=r*1.8+k*r*.55; pin.position.x=-r*.42+k*r*.84; plate.position.y=r*.55; },o.rate||1.6);
-  return {g,set:e.set,step:e.step,led:L};
+  return {g,set:e.set,step:e.step,led:L,get pos(){ return e.pos; }};
 }
 /* finned coil, air along X; o.hot for a hot water coil */
 function coil(p,th,h,d,hot){
@@ -679,13 +679,13 @@ function buildAhu(v,a,zones){
   [-1,1].forEach(s=>{ const m=add(hood,new THREE.Mesh(new THREE.ShapeGeometry(hs),MT.galv)); m.position.z=s*D*.47; });
   const hr=add(hood,box(.54,.03,D*.96,MT.galv),-.25,hoodH/2-.03,0); hr.rotation.z=-.36;
   for(let i=0;i<7;i++){ const sl=add(hood,box(.03,.15,D*.92,MT.galvDark),-.42,-hoodH/2+.1+i*(hoodH-.2)/6,0); sl.rotation.z=.75; }
-  C.oad=v.tick(damper(root,D*.88,hoodH*.95,6,{act:true,as:1.2}));
+  C.oad=v.tick(damper(root,D*.88,hoodH*.95,6,{act:true,as:1.2,rate:.9}));
   C.oad.g.position.set(.06,hy,0);
   // return air duct and damper in the roof
   const rax=.68, raw=.8, rah=.95;
   add(root,box(raw,rah,D*.72,MT.ductGlass),rax,y0+H+rah/2,0); frameLines(root,raw,rah,D*.72,0xa9c4e6,.5,rax,y0+H+rah/2,0);
   add(root,box(raw,.5,.9,MT.ductGlass),rax,y0+H+rah+.25,-D*.36-.2); frameLines(root,raw,.5,.9,0xa9c4e6,.5,rax,y0+H+rah+.25,-D*.36-.2);
-  C.rad=v.tick(damper(root,D*.68,raw*.9,4,{as:1.1,init:100}));
+  C.rad=v.tick(damper(root,D*.68,raw*.9,4,{as:1.1,init:100,rate:.9}));
   C.rad.g.rotation.z=Math.PI/2; C.rad.g.position.set(rax,y0+H+.08,0);
   // filter bank
   C.fmat=MT.pleat.clone();
@@ -707,7 +707,7 @@ function buildAhu(v,a,zones){
     const z0=D/2+.05, zv=D/2+.42, ya=y+ch*.35, yb=y-ch*.35, svc=hot?0xe2603a:0x3d8fd6;
     const sup=pipeRun(root,[[x-.07,yb,z0],[x-.07,yb,zv],[x-.07,-.3+y0,zv]],.035,svc,{noFlange:true,bend:.08});
     const ret=pipeRun(root,[[x+.07,ya,z0],[x+.07,ya,zv+.22],[x+.07,-.3+y0,zv+.22]],.035,svc,{noFlange:true,bend:.08});
-    const vg=grp(root,x+.07,ya,zv-.02); vg.rotation.y=Math.PI/2; const vv=v.tick(globe(vg,.05,{rate:1.4}));
+    const vg=grp(root,x+.07,ya,zv-.02); vg.rotation.y=Math.PI/2; const vv=v.tick(globe(vg,.05,{rate:1.1}));
     const fl=v.stream(root,[sup.line.slice().reverse(),ret.line],22,{w:.035,len:.1});
     coils.push({c,vv,fl,sup,ret,hot}); return coils[coils.length-1]; };
   if(mz){
@@ -777,19 +777,19 @@ function mountAhu(host,id,big){
   const tmp=new THREE.Color();
   v.update=(s,dt,t)=>{
     if(s.zones.length!==nz){ v.reset(); C=buildAhu(v,s.a,s.zones); nz=s.zones.length; v.finish(); }
-    const x=s.x, on=s.on;
+    const x=s.x, on=s.on, MV=x._moving||{}, mvTag=r=>MV[r]?' <i>moving</i>':'';
     C.spd+=((on?1:0)-C.spd)*(dt?Math.min(1,dt*.7):1);
     C.wheel.rotation.z+=dt*24*C.spd; C.pul.rotation.z+=dt*24*C.spd; C.mpul.rotation.z+=dt*40*C.spd;
     C.mled.set(0x4ee08f,on);
     const oa=num(x.oa_dmp), ra=num(x.ra_dmp)!=null?num(x.ra_dmp):(oa==null?(on?70:100):100-oa);
     C.oad.set(on?(oa==null?20:oa):0); C.rad.set(on?ra:100);
-    C.oaFrac=on?clamp((oa==null?20:oa)/100,0,1):0;
+    C.oaFrac=on?clamp(C.oad.pos/100,0,1):0;
     if(C.oad.led) C.oad.led.set(0xffb347,on&&(oa||0)>2);
     const chw=num(x.chw_vlv), hw=num(x.hw_vlv);
     [[C.cc,chw],[C.hc,hw]].forEach(([c,p])=>{ if(!c) return; const k=p==null?0:clamp(p/100,0,1);
       c.vv.set(p==null?0:p); c.vv.led.set(c.hot?0xff8a3d:0x5fb4ff,k>.03);
-      c.c.set(.08+k*.9+(k>.05?Math.sin(t*2.6)*.06:0));
-      c.fl.on=k>.03; c.fl.speed=.4+k*1.6; const tc=c.hot?(x.hd!=null?x.hd+25:150):42; c.fl.color=(kk,st,u,cc)=>tcol(kk?tc+(c.hot?-15:10):tc,cc);
+      const kc=c.vv.pos/100; c.c.set(.08+kc*.9+(kc>.05?Math.sin(t*2.6)*.06:0));
+      const kv=c.vv.pos/100; c.fl.on=kv>.02; c.fl.speed=.12+kv*3.2; const tc=c.hot?(x.hd!=null?x.hd+25:150):42, br=.3+.7*kv; c.fl.color=(kk,st,u,cc)=>tcol(kk?tc+(c.hot?-15:10):tc,cc).multiplyScalar(br);
       const sc=tcol(c.hot?150:42,tmp); c.sup.set(sc,k>.03); c.ret.set(sc,k>.03); });
     C.drip.on=on&&chw!=null&&chw>15;
     // filter loading darkens the media
@@ -800,28 +800,28 @@ function mountAhu(host,id,big){
       C.zones.forEach((zz,i)=>{
         if(s.zones[i]) zz.z=s.zones[i];
         const zv=zz.z?zz.z.v||{}:{}, dp2=num(zv.damper);
-        zz.cur=zz.cur==null?(dp2==null?50:dp2):zz.cur+((dp2==null?50:dp2)-zz.cur)*(dt?Math.min(1,dt*2.5):1);
+        zz.cur=zz.cur==null?(dp2==null?50:dp2):zz.cur+((dp2==null?50:dp2)-zz.cur)*(dt?Math.min(1,dt*1.1):1);
         zz.hd.set(zz.cur); zz.cd.set(100-zz.cur); zz.hd.step(dt); zz.cd.step(dt);
         if(zz.crank){ const a=(zz.cur/100-.5)*1.6; zz.crank.rotation.z=a; zz.rod.position.x=.2+Math.sin(a)*.07; }
         if(zz.z){
           const sat=num(zv.sat)!=null?num(zv.sat):(cd!=null&&hd!=null?cd+(hd-cd)*zz.cur/100:null), spz=num(zv.space_sp), sp0=num(zv.space);
           const cls=sp0!=null&&spz!=null?(sp0-spz>2?'hot':spz-sp0>2?'cold':'ok'):'';
-          v.setLabel(zz.lab,esc3(zz.z.tag.replace(/^Z-/,''))+'<b>'+(dp2==null?'--':Math.round(dp2)+'%')+'</b>'+(sp0!=null?f1(sp0)+'°':''),'sm '+cls);
+          v.setLabel(zz.lab,esc3(zz.z.tag.replace(/^Z-/,''))+'<b>'+(dp2==null?'--':Math.round(dp2)+'%')+(zv._moving&&zv._moving.damper?' <i>moving</i>':'')+'</b>'+(sp0!=null?f1(sp0)+'°':''),'sm '+cls);
         }else v.setLabel(zz.lab,'No zone data','sm');
       });
       fl.color=(k,st,u,c)=>{ const zi=k>>2, dk=(k>>1)&1, src=k&1, zz=C.zones[zi], zv=zz&&zz.z?zz.z.v||{}:{};
         if(st===0) return tcol(src?sp:oat,c); if(st===1) return tcol(mat,c); if(st===2) return tcol(dk?cd:hd,c);
         const mix=num(zv.sat)!=null?num(zv.sat):(cd!=null&&hd!=null?cd+(hd-cd)*((zz&&zz.cur)||50)/100:null); return tcol(mix,c); };
       const csp=num(x.cd_sp), hsp=num(x.hd_sp);
-      v.setLabel(C.lab.cc,'Cold deck<b>'+(cd==null?'no point':f1(cd)+'°')+'</b>'+(csp!=null?'SP '+f1(csp)+'° · ':'')+'CHW '+f0(chw)+'%','sm '+(cd==null?'bad':'cold'));
-      v.setLabel(C.lab.hc,'Hot deck<b>'+(hd==null?'no point':f1(hd)+'°')+'</b>'+(hsp!=null?'SP '+f1(hsp)+'° · ':'')+'HW '+f0(hw)+'%','sm '+(hd==null?'bad':'hot'));
+      v.setLabel(C.lab.cc,'Cold deck<b>'+(cd==null?'no point':f1(cd)+'°')+'</b>'+(csp!=null?'SP '+f1(csp)+'° · ':'')+'CHW '+f0(chw)+'%'+mvTag('chw_vlv'),'sm '+(cd==null?'bad':'cold'));
+      v.setLabel(C.lab.hc,'Hot deck<b>'+(hd==null?'no point':f1(hd)+'°')+'</b>'+(hsp!=null?'SP '+f1(hsp)+'° · ':'')+'HW '+f0(hw)+'%'+mvTag('hw_vlv'),'sm '+(hd==null?'bad':'hot'));
     }else{
       fl.color=(k,st,u,c)=>st===0?tcol(k&1?sp:oat,c):st===1?tcol(mat,c):tcol(cd,c);
       v.setLabel(C.lab.sa,'Supply air<b>'+f1(cd)+'°</b>'+(x.cd_sp!=null?'SP '+f1(x.cd_sp)+'°':''),'sm cold');
-      v.setLabel(C.lab.cc,'CHW valve<b>'+f0(chw)+'%</b>','sm cold');
-      if(C.lab.hc){ C.lab.hc.hide=!v.big||hw==null; v.setLabel(C.lab.hc,'HW valve<b>'+f0(hw)+'%</b>','sm hot'); }
+      v.setLabel(C.lab.cc,'CHW valve<b>'+f0(chw)+'%'+mvTag('chw_vlv')+'</b>','sm cold');
+      if(C.lab.hc){ C.lab.hc.hide=!v.big||hw==null; v.setLabel(C.lab.hc,'HW valve<b>'+f0(hw)+'%'+mvTag('hw_vlv')+'</b>','sm hot'); }
     }
-    v.setLabel(C.lab.oa,'OA damper<b>'+f0(on?oa:0)+'%</b>'+(oat!=null?f0(oat)+'° outside':''),'sm');
+    v.setLabel(C.lab.oa,'OA damper<b>'+f0(on?oa:0)+'%'+mvTag('oa_dmp')+'</b>'+(oat!=null?f0(oat)+'° outside':''),'sm');
     v.setLabel(C.lab.ra,'Return damper<b>'+f0(on?ra:100)+'%</b>'+f1(sp)+'° return','sm');
     v.setLabel(C.lab.mat,'Mixed air<b>'+f1(mat)+'°</b>','sm');
     v.setLabel(C.lab.fil,'Filter<b>'+(dp==null?'--':dp.toFixed(2)+'"')+'</b>','sm'+(dp!=null&&dp>.9?' bad':''));
@@ -871,7 +871,7 @@ function buildFcu(v,s0,big){
     fl.on=spd>.06; fl.speed=1.6*spd+.2; fl.color=(kk,st,u,c)=>st===0?tcol(num(x.space),c):tcol(num(x.sat),c);
     const chw=num(x.chw_vlv), hw=num(x.hw_vlv);
     cc.set(.08+clamp((chw||0)/100,0,1)*.9); hc.set(.08+clamp((hw||0)/100,0,1)*.9); hc.g.visible=true;
-    valves.forEach((q,i)=>{ const p=i?hw:chw, kk=p==null?0:clamp(p/100,0,1); q.vv.set(p||0); q.vv.led.set(i?0xff8a3d:0x5fb4ff,kk>.03); q.fl.on=kk>.03; q.fl.speed=.3+kk*1.2;
+    valves.forEach((q,i)=>{ const p=i?hw:chw, kk=p==null?0:clamp(p/100,0,1); q.vv.set(p||0); q.vv.led.set(i?0xff8a3d:0x5fb4ff,kk>.03); q.fl.on=kk>.03; q.fl.speed=.1+kk*2.8;
       const sc=tcol(i?150:42,tmp); q.sup.set(sc,kk>.03); q.ret.set(sc,kk>.03); q.fl.color=(a,b,c2,c)=>tcol(i?(a?135:150):(a?52:42),c); });
     v.setLabel(lab,'Supply<b>'+f1(num(x.sat))+'°</b>','sm '+(x.sat!=null&&x.space!=null&&x.sat<x.space?'cold':'hot'));
     v.setLabel(lr,'Room<b>'+f1(num(x.space))+'°</b>'+(x.space_sp!=null?'SP '+f1(num(x.space_sp))+'°':''),'sm');

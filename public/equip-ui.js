@@ -70,7 +70,7 @@ function eqSimStep(s){
 function eqVals(){
   return eqList().map(e=>{
     if(PLMODE==='demo'){ const u=EQSIM&&EQSIM[e.id]; return Object.assign({},e,{v:u&&u.vals?u.vals:{},ts:u&&u.vals?'demo':null}); }
-    return Object.assign({},e,{v:e.values||{}});
+    return Object.assign({},e,{v:typeof ctlLiveEq==='function'?ctlLiveEq(e):(e.values||{})});
   });
 }
 function plEqRules(V){

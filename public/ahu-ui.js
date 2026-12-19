@@ -89,7 +89,7 @@ function ahuVals(){
       return Object.assign({},a,{v:{occ:u.occ,fan_cmd:u.cmd,fan_status:u.status,mat:u.mat,cd:u.cd,cd_sp:u.cdsp,hd:a.mz?u.hd:null,hd_sp:u.hdsp,
         chw_vlv:u.chw,hw_vlv:a.mz?u.hw:null,oa_dmp:u.oa,chw_req:u.chw>20?1:0,space:u.space,sf_hours:u.hours,filter_dp:u.dp},ts:'demo'});
     }
-    return Object.assign({},a,{v:a.values||{}});
+    return Object.assign({},a,{v:typeof ctlLiveAhu==='function'?ctlLiveAhu(a):(a.values||{})});
   });
 }
 /* Is the supply fan running? Many Alerton AHU controllers have a fan command
