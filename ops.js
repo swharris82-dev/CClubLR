@@ -670,11 +670,12 @@ async function announceAlarms() {
     const title = `${repeat ? 'STILL ' : ''}${crit || repeat ? 'ALARM' : 'Alarm'}: ${a.title}`;
     const mins = Math.max(1, Math.round((Date.now() - Date.parse(a.started_at)) / 60000));
     const ackUrl = wd.ackLink(appUrl(), a.id);
-    const body = [a.equipment, a.detail, repeat ? `Open ${mins} min, not acknowledged yet (repeat ${a.nag_count}).` : '', ackUrl ? 'Acknowledge to stop repeats.' : 'Acknowledge it in the app to stop repeats.'].filter(Boolean).map(t => String(t).trim().replace(/\.+$/, '')).join('. ') + '.';
+    const rep = require('./plant').alwaysPages(a);
+    const body = [a.equipment, a.detail, repeat ? `Open ${mins} min, not acknowledged yet (repeat ${a.nag_count}).` : '', rep ? (ackUrl ? 'Acknowledge to stop repeats.' : 'Acknowledge it in the app to stop repeats.') : ''].filter(Boolean).map(t => String(t).trim().replace(/\.+$/, '')).join('. ') + '.';
     await sendPush(title, body, {
       priority: crit || repeat ? 'urgent' : 'high', tags: crit ? 'rotating_light' : 'warning', click: appUrl() ? appUrl() + '/#plant' : '',
       actions: ackUrl ? [{ label: 'Acknowledge', url: appUrl() + '/api/public/alarm-ack/' + a.id + '?t=' + wd.ackToken(a.id), method: 'POST', clear: true }] : null,
-      emergency: !repeat, callback: wd.pushoverCallback(appUrl()),
+      emergency: !repeat && require('./plant').alwaysPages(a), callback: wd.pushoverCallback(appUrl()),
       onReceipt: rc => db.prepare('UPDATE plant_alarms SET po_receipt=? WHERE id=?').run(rc, a.id)
     }, repeat ? 'alarm-repeat' : 'alarm', a.id);
     const sms = `${title}${a.detail ? '. ' + a.detail : ''}${ackUrl ? ' Ack: ' + ackUrl : appUrl() ? ' ' + appUrl() : ''}`;
@@ -685,6 +686,16 @@ async function announceAlarms() {
     }
   };
   for (const a of n.opened) await send(a, false);
+  // Comfort alarms that waited overnight: one morning summary.
+  if ((n.morning || []).length) {
+    const m = n.morning;
+    const title = `${m.length} plant alarm${m.length === 1 ? '' : 's'} from overnight`;
+    const body = m.slice(0, 8).map(a => `${a.equipment ? a.equipment + ': ' : ''}${a.title}`).join('. ') + (m.length > 8 ? `. And ${m.length - 8} more.` : '.') + ' Open the Plant screen to see them.';
+    await sendPush(title, body, { priority: 'default', tags: 'sunrise', click: appUrl() ? appUrl() + '/#plant' : '' }, 'alarm-morning', m[0].id);
+    for (const { u, p } of recipients('alarm')) {
+      if (p.email) await sendEmail(u.email, title, emailShell(title, '<ul>' + m.map(a => `<li><b>${escH(a.equipment || '')}</b> ${escH(a.title)}</li>`).join('') + '</ul>'), body, 'alarm-morning', m[0].id);
+    }
+  }
   for (const a of n.nags || []) await send(a, true);
   if (String(process.env.ALARM_CLEAR_NOTICE || 'true').toLowerCase() !== 'false') {
     for (const a of n.cleared) {

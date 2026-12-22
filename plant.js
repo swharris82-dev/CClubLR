@@ -468,21 +468,48 @@ function mount(app, auth) {
    ALARM_REPEAT_MIN  minutes before the same alarm can page again after it
                     clears and comes back (default 60)
    Boiler alarms, the Raypak error and the gateway going quiet page even
-   though some are "warn", because each means heat or monitoring is lost. */
+   though some are "warn", because each means heat or monitoring is lost.
+
+   After-hours rule (ALARM_COMFORT, on unless set to off): the other "warn"
+   alarms (comfort and efficiency: air handlers, fan coils, valves, sensors)
+   page during the day once they have held ALARM_WARN_DELAY_MIN (30) minutes.
+   Between ALARM_DAY_END (18, 6 PM) and ALARM_DAY_START (6, 6 AM) local time
+   they wait, and one morning summary lists the ones still open. They never
+   repeat; only critical and the always-page alarms above repeat until
+   acknowledged. */
 const ALWAYS = /(^stale$|^frz\.oa$|^wd\.(gateway|scanner|control)$|b\d+alarm$|\.err$|^boiler$|^walkin$)/;
-function alarmNotices() {
+function localHourNow(d = new Date()) {
+  return parseInt(new Intl.DateTimeFormat('en-US', { timeZone: process.env.TZ_NAME || 'America/Chicago', hour: 'numeric', hourCycle: 'h23' }).format(d), 10);
+}
+function isDaytime(d) {
+  const st = parseInt(process.env.ALARM_DAY_START || '6', 10), en = parseInt(process.env.ALARM_DAY_END || '18', 10);
+  const h = localHourNow(d);
+  return st <= en ? (h >= st && h < en) : (h >= st || h < en);
+}
+const comfortOn = () => String(process.env.ALARM_COMFORT || 'on').toLowerCase() !== 'off';
+const pagesAnytime = (a, levels) => levels.includes(a.level) || ALWAYS.test(a.rule);
+function alarmNotices(nowDate) {
   const levels = String(process.env.ALARM_LEVELS || 'critical').split(',').map(s => s.trim()).filter(Boolean);
   const delay = Math.max(0, parseFloat(process.env.ALARM_DELAY_MIN || '3')) * 60000;
+  const warnDelay = Math.max(0, parseFloat(process.env.ALARM_WARN_DELAY_MIN || '30')) * 60000;
   const repeat = Math.max(0, parseFloat(process.env.ALARM_REPEAT_MIN || '60')) * 60000;
-  const now = Date.now(), opened = [], cleared = [];
+  const nowD = nowDate || new Date(), now = nowD.getTime(), opened = [], cleared = [], morning = [];
+  const day = isDaytime(nowD);
   const pending = db.prepare('SELECT * FROM plant_alarms WHERE alerted_at IS NULL ORDER BY started_at').all();
   const lastSent = db.prepare('SELECT MAX(alerted_at) t FROM plant_alarms WHERE rule=? AND notified=1 AND id<>?');
   const mark = db.prepare('UPDATE plant_alarms SET alerted_at=?, notified=? WHERE id=?');
   for (const a of pending) {
-    const wanted = levels.includes(a.level) || ALWAYS.test(a.rule);
-    if (!wanted) { mark.run(iso(), 0, a.id); continue; }
+    const anytime = pagesAnytime(a, levels);
+    const comfort = !anytime && comfortOn() && a.level === 'warn';
+    if (!anytime && !comfort) { mark.run(iso(), 0, a.id); continue; }
     if (a.cleared_at) { mark.run(iso(), 0, a.id); continue; }          // cleared before the delay ran out
-    if (now - Date.parse(a.started_at) < delay) continue;               // wait a little longer
+    if (comfort && a.acked_at) { mark.run(iso(), 0, a.id); continue; } // someone already has it
+    if (now - Date.parse(a.started_at) < (comfort ? warnDelay : delay)) continue; // wait a little longer
+    if (comfort && !day) continue;                                      // after hours: wait for the morning
+    if (comfort && !isDaytime(new Date(Date.parse(a.started_at) + warnDelay))) {
+      // Held overnight: goes in one morning summary instead of its own page.
+      mark.run(iso(), 1, a.id); morning.push(a); continue;
+    }
     const prev = lastSent.get(a.rule, a.id).t;
     if (prev && now - Date.parse(prev) < repeat) { mark.run(iso(), 0, a.id); continue; } // flapping
     mark.run(iso(), 1, a.id);
@@ -497,6 +524,7 @@ function alarmNotices() {
   const nags = [];
   if (nagMin > 0) {
     for (const a of db.prepare(`SELECT * FROM plant_alarms WHERE notified=1 AND cleared_at IS NULL AND acked_at IS NULL`).all()) {
+      if (!pagesAnytime(a, levels)) continue;                           // comfort alarms don't repeat
       // Pushover repeats an emergency alert itself until it expires (3 hours by default).
       const poExp = Math.min(10800, Math.max(60, parseInt(process.env.PUSHOVER_EXPIRE_SEC || '10800', 10))) * 1000;
       if (a.po_receipt && now - Date.parse(a.alerted_at) < poExp) continue;
@@ -512,7 +540,7 @@ function alarmNotices() {
     db.prepare('UPDATE plant_alarms SET clear_alerted_at=? WHERE id=?').run(iso(), a.id);
     cleared.push(a);
   }
-  return { opened, cleared, nags };
+  return { opened, cleared, nags, morning };
 }
 
 /* Dashboard alert list hook (ops.js). */
@@ -525,4 +553,5 @@ function alerts(user) {
   } catch (e) { return []; }
 }
 
-module.exports = { mount, alerts, alarmNotices, status, POINTS, RULES, AHUS, AHU_PTS, ahuHits, evaluate };
+const alwaysPages = a => pagesAnytime(a, String(process.env.ALARM_LEVELS || 'critical').split(',').map(s => s.trim()));
+module.exports = { alwaysPages, isDaytime, mount, alerts, alarmNotices, status, POINTS, RULES, AHUS, AHU_PTS, ahuHits, evaluate };

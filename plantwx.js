@@ -11,6 +11,11 @@
  * Each must hold 10 minutes. Freeze from the National Weather Service hourly
  * forecast in weather.js.
  *
+ *   oa.drift   the BAS outside air sensor disagrees with the nearest NWS station
+ *              (NWS_STATION, KLIT) by more than OA_DRIFT_F (3°F) the same way on
+ *              3 hourly readings in a row. Economizers, hot water reset and the
+ *              free cooling advice all trust this sensor.
+ *
  * Advice on the Plant screen (no alarm, no phone alert):
  *   PHX-1 free cooling: the chiller is running and the outside wet bulb is
  *   and stays at or below PHX_WB (45°F) for the next 12 hours, or PHX-1 is on
@@ -68,10 +73,41 @@ function freezeSoon(w) {
   return { first: cold[0].t, low, hours: cold.length };
 }
 
+/* ---------------- outside air sensor check ---------------- */
+const OA_DRIFT = () => parseFloat(process.env.OA_DRIFT_F || '3');
+const oaHist = [];   // one row per NWS observation: { at, bas, nws, diff }
+function oaSample(x) {
+  let o = null; try { o = require('./weather').obsView(); } catch (e) { return; }
+  if (!o || x.oa_db == null) return;
+  if ((x._now || Date.now()) - Date.parse(o.at) > 90 * 60e3) return;   // station reading too old
+  if (oaHist.length && oaHist[oaHist.length - 1].at === o.at) return;
+  oaHist.push({ at: o.at, bas: Math.round(x.oa_db * 10) / 10, nws: o.temp_f, diff: Math.round((x.oa_db - o.temp_f) * 10) / 10, station: o.station, name: o.name });
+  while (oaHist.length > 48) oaHist.shift();
+}
+function oaDrift() {
+  const lim = OA_DRIFT(), last = oaHist.slice(-3);
+  if (last.length < 3) return null;
+  if (Date.parse(last[2].at) - Date.parse(last[0].at) < 100 * 60e3) return null;   // spread over 2+ hours
+  const sign = Math.sign(last[0].diff);
+  if (!sign || !last.every(r => Math.abs(r.diff) > lim && Math.sign(r.diff) === sign)) return null;
+  const avg = Math.round(last.reduce((a, r) => a + r.diff, 0) / 3 * 10) / 10;
+  return { avg, rows: last };
+}
+function oaCheck() { return { limit: OA_DRIFT(), history: oaHist.slice(-24).reverse(), drift: oaDrift() }; }
+function _resetOa() { oaHist.length = 0; }
+
 function hits(x) {
   if (String(process.env.PLANT_WEATHER_OFF || '').toLowerCase() === 'true') return [];
   if (x.staleMin != null && x.staleMin > 15) return [];
   const out = [];
+  oaSample(x);
+  const dr = oaDrift();
+  if (dr) {
+    const l = dr.rows[2];
+    out.push({ id: 'oa.drift', level: 'warn', eq: 'Outside air sensor', persist: 0,
+      title: `Outside air sensor reads ${Math.abs(dr.avg)}°F ${dr.avg > 0 ? 'high' : 'low'}`,
+      detail: `BAS ${f0(l.bas)}°F vs ${l.name} ${f0(l.nws)}°F, off by more than ${OA_DRIFT()}°F for 3 hours in a row. Economizers, hot water reset and the free cooling advice all use this reading.` });
+  }
   const fz = freezeSoon(weatherView());
   if (fz) {
     const when = `${fz.low}°F low, below freezing from ${fmtTime(fz.first)}`;
@@ -197,6 +233,7 @@ function between(a, b) {
 }
 
 function mount(app, auth) {
+  app.get('/api/oa-check', auth, (req, res) => res.json(oaCheck()));
   app.get('/api/degree-days', auth, async (req, res) => {
     try { await rollup(false); } catch (e) { /* keep what we have */ }
     const days = parseInt(req.query.days, 10) || 60;
@@ -204,4 +241,4 @@ function mount(app, auth) {
   });
 }
 
-module.exports = { mount, hits, advice, rollup, backfill, wetBulb, dd, list, months, between, freezeSoon };
+module.exports = { oaCheck, oaSample, _resetOa, mount, hits, advice, rollup, backfill, wetBulb, dd, list, months, between, freezeSoon };

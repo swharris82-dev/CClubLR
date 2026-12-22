@@ -22,6 +22,9 @@ const LON = parseFloat(process.env.CLUB_LON || '-92.3200');
 const UA = process.env.WEATHER_USER_AGENT || 'ClubhouseIQ/1.0 (club facilities app)';
 const OFF = String(process.env.WEATHER_OFF || '').toLowerCase() === 'true';
 const TZ = process.env.TZ_NAME || 'America/Chicago';
+// Nearest NWS observation station, for checking the BAS outside air sensor.
+// KLIT is Little Rock Clinton National Airport, about 6 miles from the club.
+const STATION = String(process.env.NWS_STATION || 'KLIT').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const FRESH_MS = 30 * 60 * 1000;
 
 let cache = null;        // last good result
@@ -190,6 +193,28 @@ async function refresh(force) {
   return inflight;
 }
 
+/* Latest reading at the NWS station (hourly, sometimes more often). */
+let obsCache = null, obsAt = 0, obsInflight = null;
+async function observation(force) {
+  if (OFF || !STATION) return null;
+  if (!force && obsAt && Date.now() - obsAt < 20 * 60 * 1000) return obsCache;
+  if (obsInflight) return obsInflight;
+  obsInflight = (async () => {
+    try {
+      const o = await getJson(`https://api.weather.gov/stations/${STATION}/observations/latest`);
+      const p = o.properties || {};
+      const c = qv(p.temperature);
+      obsAt = Date.now();
+      if (c == null || !p.timestamp) return obsCache;
+      obsCache = { station: STATION, name: p.stationName || STATION, temp_f: Math.round((c * 9 / 5 + 32) * 10) / 10, at: p.timestamp };
+      return obsCache;
+    } catch (e) { obsAt = Date.now(); return obsCache; } finally { obsInflight = null; }
+  })();
+  return obsInflight;
+}
+function obsView() { if (!OFF && (!obsAt || Date.now() - obsAt > 20 * 60 * 1000)) observation().catch(() => {}); return obsCache; }
+function _setObs(o) { obsCache = o; obsAt = o ? Date.now() : 0; }
+
 function view() {
   if (OFF) return { off: true };
   if (!cache) return { ok: false, error: lastError || 'Weather not loaded yet' };
@@ -230,4 +255,4 @@ function mount(app, auth) {
   if (!OFF) setTimeout(() => refresh().catch(() => {}), 20 * 1000);
 }
 
-module.exports = { mount, refresh, view, alerts, promptLine, analyze, heatIndex, FRESH_MS };
+module.exports = { mount, refresh, view, alerts, promptLine, analyze, heatIndex, FRESH_MS, observation, obsView, _setObs, STATION };
