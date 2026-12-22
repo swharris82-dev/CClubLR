@@ -422,8 +422,9 @@ function writeReadings(touched) {
       for (const p of byDev[dev] || []) {
         const v = num(p.value); if (v == null) continue;
         const k = ptKey(dev, p.obj), last = PT_LAST.get(k), t = Date.parse(p.ts || iso()) || Date.now();
-        const bin = /^(BI|BO|BV|MSV|MSI|MSO)\b/.test(p.obj), db = bin ? 0 : Math.max(0.2, Math.abs(v) * 0.005);
-        if (last && Math.abs(v - last.v) <= db && t - last.t < 30 * 60000) continue;
+        // 12/22: 735k rows a day filled the disk; store on a real change, at least hourly.
+        const bin = /^(BI|BO|BV|MSV|MSI|MSO)\b/.test(p.obj), db = bin ? 0 : Math.max(0.5, Math.abs(v) * 0.02);
+        if (last && Math.abs(v - last.v) <= db && t - last.t < 60 * 60000) continue;
         PT_LAST.set(k, { v, t }); ins.run(p.ts || iso(), k, v, null); n++;
       }
     }

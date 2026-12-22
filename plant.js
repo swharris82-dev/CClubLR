@@ -377,8 +377,8 @@ function storageReport() {
 
 /* ---------------- routes ---------------- */
 function mount(app, auth) {
-  storageReport();
-  try { prune(true); console.log('[storage] old readings cleared at start'); } catch (e) { console.log('[storage] cleanup at start failed: ' + e.message); }
+  // Report later, after the server is up (the full count blocks for about a minute).
+  setTimeout(storageReport, 10 * 60000);
   watchdog.mount(app);
   bas.mount(app, auth, { keyOk, evaluate, prune });
   require('./controls').mount(app, auth, keyOk);
