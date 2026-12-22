@@ -283,15 +283,17 @@ function evaluate() {
 }
 
 let lastPrune = 0;
-function prune() {
-  if (Date.now() - lastPrune < 3600e3) return;
+function prune(force) {
+  if (!force && Date.now() - lastPrune < 3600e3) return;
   lastPrune = Date.now();
   db.prepare(`DELETE FROM plant_readings WHERE ts < ?`).run(iso(new Date(Date.now() - 90 * 86400e3)));
   // Air side and BAS equipment points are many; keep three weeks of those.
   db.prepare(`DELETE FROM plant_readings WHERE ts < ? AND (key LIKE 'ahu.%' OR key LIKE 'fcu.%' OR key LIKE 'ef.%' OR key LIKE 'ref.%' OR key LIKE 'zone.%' OR key LIKE 'dev.%')`)
     .run(iso(new Date(Date.now() - 21 * 86400e3)));
-  // Every Commons Raypak point is recorded (rpk.*); keep 30 days of those.
-  db.prepare(`DELETE FROM plant_readings WHERE ts < ? AND (key LIKE 'rpk.%' OR key LIKE 'pt.%')`).run(iso(new Date(Date.now() - 30 * 86400e3)));
+  // Commons Raypak points (rpk.*) keep 30 days. Every other point on every
+  // controller (pt.*) is the biggest table by far; keep 14 days (12/21: the 1 GB disk filled).
+  db.prepare(`DELETE FROM plant_readings WHERE ts < ? AND key LIKE 'rpk.%'`).run(iso(new Date(Date.now() - 30 * 86400e3)));
+  db.prepare(`DELETE FROM plant_readings WHERE ts < ? AND key LIKE 'pt.%'`).run(iso(new Date(Date.now() - 14 * 86400e3)));
   // Drop newest-value rows for points that have not reported in 90 days.
   db.prepare(`DELETE FROM plant_latest WHERE ts < ?`).run(iso(new Date(Date.now() - 90 * 86400e3)));
 }
@@ -357,8 +359,26 @@ function status() {
 
 const stripPrivate = a => { const o = Object.assign({}, a); delete o.po_receipt; if (o.dx_json) o.has_dx = true; delete o.dx_json; return o; };
 
+/* Storage report in the log at start, and the old-reading cleanup run right
+   away, so a full disk shows what filled it and frees space without waiting
+   for the next scan. */
+function storageReport() {
+  try {
+    const fs = require('fs'), path = require('path');
+    const dir = path.dirname(db.name), mb = b => (b / 1048576).toFixed(1) + ' MB';
+    const files = fs.readdirSync(dir).map(f => { try { const st = fs.statSync(path.join(dir, f)); return st.isFile() ? [f, st.size] : null; } catch (e) { return null; } }).filter(Boolean).sort((a, b) => b[1] - a[1]);
+    console.log('[storage] ' + dir + ': ' + files.slice(0, 12).map(([f, sz]) => f + ' ' + mb(sz)).join(', '));
+    const rows = db.prepare(`SELECT CASE WHEN instr(key,'.')>0 THEN substr(key,1,instr(key,'.')-1) ELSE key END k, COUNT(*) c FROM plant_readings GROUP BY k ORDER BY c DESC LIMIT 12`).all();
+    console.log('[storage] plant_readings rows: ' + rows.map(r => r.k + ' ' + r.c).join(', '));
+    const pg = db.pragma('page_count', { simple: true }), fr = db.pragma('freelist_count', { simple: true }), ps = db.pragma('page_size', { simple: true });
+    console.log('[storage] database ' + mb(pg * ps) + ', free inside it ' + mb(fr * ps));
+  } catch (e) { console.log('[storage] report failed: ' + e.message); }
+}
+
 /* ---------------- routes ---------------- */
 function mount(app, auth) {
+  storageReport();
+  try { prune(true); console.log('[storage] old readings cleared at start'); } catch (e) { console.log('[storage] cleanup at start failed: ' + e.message); }
   watchdog.mount(app);
   bas.mount(app, auth, { keyOk, evaluate, prune });
   require('./controls').mount(app, auth, keyOk);

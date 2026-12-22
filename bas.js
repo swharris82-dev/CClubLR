@@ -431,7 +431,15 @@ function writeReadings(touched) {
     // any of them can be trended on Plant > Commons Raypak.
     for (const dev of RPK_DEVS) {
       if (!touched.has(dev)) continue;
-      for (const p of byDev[dev] || []) { const v = num(p.value); if (v == null) continue; ins.run(p.ts || iso(), rpkKey(dev, p.obj), v, null); n++; }
+      // Same rule as other points (12/21: every point every scan filled the 1 GB disk):
+      // kept when it moves past a small deadband, any binary change, and at least every 15 min.
+      for (const p of byDev[dev] || []) {
+        const v = num(p.value); if (v == null) continue;
+        const k = rpkKey(dev, p.obj), last = PT_LAST.get(k), t = Date.parse(p.ts || iso()) || Date.now();
+        const bin = /^(BI|BO|BV|MSV|MSI|MSO)\b/.test(p.obj), db = bin ? 0 : Math.max(0.1, Math.abs(v) * 0.003);
+        if (last && Math.abs(v - last.v) <= db && t - last.t < 15 * 60000) continue;
+        PT_LAST.set(k, { v, t }); ins.run(p.ts || iso(), k, v, null); n++;
+      }
     }
   })();
   return n;
