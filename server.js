@@ -158,6 +158,7 @@ require('./manualfiles').mount(app, auth);
 require('./wovoice').mount(app, auth);
 require('./energy').mount(app, auth);
 require('./calendar').mount(app, auth);
+require('./pointsuggest').mount(app, auth);
 require('./zones').mount(app, auth);
 langs.mount(app, auth);
 

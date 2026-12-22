@@ -460,4 +460,32 @@ if(typeof window.drawEvents==='function') window.drawEvents=(orig=>function(){
   return r;
 })(window.drawEvents);
 
+
+/* ================= Plant equipment: suggest points for blank readings ================= */
+if(typeof window.eqPts==='function') window.eqPts=(orig=>async function(id){
+  const r=await orig.apply(this,arguments);
+  try{
+    const el=$('eqDetPts');
+    if(el&&typeof isMgr==='function'&&isMgr()&&el.querySelector('table')&&!$('sgBox')) el.insertAdjacentHTML('beforeend','<div id="sgBox" style="margin-top:8px"><button class="btn-2" onclick="sgRun(\''+e2(id)+'\')">Suggest points for blank readings</button></div>');
+  }catch(e){}
+  return r;
+})(window.eqPts);
+window.sgRun=async function(id){
+  const b=$('sgBox'); if(!b) return;
+  b.innerHTML='<span class="spin"></span> Looking at this controller\'s points…';
+  let d; try{ d=await api('/plant/bas/suggest',{method:'POST',body:{eid:id}}); }
+  catch(e){ b.innerHTML='<div class="dim">'+e2(e.message)+'</div>'; return; }
+  if(!d.suggestions.length){ b.innerHTML='<div class="dim">'+e2(d.note||'No good matches for the blank readings. They may not exist on this controller.')+'</div>'; return; }
+  b.innerHTML='<div class="eyebrow" style="margin-top:6px">Suggested points</div><div class="dim" style="font-size:12px;margin-bottom:6px">Check each against the live value before you use it. Nothing is saved until you tap Use.</div>'+
+    d.suggestions.map((s,i)=>'<div id="sg'+i+'" style="padding:6px 0;border-bottom:1px solid var(--edge);font-size:13px"><b>'+e2(s.label)+'</b> → '+e2(s.obj)+' '+e2(s.name)+
+      ' <span class="dim">('+(s.value!=null?e2(s.value)+(s.units&&s.units!=='°F'&&s.units!=='%'?'':' '+e2(s.units||'')):e2(s.text||'no value'))+')</span>'+
+      '<span class="tag" style="margin-left:6px">'+e2(s.confidence)+'</span><div class="dim" style="font-size:12px">'+e2(s.why)+'</div>'+
+      '<button class="btn-2" style="margin-top:4px" onclick="sgUse(\''+e2(id)+'\',\''+e2(s.role)+'\','+s.dev+',\''+e2(s.obj)+'\','+i+')">Use</button></div>').join('');
+};
+window.sgUse=async function(id,role,dev,obj,i){
+  try{ await api('/plant/bas/map',{method:'POST',body:{eid:id,role,dev,obj}}); toast('Mapping saved'); const r=$('sg'+i); if(r) r.style.opacity='.5';
+    if(typeof plRefreshData==='function') await plRefreshData(); window.eqPts(id); }
+  catch(e){ toast(e.message); }
+};
+
 })();
