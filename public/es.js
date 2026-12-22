@@ -1666,5 +1666,5 @@ Object.assign(window.ES_DICT, {
 "Unoccupied heating setpoint": "Calefacción desocupado", "Unoccupied cooling setpoint": "Enfriamiento desocupado", "Discharge air": "Aire de descarga",
 "HW supply temp": "Temp. de agua caliente de suministro", "CHW supply temp": "Temp. de agua helada de suministro", "Coil water temp": "Temp. del agua del serpentín",
 "Heating signal": "Señal de calefacción", "Cooling signal": "Señal de enfriamiento", "Point check": "Revisión de puntos", "Fan coil point check": "Revisión de puntos de fan coils",
-"Valves and fan": "Válvulas y ventilador", "Water to the coils": "Agua a los serpentines", "Heat/cool set": "Calor/frío", "Discharge": "Descarga", "Dehumidification": "Deshumidificación", "Heating offset": "Desfase de calefacción", "Cooling offset": "Desfase de enfriamiento"
+"Valves and fan": "Válvulas y ventilador", "Water to the coils": "Agua a los serpentines", "Heat/cool set": "Calor/frío", "Discharge": "Descarga", "Dehumidification": "Deshumidificación", "Heating offset": "Desfase de calefacción", "Heating supply air setpoint": "Ajuste de aire de suministro (calefacción)", "Cooling supply air setpoint": "Ajuste de aire de suministro (enfriamiento)", "Cooling offset": "Desfase de enfriamiento"
 });
