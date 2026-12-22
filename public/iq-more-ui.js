@@ -201,10 +201,38 @@ async function mfLoad(){
 function mfHtml(d){
   let h='<div class="eyebrow">Manual PDFs</div><div class="dim" style="font-size:13px">Diagnosis reads these and points to the page it used'+(d.model&&d.model.model?'. Shared with every '+e2([d.model.manufacturer,d.model.model].filter(Boolean).join(' ')):'')+'.</div>';
   h+=(d.files||[]).map(f=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--edge)"><a href="'+e2(f.url)+'" target="_blank" rel="noopener">'+e2(f.title)+'</a><span class="dim" style="font-size:12px">'+Math.max(1,Math.round(f.bytes/1048576))+' MB'+(f.shared?' · same model':'')+
-    (canEditX()&&!f.shared?' · <a href="#" onclick="mfDel('+f.id+');return false">Remove</a>':'')+'</span></div>').join('');
+    (canEditX()&&!f.shared?' · <a href="#" onclick="mfDel('+f.id+');return false">Remove</a>':'')+'</span></div>'+mfExHtml(f)).join('');
   if(canEditX()) h+='<div style="display:grid;gap:8px;margin-top:10px"><input id="mfT" placeholder="Title, e.g. Installation and service manual"><input id="mfF" type="file" accept="application/pdf"><button class="btn-2" onclick="mfUp(this)">Upload PDF</button><div class="dim" style="font-size:12px">Up to '+(d.max_mb||30)+' MB.</div></div>';
   return h;
 }
+function mfExHtml(f){
+  const x=f.extract, pg=r=>r.page?' <a href="'+e2(r.url)+'" target="_blank" rel="noopener" class="dim">p. '+r.page+'</a>':'';
+  let h='';
+  if(!x){ return canEditX()?'<div style="padding:4px 0 8px"><button class="btn-2" id="mfX'+f.id+'" onclick="mfExtract('+f.id+')">Pull fault codes, service intervals and parts</button></div>':''; }
+  const n=x.fault_codes.length+x.intervals.length+x.parts.length;
+  h+='<details style="padding:4px 0 8px"><summary class="dim" style="cursor:pointer;font-size:13px">From this manual: '+x.fault_codes.length+' fault codes, '+x.intervals.length+' service intervals, '+x.parts.length+' parts</summary>';
+  if(x.fault_codes.length) h+='<div class="eyebrow" style="margin-top:8px">Fault codes</div>'+x.fault_codes.map(r=>'<div style="font-size:13px;padding:3px 0"><b>'+e2(r.code)+'</b> '+e2(r.meaning)+(r.action?'<div class="dim" style="font-size:12px">'+e2(r.action)+'</div>':'')+pg(r)+'</div>').join('');
+  if(x.intervals.length) h+='<div class="eyebrow" style="margin-top:8px">Service intervals</div>'+x.intervals.map((r,i)=>'<div style="font-size:13px;padding:3px 0">'+e2(r.task)+' <span class="dim">· '+e2(r.every||'')+'</span>'+pg(r)+
+    (canEditX()&&r.every_days?' <button class="btn-2" style="padding:2px 8px;font-size:12px" onclick="mfPm('+f.id+','+i+')">Add as PM</button>':'')+'</div>').join('');
+  if(x.parts.length) h+='<div class="eyebrow" style="margin-top:8px">Parts</div>'+x.parts.map(r=>'<div style="font-size:13px;padding:3px 0">'+e2(r.part)+' <b>'+e2(r.part_no)+'</b>'+pg(r)+' <a href="https://www.grainger.com/search?searchQuery='+encodeURIComponent(r.part_no)+'" target="_blank" rel="noopener" class="dim">Grainger</a></div>').join('');
+  if(!n) h+='<div class="dim" style="font-size:13px">Nothing found. The PDF may be scanned images.</div>';
+  if(canEditX()) h+='<div style="margin-top:6px"><button class="btn-2" id="mfX'+f.id+'" onclick="mfExtract('+f.id+')">Read it again</button></div>';
+  return h+'</details>';
+}
+let MF_LAST=null;
+window.mfExtract=async function(id){
+  const b=$('mfX'+id); if(b){ b.disabled=true; b.innerHTML='<span class="spin"></span> Reading the manual (can take a minute)…'; }
+  try{ await api('/manual-files/'+id+'/extract',{method:'POST'}); toast('Pulled what the manual lists'); mfLoad(); }
+  catch(e){ toast(e.message); if(b){ b.disabled=false; b.textContent='Try again'; } }
+};
+window.mfPm=async function(id,i){
+  try{
+    const d=await api('/unit/'+encodeURIComponent(UNIT.apt)+'/manual-files'); const f=(d.files||[]).find(x=>x.id===id); const r=f&&f.extract&&f.extract.intervals[i]; if(!r) return;
+    if(!confirm('Add a PM on '+UNIT.apt+': "'+r.task+'" every '+r.every_days+' days?')) return;
+    await api('/pm',{method:'POST',body:{apt:UNIT.apt,title:r.task,freq_days:r.every_days,checklist:'From '+f.title+(r.page?', page '+r.page:'')+': '+r.task+' ('+(r.every||'')+')'}});
+    toast('PM added');
+  }catch(e){ toast(e.message); }
+};
 window.mfUp=async function(btn){
   const f=$('mfF').files[0]; if(!f) return toast('Pick a PDF first');
   if(f.type&&f.type!=='application/pdf') return toast('That file is not a PDF');

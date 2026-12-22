@@ -37,6 +37,11 @@ CREATE TABLE IF NOT EXISTS manual_files (
   added_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
 `);
+{
+  const have = db.prepare('PRAGMA table_info(manual_files)').all().map(c => c.name);
+  if (!have.includes('extract_json')) db.exec('ALTER TABLE manual_files ADD COLUMN extract_json TEXT');
+  if (!have.includes('extracted_at')) db.exec('ALTER TABLE manual_files ADD COLUMN extracted_at TEXT');
+}
 
 const clip = (s, n) => String(s == null ? '' : s).trim().slice(0, n);
 const norm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -69,7 +74,44 @@ function forUnit(unit) {
   const same = m.length >= 3 ? all.filter(f => f.unit_id !== unit.id && norm(f.model) === m && (!manufacturer || !f.manufacturer || norm(f.manufacturer) === norm(manufacturer))) : [];
   return own.map(f => Object.assign({ shared: false }, f)).concat(same.map(f => Object.assign({ shared: true }, f)));
 }
-const shape = f => ({ id: f.id, title: f.title, manufacturer: f.manufacturer, model: f.model, bytes: f.bytes, added_by: f.added_by, added_at: f.added_at, shared: !!f.shared, url: link(f) });
+const shape = f => {
+  let ex = null; try { ex = f.extract_json ? JSON.parse(f.extract_json) : null; } catch (e) { ex = null; }
+  const url = link(f);
+  if (ex) ['fault_codes', 'intervals', 'parts'].forEach(k => (ex[k] || []).forEach(r => { if (r.page) r.url = url + '#page=' + r.page; }));
+  return { id: f.id, title: f.title, manufacturer: f.manufacturer, model: f.model, bytes: f.bytes, added_by: f.added_by, added_at: f.added_at, shared: !!f.shared, url, extract: ex, extracted_at: f.extracted_at || null };
+};
+
+/* Pull the fault code table, maintenance intervals and parts list out of one
+   manual, so the equipment record shows them and PM can be set from the book.
+   Each row keeps the PDF page it came from. */
+const EXTRACT_PROMPT = `Read this equipment manual PDF. Pull out three things, exactly as the manual states them:
+1. fault_codes: every fault, alarm or error code with its meaning and the manual's first corrective step.
+2. intervals: every scheduled maintenance task with how often the manual says to do it.
+3. parts: replacement parts the manual lists by part number (filters, igniters, sensors, belts, boards).
+Use the PDF page number counted from the first page of the file, not the printed page label. Leave out anything you did not read in this PDF. Answer only JSON:
+{"fault_codes":[{"code":"E04","meaning":"plain meaning","action":"first step the manual gives","page":12}],
+ "intervals":[{"task":"Clean condensate drain","every":"every 3 months","every_days":90,"page":40}],
+ "parts":[{"part":"Hot surface igniter","part_no":"100109288","page":55}]}`;
+function cleanExtract(j) {
+  const pg = v => { const n = parseInt(v, 10); return n > 0 && n < 5000 ? n : null; };
+  const pn = v => clip(v, 40).replace(/[^A-Za-z0-9\-./ ]/g, '').trim();
+  return {
+    fault_codes: (Array.isArray(j.fault_codes) ? j.fault_codes : []).map(r => ({ code: clip(r.code, 24), meaning: clip(r.meaning, 240), action: clip(r.action, 240), page: pg(r.page) })).filter(r => r.code && r.meaning).slice(0, 200),
+    intervals: (Array.isArray(j.intervals) ? j.intervals : []).map(r => { const d = parseInt(r.every_days, 10); return { task: clip(r.task, 160), every: clip(r.every, 60), every_days: d > 0 && d <= 3650 ? d : null, page: pg(r.page) }; }).filter(r => r.task).slice(0, 80),
+    parts: (Array.isArray(j.parts) ? j.parts : []).map(r => ({ part: clip(r.part, 120), part_no: pn(r.part_no), page: pg(r.page) })).filter(r => r.part && /\d/.test(r.part_no)).slice(0, 150)
+  };
+}
+async function extract(id) {
+  const f = db.prepare('SELECT * FROM manual_files WHERE id=?').get(id);
+  if (!f) throw Object.assign(new Error('Manual not found'), { status: 404 });
+  if (f.bytes > AI_MB() * 1048576) throw Object.assign(new Error(`This PDF is over ${AI_MB()} MB, too big for the AI to read in one go`), { status: 400 });
+  const data = fs.readFileSync(path.join(DIR, f.file)).toString('base64');
+  const ai = require('./ai');
+  const j = await ai.askJson({ prompt: EXTRACT_PROMPT, files: [{ mime: 'application/pdf', data, name: f.title }], maxTokens: 8000 });
+  const ex = cleanExtract(j || {});
+  db.prepare("UPDATE manual_files SET extract_json=?, extracted_at=datetime('now') WHERE id=?").run(JSON.stringify(ex), id);
+  return shape(db.prepare('SELECT * FROM manual_files WHERE id=?').get(id));
+}
 
 // For the AI: up to two PDFs within the size budget, as base64.
 function aiFiles(unit) {
@@ -136,6 +178,11 @@ function mount(app, auth) {
     try { fs.unlinkSync(path.join(DIR, f.file)); } catch (e) { /* already gone */ }
     res.json({ ok: true });
   });
+  app.post('/api/manual-files/:id/extract', auth, async (req, res) => {
+    if (!canEdit(req.user)) return res.status(403).json({ error: 'Your role can view manuals but not change them' });
+    try { res.json({ file: await extract(parseInt(req.params.id, 10)) }); }
+    catch (e) { res.status(e.status || 502).json({ error: e.message, kind: e.kind || null }); }
+  });
   // The PDF itself, by signed link.
   app.get('/manual-files/:id/:name', (req, res) => {
     const id = parseInt(req.params.id, 10), e = parseInt(req.query.e, 10), t = String(req.query.t || '');
@@ -149,4 +196,4 @@ function mount(app, auth) {
   });
 }
 
-module.exports = { mount, forUnit, aiFiles, promptBlock, refs, makeModel };
+module.exports = { mount, forUnit, aiFiles, promptBlock, refs, makeModel, cleanExtract, extract, shape };
