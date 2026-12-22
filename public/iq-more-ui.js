@@ -249,7 +249,11 @@ async function openPartsLoad(){
         (w?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><select onchange="ptSet('+x.list_id+','+x.index+',{status:this.value})">'+Object.entries(PST).map(([v,l])=>'<option value="'+v+'"'+((x.status||'')===v?' selected':'')+'>'+l+'</option>').join('')+'</select>'+
           '<input type="number" placeholder="WO #" value="'+(x.wo_id||'')+'" style="width:84px" onchange="ptSet('+x.list_id+','+x.index+',{wo_id:this.value})">'+
           '<input placeholder="Account" value="'+e2(x.account||d.account||'')+'" style="width:110px" onchange="ptSet('+x.list_id+','+x.index+',{account:this.value})">'+
-          '<input placeholder="Ordered from / PO" value="'+e2(x.vendor||'')+'" style="flex:1;min-width:120px" onchange="ptSet('+x.list_id+','+x.index+',{vendor:this.value})"></div>'
+          '<input placeholder="Ordered from / PO" value="'+e2(x.vendor||'')+'" style="flex:1;min-width:120px" onchange="ptSet('+x.list_id+','+x.index+',{vendor:this.value})">'+
+          '<input placeholder="Grainger item #" value="'+e2(x.grainger_item||'')+'" style="width:120px" onchange="ptSet('+x.list_id+','+x.index+',{grainger_item:this.value})">'+
+          '<input placeholder="Mfr part #" value="'+e2(x.mfr_part||'')+'" style="width:130px" onchange="ptSet('+x.list_id+','+x.index+',{mfr_part:this.value})">'+
+          (x.grainger?'<a class="btn-2" href="'+e2(x.grainger)+'" target="_blank" rel="noopener">Grainger</a>':'')+'</div>'+
+          (x.mfr_part&&x.mfr_part_source?'<div class="dim" style="font-size:11px;margin-top:2px">Part # from '+e2(x.mfr_part_source)+'</div>':'')
          :'<div class="dim" style="font-size:12px">'+e2(PST[x.status||''])+(x.wo_id?' · WO #'+x.wo_id:'')+'</div>')+'</div>'; }).join('');
     p.innerHTML=h;
   }catch(e){ p.innerHTML='<div class="eyebrow">Parts to get</div><div class="dim">'+e2(e.message)+'</div>'; }

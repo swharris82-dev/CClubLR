@@ -481,7 +481,7 @@ Respond with ONLY a JSON object, no preamble and no markdown fences, in this exa
     {"cause":"short name","odds":"percentage like 45%","why":"one sentence, cite unit history, the fault code, or a known brand weak point explicitly when relevant","check":"the specific test or measurement to confirm"}
   ],
   "truck_list": ["part or tool", "..."],
-  "parts": [{"part":"plain part name a supply house would know","spec":"size, rating, voltage, or the nameplate value to match, or omit","qty":1,"for":"which cause this part fixes","certainty":"likely | maybe | tool | stock"}],
+  "parts": [{"part":"plain part name a supply house would know","spec":"size, rating, voltage, or the nameplate value to match, or omit","qty":1,"for":"which cause this part fixes","certainty":"likely | maybe | tool | stock","mfr_part":"manufacturer part number, only when printed in a manual PDF given to you or in the equipment record, else omit","mfr_part_source":"where it was printed, like Manual 1 p. 42"}],
   "manual_tip": "which manual or section to open first for this problem, only if a manual is listed above, or omit",
   "manual_refs": [{"manual":1,"page":14,"says":"what that page says that matters here"}],
   "history_flags": ["short note about a pattern in this unit's history, or omit if none"],
@@ -491,7 +491,7 @@ Respond with ONLY a JSON object, no preamble and no markdown fences, in this exa
   "tenant_reply": "2-3 sentence plain message the tech can send the department head or staff member who reported it (kitchen, tennis, pool, front desk), saying what is happening and when it will be handled"
 }
 
-In parts, list the replacement parts for the top causes plus any special tool. Use "likely" for the top cause's parts, "maybe" for the others, "tool" for tools, and "stock" for cheap shop stock like fuses. Never invent part numbers; give the spec to match from the nameplate instead. Rank 3-5 causes, highest odds first. Every cause must be plausible for THIS equipment type and THIS manufacturer. Do not offer diagnostics that do not apply to this equipment. If the history shows this is a repeat of a prior failure, say so plainly in history_flags. If the central plant status shows other plant equipment failing, weigh a plant-wide cause heavily and say so in systemic_flag.` + langs.aiNote(req);
+In parts, list the replacement parts for the top causes plus any special tool. Use "likely" for the top cause's parts, "maybe" for the others, "tool" for tools, and "stock" for cheap shop stock like fuses. Never invent part numbers; give the spec to match from the nameplate instead. Fill mfr_part only when you read that exact number in a manual PDF or the equipment record, and say where in mfr_part_source. Rank 3-5 causes, highest odds first. Every cause must be plausible for THIS equipment type and THIS manufacturer. Do not offer diagnostics that do not apply to this equipment. If the history shows this is a repeat of a prior failure, say so plainly in history_flags. If the central plant status shows other plant equipment failing, weigh a plant-wide cause heavily and say so in systemic_flag.` + langs.aiNote(req);
 
   {
     let parsed;

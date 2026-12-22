@@ -48,11 +48,16 @@ CREATE INDEX IF NOT EXISTS idx_dxp_created ON dx_parts_lists(created_at);
 }
 
 const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
-const HEAD = ['Date', 'Equipment', 'Building', 'Problem', 'Likely cause', 'Part', 'Spec / size to match', 'Qty', 'For', 'How sure', 'Grainger search', 'Status', 'Work order', 'Account', 'Ordered from / PO', 'Row key'];
+const HEAD = ['Date', 'Equipment', 'Building', 'Problem', 'Likely cause', 'Part', 'Spec / size to match', 'Qty', 'For', 'How sure', 'Grainger search', 'Status', 'Work order', 'Account', 'Ordered from / PO', 'Row key', 'Grainger item #', 'Mfr part #'];
 const STATUS = { '': 'To check', needed: 'Needed', ordered: 'Ordered', received: 'Received', skip: 'Not needed' };
 const defAccount = () => clip(process.env.PARTS_ACCOUNT, 60);
 
+const partNo = (s, n) => clip(s, n).replace(/[^A-Za-z0-9\-./ ]/g, '').trim();
 function graingerUrl(p) {
+  // A known Grainger item number or manufacturer part number finds the exact
+  // part; otherwise search by name and spec.
+  if (p.grainger_item) return 'https://www.grainger.com/search?searchQuery=' + encodeURIComponent(p.grainger_item);
+  if (p.mfr_part) return 'https://www.grainger.com/search?searchQuery=' + encodeURIComponent(p.mfr_part);
   // Add the spec only when it reads like a size or rating (has a number and is short), so the search stays useful.
   const spec = p.spec && /\d/.test(p.spec) && p.spec.length <= 40 ? p.spec : '';
   const q = clip([p.part, spec].filter(Boolean).join(' '), 120);
@@ -68,6 +73,8 @@ function normalize(t) {
       part: clip(p.part, 120), spec: clip(p.spec, 160), qty: Math.max(1, Math.min(999, parseInt(p.qty, 10) || 1)),
       for: clip(p.for, 120), certainty: /^(likely|maybe|tool|stock)$/i.test(p.certainty || '') ? String(p.certainty).toLowerCase() : ''
     };
+    const mp = partNo(p.mfr_part, 40);
+    if (mp && /\d/.test(mp)) { o.mfr_part = mp; o.mfr_part_source = clip(p.mfr_part_source, 80); }
     o.grainger = graingerUrl(o);
     return o;
   });
@@ -99,7 +106,7 @@ function rowFor(list, p, i) {
   const wo = p.wo_id || list.wo_id;
   return [list.created_at.slice(0, 10), list.apt, list.building, list.report, list.top_cause,
     p.part, p.spec, p.qty, p.for, p.certainty, p.grainger, STATUS[p.status || ''] || 'To check',
-    wo ? '#' + wo : '', p.account || defAccount(), p.vendor || '', list.id + '-' + i];
+    wo ? '#' + wo : '', p.account || defAccount(), p.vendor || '', list.id + '-' + i, p.grainger_item || '', p.mfr_part || ''];
 }
 function rowsFor(list) { return list.parts.map((p, i) => rowFor(list, p, i)); }
 function csvCell(v) {
@@ -157,11 +164,19 @@ function sheetRow(r) {
   const link = r[10];
   r[10] = `=HYPERLINK("${String(link).replace(/"/g, '""')}","Search Grainger")`;
   // Text cells: stop Sheets from reading user text as a formula.
-  for (const i of [1, 2, 3, 4, 5, 6, 8, 9, 12, 13, 14]) if (/^[=+\-@]/.test(String(r[i]))) r[i] = "'" + r[i];
+  for (const i of [1, 2, 3, 4, 5, 6, 8, 9, 12, 13, 14, 16, 17]) if (/^[=+\-@]/.test(String(r[i]))) r[i] = "'" + r[i];
   return r;
 }
 // Rewrite one list's rows where they already are in the sheet (by Row key);
 // rows not found are added at the bottom.
+// Sheets started before the part-number columns get their two new headers.
+async function headerFix(cfg, tab) {
+  const h = await sheetsCall(cfg, '/values/' + encodeURIComponent(tab + '!Q1:R1'));
+  if (h.values && h.values[0] && h.values[0][0]) return;
+  const a = await sheetsCall(cfg, '/values/' + encodeURIComponent(tab + '!A1:A1'));
+  if (!a.values || !a.values.length || a.values[0][0] !== HEAD[0]) return;   // no header row of ours
+  await sheetsCall(cfg, '/values/' + encodeURIComponent(tab + '!Q1:R1') + '?valueInputOption=RAW', { method: 'PUT', body: JSON.stringify({ values: [HEAD.slice(16)] }) });
+}
 async function updateSheet(list) {
   const cfg = saConfig();
   if (!cfg || !list.sheet_sent_at) return { skipped: true };
@@ -170,7 +185,8 @@ async function updateSheet(list) {
   const at = {};
   (keys.values || []).forEach((v, i) => { if (v && v[0]) at[v[0]] = i + 1; });
   const data = [], missing = [];
-  rowsFor(list).forEach(r => { const n = at[r[15]]; if (n) data.push({ range: `${tab}!A${n}:P${n}`, values: [sheetRow(r)] }); else missing.push(sheetRow(r)); });
+  await headerFix(cfg, tab);
+  rowsFor(list).forEach(r => { const n = at[r[15]]; if (n) data.push({ range: `${tab}!A${n}:R${n}`, values: [sheetRow(r)] }); else missing.push(sheetRow(r)); });
   if (data.length) await sheetsCall(cfg, '/values:batchUpdate', { method: 'POST', body: JSON.stringify({ valueInputOption: 'USER_ENTERED', data }) });
   if (missing.length) await sheetsCall(cfg, '/values/' + encodeURIComponent(tab + '!A1') + ':append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS', { method: 'POST', body: JSON.stringify({ values: missing }) });
   return { updated: data.length, added: missing.length };
@@ -190,7 +206,7 @@ async function sendToSheet(lists) {
   const tab = a1Tab(cfg.tab);
   const first = await sheetsCall(cfg, '/values/' + encodeURIComponent(tab + '!A1:A1'));
   const values = [];
-  if (!first.values || !first.values.length) values.push(HEAD);
+  if (!first.values || !first.values.length) values.push(HEAD); else await headerFix(cfg, tab);
   lists.forEach(l => rowsFor(l).forEach(r => values.push(sheetRow(r))));
   const out = await sheetsCall(cfg, '/values/' + encodeURIComponent(tab + '!A1') + ':append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS',
     { method: 'POST', body: JSON.stringify({ values }) });
@@ -245,6 +261,9 @@ function mount(app, auth) {
       if (b.wo_id !== undefined) p.wo_id = wo > 0 ? wo : null;
       if (b.account !== undefined) p.account = clip(b.account, 60);
       if (b.vendor !== undefined) p.vendor = clip(b.vendor, 80);
+      if (b.grainger_item !== undefined) p.grainger_item = partNo(b.grainger_item, 20).replace(/[\s./]/g, '');
+      if (b.mfr_part !== undefined) { p.mfr_part = partNo(b.mfr_part, 40); p.mfr_part_source = p.mfr_part ? 'Entered by ' + (req.user.name || 'staff') : ''; }
+      if (b.grainger_item !== undefined || b.mfr_part !== undefined) p.grainger = graingerUrl(p);
       p.updated_by = req.user.name || ''; p.updated_at = new Date().toISOString();
       db.prepare('UPDATE dx_parts_lists SET parts_json=? WHERE id=?').run(JSON.stringify(l.parts), id);
     }
