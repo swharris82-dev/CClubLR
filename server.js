@@ -149,6 +149,7 @@ require('./pm2').mount(app, auth);
 require('./lifesafety').mount(app, auth);
 require('./plant').mount(app, auth);
 require('./alarmdetail').mount(app, auth, { runTriage: (req, o) => runTriage(req, o) });
+require('./woreport').mount(app, auth);
 require('./weather').mount(app, auth);
 require('./manuals').mount(app, auth);
 require('./partslists').mount(app, auth);

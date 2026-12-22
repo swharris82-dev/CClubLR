@@ -1128,11 +1128,14 @@ function drawWoSheet(scrollTo){
     else h+='<button class="btn-2" onclick="woHold()">Put on hold</button>';
     h+='<button class="btn btn-good" onclick="completeForm()">Complete</button></div>';
     if(w.apt) h+='<div class="acts" style="margin-top:7px;"><button class="btn-2" onclick="woDiagnose()">Diagnose '+esc(w.apt)+'</button><button class="btn-2" onclick="woOpenUnit()">Open equipment</button></div>';
+    if(window.worBtn) h+=worBtn();
     h+='<div id="cmpBox"></div></div>';
   }else if(!open && w.resolution){
     h+='<div class="panel"><div class="eyebrow">Resolution</div><div style="font-size:14px;white-space:pre-wrap;">'+esc(w.resolution)+'</div>'+
        '<div class="dim" style="margin-top:6px;">'+(w.hours?w.hours+' hr':'')+(w.cost_avoided?' · $'+Math.round(w.cost_avoided).toLocaleString()+' avoided':'')+(w.job_id?' · logged to '+esc(w.apt)+' history':'')+'</div>'+sigBlock(w)+
-       (canWork()?'<button class="btn-2 full" style="margin-top:10px;" onclick="woSet({status:\'open\'})">Reopen</button>':'')+'</div>';
+       (canWork()?'<button class="btn-2 full" style="margin-top:10px;" onclick="woSet({status:\'open\'})">Reopen</button>':'')+(window.worBtn?worBtn():'')+'</div>';
+  }else if(window.worBtn&&canWork()){
+    h+='<div class="panel">'+worBtn()+'</div>';
   }
 
   // details
@@ -1519,6 +1522,7 @@ function showDemoBanner(){
 <script src="/club-extras-ui.js"></script>
 <script src="/iq-more-ui.js"></script>
 <script src="/alarm-ui.js"></script>
+<script src="/woreport-ui.js"></script>
 <script>document.querySelectorAll('.langBtn').forEach(function(b){b.textContent='🌐 '+((window.LANG_NAMES||{})[window.LANG]||'English');b.onclick=function(){langPicker();};});</script>
 </body>
 </html>
