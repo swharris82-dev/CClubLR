@@ -399,4 +399,61 @@ window.reportsExtras=(orig=>async function(){
   return r;
 })(window.reportsExtras);
 
+
+/* ================= Work > Events: week view of planned work ================= */
+let WK_START=null, WK=null;
+const WK_LABEL={pm:'PM',wo:'Work order',vendor:'Vendor',kitchen:'Kitchen',lifesafety:'Life safety'};
+function wkDay(d){ try{ return new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}); }catch(e){ return d; } }
+function wkShift(n){ const base=WK_START||(WK&&WK.start); if(!base) return; WK_START=new Date(Date.parse(base+'T12:00:00Z')+n*86400000).toISOString().slice(0,10); wkLoad(); }
+window.wkShift=wkShift;
+window.wkToday=function(){ WK_START=null; wkLoad(); };
+window.wkGo=function(t,id){
+  if(t==='wo') return openWo(id);
+  if(t==='pm'){ WORKVIEW='pm'; return showTab('work'); }
+  if(t==='kitchen') return showTab('kitchen');
+  if(t==='lifesafety') return showTab('lifesafety');
+  showTab('vendors');
+};
+function wkHtml(){
+  if(!WK) return '<div class="eyebrow">Week of planned work</div><div class="dim"><span class="spin"></span></div>';
+  let h='<div class="eyebrow">Week of planned work</div>'+
+    '<div class="acts" style="margin:4px 0 8px"><button class="btn-2" onclick="wkShift(-7)">Last week</button><button class="btn-2" onclick="wkToday()">This week</button><button class="btn-2" onclick="wkShift(7)">Next week</button>'+
+    (isMgr()?'<button class="btn-2" onclick="wkFeed()">Add to my calendar</button>':'')+'</div><div id="wkFeedBox"></div>';
+  WK.days.forEach(d=>{
+    const late=d.items.filter(x=>x.late).length, clash=d.items.filter(x=>x.clash).length;
+    h+='<div style="border-top:1px solid var(--edge);padding:8px 0'+(d.today?';background:var(--raised);border-radius:10px;padding-left:8px;padding-right:8px':'')+'">'+
+      '<div style="display:flex;justify-content:space-between;gap:8px"><b>'+e2(wkDay(d.date))+(d.today?' · today':'')+'</b><span class="dim" style="font-size:12px">'+
+      (d.items.length?d.items.length+' planned':'nothing planned')+(late?' · '+late+' late':'')+(clash?' · '+clash+' during an event':'')+'</span></div>';
+    d.events.forEach(ev=>h+='<div style="font-size:13px;margin-top:4px"><span class="tag">'+e2(ev.kind||'Event')+'</span> '+e2(ev.title)+(ev.start_time?' · '+e2(ev.start_time):'')+(ev.buildings?' · '+e2(ev.buildings):'')+(ev.no_work?' <span style="color:var(--rose)">no work</span>':'')+'</div>');
+    d.items.forEach(x=>h+='<div style="font-size:13px;margin-top:4px;cursor:pointer" onclick="wkGo(\''+x.type+'\','+x.id+')"><span class="tag"'+(x.late||x.clash?' style="color:var(--rose)"':'')+'>'+e2(WK_LABEL[x.type]||x.type)+'</span> '+e2(x.title)+
+      ([x.apt,x.building].filter(Boolean).length?' <span class="dim">· '+e2([x.apt,x.building].filter(Boolean).join(', '))+'</span>':'')+
+      (x.assigned_to?' <span class="dim">· '+e2(x.assigned_to)+'</span>':'')+(x.late?' <b style="color:var(--rose)">late, was due '+e2(x.date)+'</b>':'')+(x.clash?' <b style="color:var(--rose)">during an event</b>':'')+'</div>');
+    if(d.items.length&&d.windows.length) h+='<div class="dim" style="font-size:12px;margin-top:4px">'+d.windows.map(w=>e2(w.text)).join(' · ')+'</div>';
+    h+='</div>';
+  });
+  return h;
+}
+async function wkLoad(){
+  const p=$('wkPanel'); if(!p) return;
+  try{ WK=await api('/plan-week'+(WK_START?'?start='+WK_START:'')); WK_START=WK.start; }catch(e){ p.innerHTML='<div class="eyebrow">Week of planned work</div><div class="dim">'+e2(e.message)+'</div>'; return; }
+  p.innerHTML=wkHtml();
+}
+window.wkFeed=async function(reset){
+  const b=$('wkFeedBox'); if(!b) return;
+  try{
+    const r=await api('/plan-week/feed',reset?{method:'POST'}:undefined);
+    b.innerHTML='<div class="mid" style="font-size:13px;margin-bottom:8px;line-height:1.6">Copy this link into Google Calendar (Other calendars, From URL), Outlook (Add calendar, Subscribe from web) or your phone\'s calendar. PM, work orders with a due date, vendor visits and kitchen and life safety checks show up and refresh on their own. Anyone with the link can see the list, so share it only with staff.</div>'+
+      '<input readonly value="'+e2(r.url)+'" onclick="this.select()" style="width:100%">'+
+      '<div class="acts" style="margin-top:6px"><button class="btn-2" onclick="navigator.clipboard&&navigator.clipboard.writeText(\''+e2(r.url).replace(/'/g,"\\'")+'\').then(()=>toast(\'Link copied\'))">Copy link</button><button class="btn-2" onclick="if(confirm(\'Make a new link? The old one stops working for everyone using it.\')) wkFeed(true)">Make a new link</button></div>';
+  }catch(e){ b.innerHTML='<div class="dim">'+e2(e.message)+'</div>'; }
+};
+if(typeof window.drawEvents==='function') window.drawEvents=(orig=>function(){
+  const r=orig.apply(this,arguments);
+  try{
+    const pane=$('evPane');
+    if(pane&&ME&&ME.role!=='staff'){ const p=document.createElement('div'); p.className='panel'; p.id='wkPanel'; p.innerHTML=wkHtml(); pane.insertBefore(p,pane.firstChild); wkLoad(); }
+  }catch(e){}
+  return r;
+})(window.drawEvents);
+
 })();

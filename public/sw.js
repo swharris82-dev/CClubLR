@@ -1,7 +1,7 @@
 /* Clubhouse IQ service worker: keeps the app and the last-loaded data on the
    phone so it opens and reads in mechanical rooms with no signal. Writes are
    queued by the page itself (see round2-ui.js) and sent when back online. */
-const SHELL = 'ciq-shell-v40';
+const SHELL = 'ciq-shell-v41';
 const DATA = 'ciq-data-v1';
 const SHELL_FILES = ['/', '/index.html', '/app.css', '/live-ui.js', '/ops-ui.js', '/round2-ui.js', '/map3d.js', '/pm-ui.js', '/ls-ui.js', '/plant-ui.js', '/plant-sum.js', '/plant-map.js', '/ahu-ui.js', '/equip-ui.js', '/dat-ui.js', '/splash.js', '/plant-x.js', '/plant-boxes.js', '/plant-fx.js', '/ctl-ui.js', '/floors-ui.js', '/hvac3d.js', '/vendor/three.min.js', '/boilers-ui.js', '/raypak-ui.js', '/pt-trend.js', '/eqdx.js', '/motion.js', '/filters-ui.js', '/nav2.js', '/club-extras-ui.js', '/iq-more-ui.js', '/alarm-ui.js', '/es.js', '/i18n.js', '/vendor/jsQR.js', '/crest.png', '/request.html'];
 
@@ -23,7 +23,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (url.origin !== location.origin) return;
-  if (url.pathname.startsWith('/ack/') || url.pathname.startsWith('/manual-files/')) return;
+  if (url.pathname.startsWith('/ack/') || url.pathname.startsWith('/manual-files/') || url.pathname.startsWith('/cal/')) return;
   // Public request page and anything else not the app API: network first.
   const isApi = url.pathname.startsWith('/api/');
   if (isApi && url.pathname.startsWith('/api/public/')) return;
