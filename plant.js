@@ -416,6 +416,30 @@ function mount(app, auth) {
   // offset=H returns the same window H hours earlier, with its timestamps
   // moved forward H hours so it lines up under the current window
   // (yesterday under today, last week under this week).
+  /* Fan coil and zone readings (12/22): their own rows count from when the
+     reading started coming from its current BAS point. Before that, and for a
+     reading that is new, the trend shows that point's own history (every
+     point on every controller is kept 14 days, on change and at least hourly). */
+  const firstRow = db.prepare('SELECT MIN(ts) t FROM plant_readings WHERE key=? AND ts>=? AND ts<=?');
+  function roleTrend(q, k, since, until, bucket) {
+    const m = k.match(/^((fcu|zone)\.(\d+))\.(\w+)$/);
+    if (!m) return q.all(k, since, until);
+    let src = bas.roleSrc(k);
+    if (!src) {
+      const e = bas.allEquip().find(x => x.id === m[1]);
+      const r = e ? bas.mapEquip(e, bas.pointsByDev([e.dev]), bas.overridesAll())[m[4]] : null;
+      src = r ? { dev: r.dev, obj: r.obj, since: '' } : null;
+    }
+    const from = src && src.since && src.since > since ? src.since : since;
+    const own = from < until ? q.all(k, from, until) : [];
+    if (!src) return own;
+    const first = (firstRow.get(k, from, until) || {}).t || until;
+    if (first <= since) return own;
+    // the point's own history fills the buckets before the reading's first row
+    const fb = Math.floor(Date.parse(first) / 1000 / bucket) * bucket;
+    const pt = q.all(bas.ptKey(src.dev, src.obj), since, first).filter(r => r.b < fb);
+    return pt.concat(own);
+  }
   app.get('/api/plant/trend', auth, (req, res) => {
     if (req.user.role === 'staff') return res.status(403).json({ error: 'Not available for department staff' });
     const hours = Math.min(Math.max(parseInt(req.query.hours, 10) || 4, 1), 2160);
@@ -432,7 +456,7 @@ function mount(app, auth) {
       // Calculated zone discharge air (no sensor): built from the zone damper and the air handler decks.
       const cm = k.match(/^zone\.(\d+)\.sat_calc$/);
       out[k] = cm ? bas.satCalcSeries(+cm[1], since, until, bucket).map(([t, v]) => [t + offset * 3600e3, v])
-        : q.all(k, since, until).map(r => [r.b * 1000 + offset * 3600e3, Math.round(r.v * 10) / 10]);
+        : roleTrend(q, k, since, until, bucket).map(r => [r.b * 1000 + offset * 3600e3, Math.round(r.v * 10) / 10]);
     }
     res.json({ hours, offset, bucket, series: out });
   });

@@ -872,10 +872,11 @@ function buildFcu(v,s0,big){
     const chw=num(x.chw_vlv), hw=num(x.hw_vlv);
     cc.set(.08+clamp((chw||0)/100,0,1)*.9); hc.set(.08+clamp((hw||0)/100,0,1)*.9); hc.g.visible=true;
     valves.forEach((q,i)=>{ const p=i?hw:chw, kk=p==null?0:clamp(p/100,0,1); q.vv.set(p||0); q.vv.led.set(i?0xff8a3d:0x5fb4ff,kk>.03); q.fl.on=kk>.03; q.fl.speed=.1+kk*2.8;
-      const sc=tcol(i?150:42,tmp); q.sup.set(sc,kk>.03); q.ret.set(sc,kk>.03); q.fl.color=(a,b,c2,c)=>tcol(i?(a?135:150):(a?52:42),c); });
+      const sc=tcol(i?(num(x.hwst)!=null?num(x.hwst):150):(num(x.chwst)!=null?num(x.chwst):42),tmp); q.sup.set(sc,kk>.03); q.ret.set(sc,kk>.03); q.fl.color=(a,b,c2,c)=>tcol(i?(a?135:150):(a?52:42),c); });
     v.setLabel(lab,'Supply<b>'+f1(num(x.sat))+'°</b>','sm '+(x.sat!=null&&x.space!=null&&x.sat<x.space?'cold':'hot'));
-    v.setLabel(lr,'Room<b>'+f1(num(x.space))+'°</b>'+(x.space_sp!=null?'SP '+f1(num(x.space_sp))+'°':''),'sm');
-    v.setLabel(lv,'CHW '+f0(chw)+'% · HW '+f0(hw)+'%<b>'+(on?'FAN ON':'FAN OFF')+'</b>','sm '+(on?'ok':'')); };
+    const hs=num(x.htg_sp), cs=num(x.clg_sp), hwt=num(x.hwst), cwt=num(x.chwst);
+    v.setLabel(lr,'Room<b>'+f1(num(x.space))+'°</b>'+(hs!=null&&cs!=null?'Heat '+f1(hs)+'° · Cool '+f1(cs)+'°':x.space_sp!=null?'SP '+f1(num(x.space_sp))+'°':''),'sm');
+    v.setLabel(lv,'CHW '+f0(chw)+'%'+(cwt!=null?' '+f0(cwt)+'°':'')+' · HW '+f0(hw)+'%'+(hwt!=null?' '+f0(hwt)+'°':'')+'<b>'+(on?'FAN ON':'FAN OFF')+'</b>','sm '+(on?'ok':'')); };
 }
 function buildEf(v,s0,big){
   const MT=mats(), root=v.root;

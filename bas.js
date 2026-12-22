@@ -63,6 +63,16 @@ CREATE TABLE IF NOT EXISTS bas_trendlogs (
   seen     TEXT,
   PRIMARY KEY (dev, log)
 );
+-- Which BAS point each equipment reading has been coming from, and since
+-- when (12/22). When a reading moves to another point (a better name match,
+-- or a manager's pick), its own trend rows before then came from the old
+-- point, so the trend shows the new point's own history for that stretch.
+CREATE TABLE IF NOT EXISTS bas_role_src (
+  key    TEXT PRIMARY KEY,
+  dev    INTEGER,
+  obj    TEXT,
+  since  TEXT DEFAULT ''
+);
 `);
 
 const iso = d => (d || new Date()).toISOString();
@@ -72,10 +82,17 @@ const STALE_MIN = 15;
 
 /* ---------------- roles by kind ---------------- */
 const ROLES = {
+  // Fan coils (12/22): the Alerton fan coil page shows an occupied setpoint
+  // with heating and cooling offsets, the heating and cooling setpoints in
+  // use, unoccupied setpoints, both valves, the water to the coils, fan
+  // status and speed, and discharge air. Listed in the order the sheet shows them.
   fcu: [
-    ['occ', 'Occupied', ''], ['fan_cmd', 'Fan command', ''], ['fan_status', 'Fan status', ''],
-    ['space_sp', 'Space setpoint', '°F'], ['space', 'Space temp', '°F'], ['sat', 'Supply air', '°F'],
-    ['chw_vlv', 'CHW valve', '%'], ['hw_vlv', 'HW valve', '%'], ['rh', 'Space humidity', '%']
+    ['occ', 'Occupied', ''], ['fan_cmd', 'Fan command', ''], ['fan_status', 'Fan status', ''], ['fan_speed', 'Fan speed', ''], ['dehum', 'Dehumidification', ''],
+    ['space', 'Space temp', '°F'], ['space_sp', 'Occupied setpoint', '°F'], ['htg_off', 'Heating offset', '°F'], ['clg_off', 'Cooling offset', '°F'], ['htg_sp', 'Heating setpoint', '°F'], ['clg_sp', 'Cooling setpoint', '°F'],
+    ['unocc_htg_sp', 'Unoccupied heating setpoint', '°F'], ['unocc_clg_sp', 'Unoccupied cooling setpoint', '°F'],
+    ['sat', 'Discharge air', '°F'], ['hw_vlv', 'HW valve', '%'], ['chw_vlv', 'CHW valve', '%'],
+    ['hwst', 'HW supply temp', '°F'], ['chwst', 'CHW supply temp', '°F'], ['ewt', 'Coil water temp', '°F'],
+    ['htg', 'Heating signal', '%'], ['clg', 'Cooling signal', '%'], ['rh', 'Space humidity', '%']
   ],
   ef: [['cmd', 'Fan command', ''], ['status', 'Fan status', ''], ['temp', 'Room temp', '°F']],
   ref: [['temp', 'Box temp', '°F'], ['sp', 'Setpoint', '°F']],
@@ -106,23 +123,63 @@ const SAT_RE = /\b(supply|discharge|disch|dis|leaving|lvg)[\s._-]*(air)?[\s._-]*
 const SAT_NOT = new RegExp(`${HOT_DECK.source}|${COLD_DECK.source}|water|\\bhw|\\bchw|mixed|\\bmat\\b|outside|outdoor|\\boat\\b|return|\\brat\\b|refrig|suction|press|static|\\bfan\\b|alarm|valve|vlv|damper|dmpr|flow|cfm|humid|\\brh\\b`, 'i');
 // Name patterns. Order matters: setpoints are claimed before the temps they resemble.
 const NOT_VALUE = /set\s*point|stpt|\bsp\b|offset|limit|alarm|\bhi\b|\blo\b|min|max|delay|reset|deadband|runtime|run time|hours/i;
+/* Fan coil and zone names (12/22). Patterns can be a list tried in order
+   (the most specific name first), `prefer` lists object types best first
+   (a sensor AI before a value AV, a valve AO before an AV), and `range` is
+   what an auto-matched point has to read to be believed, so a limit, an
+   offset or a dehumidification setting that only shares words with a
+   reading is passed over. A manager's pick on the sheet is never second-guessed. */
+const SPW = '(set\\s*point|stpt|\\bsp\\b|setpt|\\bspt\\b)';
+const SP_JUNK = /unocc|un-occ|\bunoc|night|setback|limit|offset|alarm|attained|bias|demand|deadband|dead band|differential|diff\b|dehum|reset|stage|override|delay|timer|after\s*hours|\bhi\b|\blo\b|high|low|min(imum)?\b|max(imum)?\b|humid|\brh\b|supply|discharge|\bsat\b|\bdat\b|\bsa\b|\bda\b|deck|water|valve|vlv|economi|\bco2\b|pressure|signal/i;
+const HTG = '(htg|heat(ing)?|warm)', CLG = '(clg|cool(ing)?)';
+const spPat = w => [
+  new RegExp(`(active|actual|current|eff(ective)?|present|working)\\s*${w}\\s*${SPW}|${w}\\s*${SPW}\\s*\\(?(active|actual|current|eff(ective)?|in use)`, 'i'),
+  new RegExp(`^\\s*occ(upied)?\\s*${w}\\s*${SPW}\\s*$`, 'i'),
+  new RegExp(`^\\s*${w}\\s*${SPW}\\s*$`, 'i'),
+  new RegExp(`${w}\\s*${SPW}|${SPW}\\s*${w}`, 'i')];
+const unoccPat = w => [new RegExp(`(unocc(upied)?|un-occ|\\bunoc|night|setback|nsb).*${w}.*${SPW}|${w}.*${SPW}.*(unocc|night|setback)|(unocc(upied)?|night|setback).*${SPW}.*${w}`, 'i')];
+const UNOCC_JUNK = /limit|offset|alarm|attained|bias|differential|dehum|\bhi\b|\blo\b|high|low|min(imum)?\b|max(imum)?\b/i;
+const VLV_JUNK = /status|feedback|\bfb\b|alarm|request|\breq\b|max(imum)?\b|min(imum)?\b|limit|stroke|time|dehum|override|\bman(ual)?\b|enable|position limit|end switch/i;
+const WATER_JUNK = /set\s*point|stpt|\bsp\b|limit|alarm|offset|valve|vlv|return|\bhwr\b|\bchwr\b|dhw|domestic|differential|reset|delta|\bdt\b/i;
 const PAT = {
-  occ: { re: /\bocc(upied|upancy)?\b|command mode|system mode/i, types: ['BV', 'BI', 'MSV'], not: /set\s*point|stpt|offset|\bsp\b/i },
-  fan_cmd: { re: /fan.*(cmd|command|start|enable|s\/s)|\bsf\b.*(cmd|c\/s)/i, types: ['BO', 'BV'] },
-  fan_status: { re: /fan.*(status|sts|proof|proven)|\bsf\b.*(sts|status)/i, types: ['BI', 'BV'] },
+  occ: { re: [/^\s*(occ(upied)?|occupancy)\s*(status|state|mode)?\s*$/i, /\bocc(upied|upancy)?\b|command mode|system mode|occ(upancy)? mode/i], types: ['BV', 'BI', 'MSV'], prefer: ['BI', 'BV', 'MSV'],
+    not: /set\s*point|stpt|offset|\bsp\b|override|bypass|after\s*hours|timer|time\b|alarm|limit|enable|sensor|button|\bpb\b|unocc/i },
+  fan_cmd: { re: /fan.*(cmd|command|start|enable|s\/s)|\bsf\b.*(cmd|c\/s)/i, types: ['BO', 'BV'], prefer: ['BO', 'BV'], not: /speed|alarm|delay|fail|override|enable.*(in-?room|wall|occupant)/i },
+  fan_status: { re: /fan.*(status|sts|proof|proven)|\bsf\b.*(sts|status)/i, types: ['BI', 'BV'], prefer: ['BI', 'BV'], not: /alarm|fail|delay|speed/i },
+  fan_speed: { re: [/fan\s*speed\s*(cmd|command|output|out\b|signal|%|level|select(ion)?)?\s*$/i, /fan\s*speed|speed\s*(cmd|command|output|signal)|\bfan\s*(%|output|signal)/i], types: ['AO', 'MSV', 'MSO', 'AV'], prefer: ['AO', 'MSO', 'MSV', 'AV'],
+    not: /control|enable|allow|limit|min(imum)?\b|max(imum)?\b|alarm|occupant|in-?room|wall|setting|delay|time/i },
+  // Running in dehumidification: both valves open at once (cool to wring out water, reheat with HW).
+  dehum: { re: [/^\s*(running in )?dehum(idif(y|ication|ying))?\s*(mode|status|active|on)?\s*$/i, /dehum(idif(y|ication|ying))?/i], types: ['BV', 'BI', 'BO'], prefer: ['BI', 'BV', 'BO'],
+    not: /enable|allow|available|set\s*point|stpt|\bsp\b|limit|offset|max(imum)?\b|min(imum)?\b|alarm|lockout|delay/i },
   cmd: { re: /(cmd|command|start|enable|s\/s)/i, types: ['BO', 'BV'] },
   status: { re: /(status|sts|proof|proven)/i, types: ['BI', 'BV'] },
-  space_sp: { re: /(space|zone|room|occ|eff|active).*(set\s*point|stpt|\bsp\b)|^(set\s*point|stpt)$/i, types: ['AV'] },
+  htg_sp: { re: spPat(HTG), types: ['AV', 'AI'], prefer: ['AV', 'AI'], not: SP_JUNK, range: [45, 95] },
+  clg_sp: { re: spPat(CLG), types: ['AV', 'AI'], prefer: ['AV', 'AI'], not: SP_JUNK, range: [45, 95] },
+  unocc_htg_sp: { re: unoccPat(HTG), types: ['AV'], not: UNOCC_JUNK, range: [40, 95] },
+  unocc_clg_sp: { re: unoccPat(CLG), types: ['AV'], not: UNOCC_JUNK, range: [55, 100] },
+  // The occupied (base) setpoint. Not an unoccupied, heating, cooling, limit or offset point.
+  space_sp: { re: [/^\s*(occ(upied)?|space|zone|zn|room)\s*(temp(erature)?\s*)?(set\s*point|stpt|sp|setpt)\s*$/i, /\b(occ(upied)?|space|zone|zn|room|eff(ective)?|active)\b.*(set\s*point|stpt|\bsp\b|setpt)/i, /^\s*(set\s*point|stpt|setpt)\s*$/i],
+    types: ['AV'], not: new RegExp(`${SP_JUNK.source}|${HTG}|${CLG}`, 'i'), range: [50, 90] },
   sp: { re: /set\s*point|stpt|\bsp\b/i, types: ['AV'] },
-  space: { re: /space\s*t|zone\s*t|room\s*t|\bspace\b|\bznt\b|wall sensor/i, types: ['AI', 'AV'], value: true },
-  sat: { re: SAT_RE, types: ['AI', 'AV'], value: true, not: SAT_NOT },
+  // Alerton fan coils: heating setpoint = occupied setpoint - heating offset, cooling = + cooling offset.
+  htg_off: { re: /^\s*(htg|heat(ing)?)\s*(set\s*point\s*|stpt\s*|sp\s*)?offset\s*$/i, types: ['AV'], range: [0, 10] },
+  clg_off: { re: /^\s*(clg|cool(ing)?)\s*(set\s*point\s*|stpt\s*|sp\s*)?offset\s*$/i, types: ['AV'], range: [0, 10] },
+  space: { re: [/^\s*(space|zone|room)\s*(air\s*)?temp(erature)?\s*$/i, /space\s*t|zone\s*t|room\s*t|\bspace\b|\bznt\b|wall sensor/i], types: ['AI', 'AV'], prefer: ['AI', 'AV'], value: true,
+    not: /outside|outdoor|supply|discharge|water|pipe|unocc|bias|attained|humid|\brh\b|co2|signal|control|demand/i },
+  sat: { re: SAT_RE, types: ['AI', 'AV'], prefer: ['AI', 'AV'], value: true, not: SAT_NOT },
   temp: { re: /temp|freezer|cooler|\bbox\b/i, types: ['AI', 'AV'], value: true },
-  chw_vlv: { re: /(chw|chilled|cool(ing)?|clg).*(valve|vlv)/i, types: ['AO', 'AV'] },
-  hw_vlv: { re: /(hw|hot water|heat(ing)?|htg|reheat).*(valve|vlv)/i, types: ['AO', 'AV'] },
-  rh: { re: /humid|\brh\b/i, types: ['AI', 'AV'], value: true },
+  // Valve outputs: the AO that drives the actuator first; an AV only when there is no AO.
+  chw_vlv: { re: [/(chw|\bcw\b|chilled|cool(ing)?|clg).*(valve|vlv)/i, /^\s*(clg|cool(ing)?)\s*(output|out|cmd|command|signal|%)\s*$/i], types: ['AO', 'AV'], prefer: ['AO', 'AV'], not: VLV_JUNK, range: [-1, 101] },
+  hw_vlv: { re: [/(hw|hot water|heat(ing)?|htg|reheat).*(valve|vlv)/i, /^\s*(htg|heat(ing)?)\s*(output|out|cmd|command|signal|%)\s*$/i], types: ['AO', 'AV'], prefer: ['AO', 'AV'], not: VLV_JUNK, range: [-1, 101] },
+  // Water to the coils, when the fan coil controller carries a pipe sensor or the plant value.
+  hwst: { re: [/^\s*(hot water|hw|hhw)\s*(temp(erature)?)?\s*$/i, /\b(hw|hot water|heating water|htg water|hhw)\s*(supply|sup|entering|ent|in(let)?)\s*(water\s*)?(temp|t\b|tmp)?/i, /\bhwst?\b|\bhhws\b|\b(hw|hot water)\s*temp/i], types: ['AI', 'AV'], prefer: ['AI', 'AV'], not: new RegExp(`${WATER_JUNK.source}|chw|chill|cool|clg|cond`, 'i'), range: [50, 220] },
+  chwst: { re: [/^\s*(chilled water|chw|cw)\s*(temp(erature)?)?\s*$/i, /\b(chw|chilled water|cooling water|clg water)\s*(supply|sup|entering|ent|in(let)?)\s*(water\s*)?(temp|t\b|tmp)?/i, /\bchwst?\b|\b(chw|chilled water)\s*temp/i], types: ['AI', 'AV'], prefer: ['AI', 'AV'], not: new RegExp(`${WATER_JUNK.source}|cond|tower`, 'i'), range: [25, 95] },
+  // Two-pipe units: one changeover or pipe sensor on the coil.
+  ewt: { re: /pipe\s*temp|changeover\s*(temp|sensor)?|entering\s*water|\bewt\b|coil\s*water|supply\s*water\s*temp|water\s*temp/i, types: ['AI', 'AV'], prefer: ['AI', 'AV'], not: WATER_JUNK, range: [25, 220] },
+  rh: { re: /humid|\brh\b/i, types: ['AI', 'AV'], prefer: ['AI', 'AV'], value: true, not: /set\s*point|stpt|\bsp\b|limit|offset|restore|alarm|high|low|display|dehum/i },
   damper: { re: /damper|dmpr/i, types: ['AO', 'AV'], not: /min(imum)?\b|max(imum)?\b|vent|set\s*point|stpt|\bsp\b|limit|feedback|\bfb\b|alarm|desired/i },
-  htg: { re: /(heat(ing)?|htg).*(signal|demand|%)/i, types: ['AV'] },
-  clg: { re: /(cool(ing)?|clg).*(signal|demand|%)/i, types: ['AV'] },
+  htg: { re: /(heat(ing)?|htg).*(signal|demand|%|loop|pid|output)/i, types: ['AV'], not: /valve|vlv|alarm|limit|max|min|attained|offset|stage/i, range: [-1, 101] },
+  clg: { re: /(cool(ing)?|clg).*(signal|demand|%|loop|pid|output)/i, types: ['AV'], not: /valve|vlv|alarm|limit|max|min|attained|offset|stage/i, range: [-1, 101] },
   // heating plant (names must not say DHW/domestic/tank; equipment filter handles that)
   hws: { re: /(hw|hot water|heating water|blr|boiler)\s*(sys(tem)?\s*)?(supply|sup|hws)|\bhws\b|supply water t/i, types: ['AI', 'AV'], value: true },
   hwr: { re: /(hw|hot water|heating water|blr|boiler)\s*(sys(tem)?\s*)?(return|ret|hwr)|\bhwr\b|return water t/i, types: ['AI', 'AV'], value: true },
@@ -291,10 +348,27 @@ function mapEquip(e, ptsByDev, overrides) {
   for (const role of roles) {
     if (m[role]) continue;
     const pat = PAT[role]; if (!pat) continue;
-    const hit = cands.find(p => !used.has(p.dev + ':' + p.obj) && pat.types.includes(p.obj.split(' ')[0]) && pat.re.test(p.name) && !(pat.not && pat.not.test(p.name)) && !(pat.value && NOT_VALUE.test(p.name)));
+    const hit = pickPoint(pat, cands, used);
     if (hit) { m[role] = { dev: hit.dev, obj: hit.obj, auto: true }; used.add(hit.dev + ':' + hit.obj); }
   }
   return m;
+}
+/* One role's point among the candidates: each name pattern in turn (most
+   specific first), and within it the preferred object types first. A point
+   whose value is outside the role's believable range is passed over. */
+function pickPoint(pat, cands, used) {
+  const res = Array.isArray(pat.re) ? pat.re : [pat.re];
+  const order = pat.prefer || [null];
+  const inRange = p => !pat.range || p.value == null || (p.value >= pat.range[0] && p.value <= pat.range[1]);
+  for (const re of res) for (const ty of order) {
+    const hit = cands.find(p => {
+      const t = p.obj.split(' ')[0];
+      return !used.has(p.dev + ':' + p.obj) && pat.types.includes(t) && (ty == null || t === ty) && re.test(p.name || '') &&
+        !(pat.not && pat.not.test(p.name || '')) && !(pat.value && NOT_VALUE.test(p.name || '')) && inRange(p);
+    });
+    if (hit) return hit;
+  }
+  return null;
 }
 function mapAhu(dev, pts) {
   const m = {}, used = new Set();
@@ -388,6 +462,69 @@ const RPK_DEVS = [202001, 201110];
 const rpkKey = (dev, obj) => `rpk.${dev}.${String(obj).replace(/\s+/g, '_')}`;
 const ptKey = (dev, obj) => `pt.${dev}.${String(obj).replace(/\s+/g, '_')}`;
 const PT_LAST = new Map();
+const ROLE_SRC = new Map();
+let roleSrcLoaded = false;
+function roleSrc(key) {
+  if (!roleSrcLoaded) { roleSrcLoaded = true; for (const r of db.prepare('SELECT * FROM bas_role_src').all()) ROLE_SRC.set(r.key, r); }
+  return ROLE_SRC.get(key) || null;
+}
+// Called before a reading's new row is written. On the first sight of a key,
+// its history is kept when the newest stored value matches the point now
+// mapped (same point as before); otherwise its history starts now.
+/* The name matching used for fan coils and zones before 12/22, kept only to
+   tell which readings move to another point with the new matching. */
+const LEGACY = {
+  roles: { fcu: ['occ', 'fan_cmd', 'fan_status', 'space_sp', 'space', 'sat', 'chw_vlv', 'hw_vlv', 'rh'], zone: ['occ', 'space_sp', 'space', 'sat', 'damper', 'htg', 'clg'] },
+  pat: {
+    occ: { re: /\bocc(upied|upancy)?\b|command mode|system mode/i, types: ['BV', 'BI', 'MSV'], not: /set\s*point|stpt|offset|\bsp\b/i },
+    fan_cmd: { re: /fan.*(cmd|command|start|enable|s\/s)|\bsf\b.*(cmd|c\/s)/i, types: ['BO', 'BV'] },
+    fan_status: { re: /fan.*(status|sts|proof|proven)|\bsf\b.*(sts|status)/i, types: ['BI', 'BV'] },
+    space_sp: { re: /(space|zone|room|occ|eff|active).*(set\s*point|stpt|\bsp\b)|^(set\s*point|stpt)$/i, types: ['AV'] },
+    space: { re: /space\s*t|zone\s*t|room\s*t|\bspace\b|\bznt\b|wall sensor/i, types: ['AI', 'AV'], value: true },
+    sat: { re: SAT_RE, types: ['AI', 'AV'], value: true, not: SAT_NOT },
+    chw_vlv: { re: /(chw|chilled|cool(ing)?|clg).*(valve|vlv)/i, types: ['AO', 'AV'] },
+    hw_vlv: { re: /(hw|hot water|heat(ing)?|htg|reheat).*(valve|vlv)/i, types: ['AO', 'AV'] },
+    rh: { re: /humid|\brh\b/i, types: ['AI', 'AV'], value: true },
+    damper: { re: /damper|dmpr/i, types: ['AO', 'AV'], not: /min(imum)?\b|max(imum)?\b|vent|set\s*point|stpt|\bsp\b|limit|feedback|\bfb\b|alarm|desired/i },
+    htg: { re: /(heat(ing)?|htg).*(signal|demand|%)/i, types: ['AV'] },
+    clg: { re: /(cool(ing)?|clg).*(signal|demand|%)/i, types: ['AV'] }
+  }
+};
+let LEGACY_CACHE = null;
+// undefined: the reading did not exist before 12/22; null: it had no point.
+function legacyPick(key) {
+  const m = key.match(/^((fcu|zone)\.\d+)\.(\w+)$/); if (!m) return undefined;
+  const roles = LEGACY.roles[m[2]]; if (!roles.includes(m[3])) return undefined;
+  if (!LEGACY_CACHE || Date.now() - LEGACY_CACHE.t > 60e3) LEGACY_CACHE = { t: Date.now(), map: {} };
+  if (!(m[1] in LEGACY_CACHE.map)) {
+    const e = EQUIP.find(x => x.id === m[1]); const out = {};
+    if (e) {
+      const ov = overridesAll()[e.id] || {}, pts = (pointsByDev([e.dev])[e.dev] || []).map(p => Object.assign({ dev: e.dev }, p)), used = new Set();
+      for (const r of roles) if (ov[r]) { out[r] = ov[r]; used.add(ov[r].dev + ':' + ov[r].obj); }
+      for (const r of roles) {
+        if (out[r]) continue; const pat = LEGACY.pat[r];
+        const hit = pts.find(p => !used.has(p.dev + ':' + p.obj) && pat.types.includes(p.obj.split(' ')[0]) && pat.re.test(p.name) && !(pat.not && pat.not.test(p.name)) && !(pat.value && NOT_VALUE.test(p.name)));
+        if (hit) { out[r] = { dev: hit.dev, obj: hit.obj }; used.add(hit.dev + ':' + hit.obj); }
+      }
+    }
+    LEGACY_CACHE.map[m[1]] = out;
+  }
+  return LEGACY_CACHE.map[m[1]][m[3]] || null;
+}
+function noteSrc(key, ref) {
+  const s = roleSrc(key);
+  if (s && s.dev === ref.dev && s.obj === ref.obj) return;
+  let since = iso();
+  if (!s) {
+    // First sight since 12/22: the history is the point's own when the
+    // matching used before 12/22 picked the same point.
+    const was = legacyPick(key);
+    if (was === undefined || (was && was.dev === ref.dev && was.obj === ref.obj)) since = '';
+  }
+  const r = { key, dev: ref.dev, obj: ref.obj, since };
+  db.prepare(`INSERT INTO bas_role_src (key, dev, obj, since) VALUES (?,?,?,?) ON CONFLICT(key) DO UPDATE SET dev=excluded.dev, obj=excluded.obj, since=excluded.since`).run(key, ref.dev, ref.obj, since);
+  ROLE_SRC.set(key, r);
+}
 // Copy mapped values into plant_readings (trends + alarms).
 function writeReadings(touched) {
   if (!touched.size) return 0;
@@ -401,6 +538,7 @@ function writeReadings(touched) {
       for (const [role, ref] of Object.entries(m)) {
         if (!ref || !touched.has(ref.dev)) continue;
         const p = (byDev[ref.dev] || []).find(x => x.obj === ref.obj); if (!p || p.value == null) continue;
+        if (e.kind === 'fcu' || e.kind === 'zone') noteSrc(`${e.id}.${role}`, ref);
         ins.run(p.ts || iso(), `${e.id}.${role}`, p.value, null); n++;
       }
     }
@@ -564,13 +702,19 @@ function equipment(v) {
     const roles = ROLES[e.kind] || ROLES.other, x = {}; let ts = '';
     roles.forEach(([r]) => { const rd = v[`${e.id}.${r}`]; x[r] = rd ? num(rd.value) : null; if (rd && rd.ts > ts) ts = rd.ts; });
     // Discharge air: the unit's own sensor when one is mapped, else the calculated mix.
-    let sat_src = null, sat_ts = null;
+    let sat_src = null, sat_ts = null, sp_calc = false;
+    // Fan coils with no heating or cooling setpoint point of their own: worked
+    // out from the occupied setpoint and the offsets, as the controller does.
+    if (e.kind === 'fcu' && x.space_sp != null && (x.htg_sp == null || x.clg_sp == null)) {
+      if (x.htg_sp == null && x.htg_off != null) { x.htg_sp = Math.round((x.space_sp - x.htg_off) * 10) / 10; sp_calc = true; }
+      if (x.clg_sp == null && x.clg_off != null) { x.clg_sp = Math.round((x.space_sp + x.clg_off) * 10) / 10; sp_calc = true; }
+    }
     if (e.kind === 'fcu' || e.kind === 'zone') {
       const rd = v[`${e.id}.sat`];
       if (x.sat != null) { sat_src = 'sensor'; sat_ts = rd ? rd.ts : null; }
       else { const c = satCalc(e, v); if (c) { x.sat_calc = c.value; sat_src = 'calc'; sat_ts = c.ts; } }
     }
-    return { id: e.id, kind: e.kind, ahu: e.ahu || null, dev: e.dev != null ? e.dev : (e.devs ? e.devs[0] : null), devs: e.devs || null, tag: e.tag, name: e.name, building: e.building, verify: !!e.verify, discovered: !!e.discovered, hi: e.hi || null, values: x, ts: ts || null, sat_src, sat_ts };
+    return { id: e.id, kind: e.kind, ahu: e.ahu || null, dev: e.dev != null ? e.dev : (e.devs ? e.devs[0] : null), devs: e.devs || null, tag: e.tag, name: e.name, building: e.building, verify: !!e.verify, discovered: !!e.discovered, hi: e.hi || null, values: x, ts: ts || null, sat_src, sat_ts, sp_calc };
   });
 }
 /* Raypak short cycling. Prefer the VERSA's cycle counter (change over the last
@@ -600,9 +744,16 @@ function hits(v) {
     if (e.kind === 'fcu' || e.kind === 'zone') {
       if (x.fan_cmd === 1 && x.fan_status === 0) add('fan', 'critical', `${e.tag} fan commanded on but not running`, `${e.name}. Fan status off with the command on.`);
       if (sensorBad(x.space)) add('sensor', 'warn', `${e.tag} space sensor reads ${f1(x.space)}°F`, `${e.name}. A reading like this is a failed or open wall sensor, not the room.`);
-      else if (x.space != null && x.space_sp != null && Math.abs(x.space - x.space_sp) > 5 && x.occ !== 0)
-        add('temp', 'warn', `${e.tag} space ${Math.round(Math.abs(x.space - x.space_sp))}°F ${x.space > x.space_sp ? 'over' : 'under'} setpoint`, `${e.name}: ${f1(x.space)}°F against ${f1(x.space_sp)}°F.`);
-      if (x.chw_vlv >= 95 && x.sat != null && x.sat > 62 && x.fan_status !== 0) add('nocool', 'warn', `${e.tag} CHW valve wide open, supply ${f1(x.sat)}°F`, `${e.name}. The coil isn't cooling: check CHW flow, isolation valves, actuator, or an override holding the valve.`);
+      else if (x.space != null && x.occ !== 0) {
+        // Against the heating and cooling setpoints in use when the unit has them, else the one setpoint.
+        const band = x.htg_sp != null && x.clg_sp != null && x.htg_sp <= x.clg_sp ? [x.htg_sp, x.clg_sp, 4] : x.space_sp != null ? [x.space_sp, x.space_sp, 5] : null;
+        if (band && (x.space - band[1] > band[2] || band[0] - x.space > band[2])) {
+          const over = x.space > band[1], d = over ? x.space - band[1] : band[0] - x.space;
+          add('temp', 'warn', `${e.tag} space ${Math.round(d)}°F ${over ? 'over' : 'under'} setpoint`, `${e.name}: ${f1(x.space)}°F against ${band[0] === band[1] ? f1(band[0]) + '°F' : (over ? 'cooling setpoint ' + f1(band[1]) : 'heating setpoint ' + f1(band[0])) + '°F'}.`);
+        }
+      }
+      if (x.chw_vlv >= 95 && x.sat != null && x.sat > 62 && x.fan_status !== 0 && !(x.dehum >= 1) && !(x.hw_vlv > 20)) add('nocool', 'warn', `${e.tag} CHW valve wide open, supply ${f1(x.sat)}°F`, x.chwst != null && x.chwst > 60 ? `${e.name}. Chilled water reaching the unit is ${f1(x.chwst)}°F, so there is no cooling to give: check the chiller or PHX and the CHW pump.` : `${e.name}. The coil isn't cooling: check CHW flow, isolation valves, actuator, or an override holding the valve.`);
+      if (e.kind === 'fcu' && x.hw_vlv >= 95 && x.sat != null && x.sat < 75 && x.fan_status !== 0 && x.occ !== 0 && !(x.dehum >= 1) && !(x.chw_vlv > 20)) add('noheat', 'warn', `${e.tag} HW valve wide open, supply ${f1(x.sat)}°F`, x.hwst != null && x.hwst < 100 ? `${e.name}. Heating water reaching the unit is ${f1(x.hwst)}°F: check the boilers and the HW pump.` : `${e.name}. The coil isn't heating: check HW flow, isolation valves, the actuator, air in the coil, or an override holding the valve.`);
     }
     if (e.kind === 'hwplant' || e.kind === 'dhw') for (const n of [1, 2]) {
       if (x[`b${n}_alarm`] >= 1) add(`b${n}alarm`, 'warn', `${e.kind === 'dhw' ? 'DHW boiler' : 'Heating boiler B-'}${n} in alarm`, `${e.name}. Read the code on the boiler's own display before resetting it.`);
@@ -677,6 +828,38 @@ function mount(app, auth, { keyOk, evaluate, prune }) {
     let gw = null; try { gw = require('./controls').gatewayStatus ? require('./controls').gatewayStatus() : null; } catch (e) {}
     res.json({ ahus: out, gateway: gw });
   });
+  // Fan coil point check (12/22): for every fan coil, which reading came from
+  // which BAS point, which readings found none, readings whose value doesn't
+  // look right for what they are, and the unused points that look like a
+  // setpoint, temperature, valve or fan, so a wrong or blank reading can be
+  // fixed on the unit's sheet. Also flags a controller whose own name points
+  // to a different fan coil number.
+  app.get('/api/plant/fcu-audit', auth, (req, res) => {
+    if (!canSee(req)) return res.status(403).json({ error: 'Not available for department staff' });
+    const byDev = pointsByDev(), ov = overridesAll();
+    const LOOKS = /set\s*point|stpt|\bsp\b|temp|valve|vlv|fan|water|occ|mode|speed|humid|\brh\b|discharge|supply|output|signal|demand/i;
+    const ODD = { '°F': [30, 120], '%': [-1, 101] };
+    const out = allEquip().filter(e => e.kind === 'fcu').map(e => {
+      const m = mapEquip(e, byDev, ov), pts = byDev[e.dev] || [], roles = {}, odd = [];
+      for (const [k, label, u] of ROLES.fcu) {
+        const r = m[k]; if (!r) continue;
+        const p = pts.find(x => x.obj === r.obj) || (byDev[r.dev] || []).find(x => x.obj === r.obj);
+        roles[k] = { obj: r.obj, dev: r.dev, name: p ? p.name : '', value: p ? p.value : null, ts: p ? p.ts : null, manual: !!r.manual };
+        const lim = (PAT[k] && PAT[k].range) || ODD[u];
+        if (p && p.value != null && lim && k !== 'space' && (p.value < lim[0] || p.value > lim[1])) odd.push(k);
+        if (k === 'space' && p && p.value != null && (p.value < 10 || p.value > 120)) odd.push(k);
+      }
+      const used = new Set(Object.values(roles).map(r => r.dev + ':' + r.obj));
+      const dv = db.prepare('SELECT name, model, last_seen, points FROM bas_devices WHERE dev=?').get(e.dev) || null;
+      const n = (e.tag.match(/\d+/) || [])[0], dn = dv && dv.name ? (dv.name.match(/fcu[\s#-]*0?(\d+)/i) || [])[1] : null;
+      if (roles.htg_sp && roles.clg_sp && roles.htg_sp.value != null && roles.clg_sp.value != null && roles.htg_sp.value > roles.clg_sp.value) odd.push('htg_sp', 'clg_sp');
+      return { id: e.id, tag: e.tag, name: e.name, dev: e.dev, verify: !!e.verify, device: dv, points: pts.length,
+        name_mismatch: !!(n && dn && n !== dn), roles, odd: [...new Set(odd)],
+        missing: ROLES.fcu.map(r => r[0]).filter(k => !roles[k]),
+        unused: pts.filter(p => !used.has(e.dev + ':' + p.obj) && LOOKS.test(p.name || '')).map(p => ({ obj: p.obj, name: p.name, value: p.value, units: p.units })).slice(0, 60) };
+    });
+    res.json({ fcus: out, roles: ROLES.fcu });
+  });
   // Commons Raypak: every point on both of its controllers, unfiltered, with
   // the trend key for each and which point feeds each role.
   app.get('/api/plant/raypak', auth, (req, res) => {
@@ -728,4 +911,4 @@ function mount(app, auth, { keyOk, evaluate, prune }) {
   });
 }
 
-module.exports = { mount, satCalc, satCalcSeries, ingestHistory, trendlogSummary, equipment, hits, validKey, ROLES, EQUIP, ingest, hwMap, pointsByDev, allEquip, mapEquip, overridesAll, mapAhu, AHU_DEVS };
+module.exports = { mount, roleSrc, legacyPick, ptKey, pickPoint, PAT, satCalc, satCalcSeries, ingestHistory, trendlogSummary, equipment, hits, validKey, ROLES, EQUIP, ingest, hwMap, pointsByDev, allEquip, mapEquip, overridesAll, mapAhu, AHU_DEVS };

@@ -1660,5 +1660,11 @@ Object.assign(window.ES_DICT, {
 "Acknowledge": "Reconocer", "Show trend": "Ver tendencia", "Copy summary": "Copiar resumen", "Diagnosis": "Diagnóstico", "Readings": "Lecturas", "Point": "Punto",
 "At start": "Al inicio", "Now": "Ahora", "At clear": "Al despejar", "Low to high": "Mínimo a máximo", "What to check": "Qué revisar", "Earlier times": "Veces anteriores",
 "no data": "sin datos", "Repeat": "Repetida", "This alarm keeps coming back. Look for the cause before resetting it again.": "Esta alarma sigue regresando. Busque la causa antes de restablecerla otra vez.",
-"What you saw at the equipment (optional, helps the diagnosis)": "Lo que vio en el equipo (opcional, ayuda al diagnóstico)", "Diagnosing": "Diagnosticando", "Creating": "Creando"
+"What you saw at the equipment (optional, helps the diagnosis)": "Lo que vio en el equipo (opcional, ayuda al diagnóstico)", "Diagnosing": "Diagnosticando", "Creating": "Creando",
+// ---- 12/22 fan coil points
+"Occupied setpoint": "Punto de ajuste ocupado", "Heating setpoint": "Punto de ajuste de calefacción", "Cooling setpoint": "Punto de ajuste de enfriamiento",
+"Unoccupied heating setpoint": "Calefacción desocupado", "Unoccupied cooling setpoint": "Enfriamiento desocupado", "Discharge air": "Aire de descarga",
+"HW supply temp": "Temp. de agua caliente de suministro", "CHW supply temp": "Temp. de agua helada de suministro", "Coil water temp": "Temp. del agua del serpentín",
+"Heating signal": "Señal de calefacción", "Cooling signal": "Señal de enfriamiento", "Point check": "Revisión de puntos", "Fan coil point check": "Revisión de puntos de fan coils",
+"Valves and fan": "Válvulas y ventilador", "Water to the coils": "Agua a los serpentines", "Heat/cool set": "Calor/frío", "Discharge": "Descarga", "Dehumidification": "Deshumidificación", "Heating offset": "Desfase de calefacción", "Cooling offset": "Desfase de enfriamiento"
 });
