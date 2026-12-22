@@ -108,7 +108,7 @@ function ics() {
 }
 
 function feedUrl(req) {
-  const base = String(process.env.PUBLIC_URL || '').replace(/\/+$/, '') || `${req.protocol}://${req.get('host')}`;
+  const base = String(process.env.PUBLIC_URL || '').replace(/\/+$/, '') || `${String(req.get('x-forwarded-proto') || req.protocol).split(',')[0].trim()}://${req.get('host')}`;
   return `${base}/cal/${feedKey(false)}/planned-work.ics`;
 }
 
