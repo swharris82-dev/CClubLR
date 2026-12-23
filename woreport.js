@@ -16,7 +16,8 @@
  * After it is made, it can be printed or saved as a PDF, downloaded, or
  * emailed to Bruce, or to Wes and Katie (addresses kept in settings, a
  * manager can change them). Email uses the same SMTP settings as the rest of
- * the app (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM). Nothing is
+ * the app (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM). Alert emails
+ * elsewhere in the app stay off unless ALERT_EMAIL=on. Nothing is
  * sent unless someone presses a Send button.
  *
  * Only the choices are stored (wo_reports.opts_json); the report itself is
@@ -122,6 +123,15 @@ function getMailer() {
   const port = parseInt(process.env.SMTP_PORT || '465', 10);
   mailer = nodemailer.createTransport({ host: process.env.SMTP_HOST, port, secure: port === 465, auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } });
   return mailer;
+}
+// Plain words for the usual mail server answers.
+function mailError(e) {
+  const m = String(e && e.message || ''), code = e && (e.responseCode || e.code);
+  if (code === 535 || /535|Username and Password not accepted|BadCredentials|Invalid login/i.test(m))
+    return 'The mail server turned down the sign-in. Check SMTP_USER and SMTP_PASS on Render. For Gmail, SMTP_PASS must be an app password, not your normal password.';
+  if (/ETIMEDOUT|ECONNREFUSED|ENOTFOUND|ESOCKET|ECONNECTION/i.test(String(code) + m))
+    return 'The app could not reach the mail server. Check SMTP_HOST and SMTP_PORT on Render (Gmail: smtp.gmail.com and 465).';
+  return clip(m, 200);
 }
 function logSend(ref, to, subject, ok, error) {
   try {
@@ -727,10 +737,14 @@ function mount(app, auth) {
   app.post('/api/wo-reports/:rid/send', auth, async (req, res) => {
     const r = reportOr404(req, res); if (!r) return;
     const b = req.body || {};
-    const which = b.to === 'admin' ? 'admin' : b.to === 'bruce' ? 'bruce' : null;
+    const which = b.to === 'admin' ? 'admin' : b.to === 'bruce' ? 'bruce' : b.to === 'me' ? 'me' : null;
     if (!which) return res.status(400).json({ error: 'Pick who gets it' });
     if (!smtpReady()) return res.status(400).json({ error: 'Email is not set up on the server yet. Use Download or Print and attach it to an email yourself.', nosetup: true });
-    const to = parseAddrs(recipients()[which]).filter(Boolean);
+    // A test goes only to the person pressing the button.
+    const me = fullUser(req), test = which === 'me';
+    const myAddr = EMAIL_RE.test(me.email || '') ? me.email : (EMAIL_RE.test(sigFor(me).email || '') ? sigFor(me).email : '');
+    if (test && !myAddr) return res.status(400).json({ error: 'Your account has no email address to send a test to' });
+    const to = test ? [{ name: me.name || '', email: myAddr }] : parseAddrs(recipients()[which]).filter(Boolean);
     if (!to.length) return res.status(400).json({ error: 'No valid address saved for ' + TO_LABEL[which] });
     // Chart pictures come from the browser (email apps do not show SVG).
     const pngs = (Array.isArray(b.charts) ? b.charts : []).slice(0, 30).map(s => typeof s === 'string' && s.length < 1500000 && B64.test(s) ? s : null);
@@ -748,7 +762,7 @@ function mount(app, auth) {
       for (const p of db.prepare('SELECT id, kind, data FROM wo_photos WHERE wo_id=? ORDER BY id LIMIT 6').all(r.wo_id))
         attachments.push({ filename: `WO-${r.wo_id}-photo-${p.id}-${p.kind}.jpg`, content: Buffer.from(p.data, 'base64'), contentType: 'image/jpeg' });
     }
-    const subject = `${emailOut.T.title}: WO #${r.wo_id} ${clip(emailOut.w.title, 90)}`;
+    const subject = `${test ? 'TEST: ' : ''}${emailOut.T.title}: WO #${r.wo_id} ${clip(emailOut.w.title, 90)}`;
     const maker = r.maker || {};
     const reply = EMAIL_RE.test(maker.email || '') ? maker.email : (EMAIL_RE.test(sig.email || '') ? sig.email : null);
     const text = `${emailOut.T.title} for work order #${r.wo_id}: ${emailOut.w.title}\n\n${r.opts.summary || ''}\n\n${r.opts.ask ? TYPES[r.opts.type].ask + ': ' + r.opts.ask + '\n\n' : ''}The full report with trend charts is attached (${fname}).\n\n${sig.name}${sig.title ? '\n' + sig.title : ''}\n${clubName()}`;
@@ -756,18 +770,20 @@ function mount(app, auth) {
       const m = getMailer();
       await m.sendMail({
         from: process.env.MAIL_FROM || `${sig.name || 'Clubhouse IQ'} via Clubhouse IQ <${process.env.SMTP_USER}>`,
-        to: addrText(to), cc: reply && !to.some(a => a.email.toLowerCase() === reply.toLowerCase()) ? reply : undefined, replyTo: reply || undefined,
+        to: addrText(to), cc: !test && reply && !to.some(a => a.email.toLowerCase() === reply.toLowerCase()) ? reply : undefined, replyTo: reply || undefined,
         subject, html: emailOut.html, text, attachments
       });
       const sentTo = addrText(to);
-      db.prepare('UPDATE wo_reports SET sent_to=?, sent_at=?, send_error=NULL WHERE id=?').run(clip((r.sent_to ? r.sent_to + '; ' : '') + sentTo, 600), iso(), r.id);
-      db.prepare(`INSERT INTO wo_notes (wo_id, kind, body, by) VALUES (?, 'status', ?, ?)`).run(r.wo_id, `Emailed report #${r.id} to ${to.map(a => a.name || a.email).join(' and ')}.`, req.user.name || '');
+      if (!test) {
+        db.prepare('UPDATE wo_reports SET sent_to=?, sent_at=?, send_error=NULL WHERE id=?').run(clip((r.sent_to ? r.sent_to + '; ' : '') + sentTo, 600), iso(), r.id);
+        db.prepare(`INSERT INTO wo_notes (wo_id, kind, body, by) VALUES (?, 'status', ?, ?)`).run(r.wo_id, `Emailed report #${r.id} to ${to.map(a => a.name || a.email).join(' and ')}.`, req.user.name || '');
+      }
       logSend(r.id, sentTo, subject, true);
-      res.json({ ok: true, sent_to: sentTo, cc: reply || null });
+      res.json({ ok: true, test, sent_to: sentTo, cc: test ? null : reply || null });
     } catch (e) {
-      db.prepare('UPDATE wo_reports SET send_error=? WHERE id=?').run(clip(e.message, 300), r.id);
+      if (!test) db.prepare('UPDATE wo_reports SET send_error=? WHERE id=?').run(clip(e.message, 300), r.id);
       logSend(r.id, addrText(to), subject, false, e.message);
-      res.status(502).json({ error: 'The email did not go out: ' + clip(e.message, 200) });
+      res.status(502).json({ error: 'The email did not go out. ' + mailError(e) });
     }
   });
 

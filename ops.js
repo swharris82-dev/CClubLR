@@ -535,9 +535,16 @@ function logSend(kind, ref, channel, to, subject, ok, error) {
   db.prepare('INSERT INTO alert_log (kind, ref, channel, sent_to, subject, ok, error) VALUES (?,?,?,?,?,?,?)')
     .run(kind, String(ref || ''), channel, to, clip(subject, 200), ok ? 1 : 0, error ? clip(error, 300) : null);
 }
+// 12/23: the SMTP settings were added for work order reports. The automatic
+// alert emails (requests, assignments, alarms, morning brief, monthly report)
+// stay off until ALERT_EMAIL=on is set on the server too, so turning on email
+// for reports doesn't start mail to everyone with an account. The test alert
+// (to yourself, from Settings) always goes.
+const alertEmailOn = () => String(process.env.ALERT_EMAIL || '').toLowerCase() === 'on';
 async function sendEmail(to, subject, html, text, kind, ref) {
   const m = getMailer();
   if (!m || !to) return false;
+  if (kind !== 'test' && !alertEmailOn()) return false;
   try {
     await m.sendMail({ from: process.env.MAIL_FROM || `Clubhouse IQ <${process.env.SMTP_USER}>`, to, subject, html, text });
     logSend(kind, ref, 'email', to, subject, true);

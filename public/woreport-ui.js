@@ -209,7 +209,7 @@ function worView(){
      '<button class="btn" onclick="worSend(\'admin\')">Send to Wes and Katie</button></div>'+
      '<div class="dim" style="margin-top:6px">Bruce: '+esc(to.bruce)+'<br>Wes and Katie: '+esc(to.admin)+(WOR.can_edit_recipients?' · <a href="#" style="color:var(--ice)" onclick="event.preventDefault();worRecips()">Change</a>':'')+'</div>'+
      (WOR.email_ready?'<div class="dim" style="margin-top:4px">You get a copy, and replies come to you.</div>':'<div class="note n-warr" style="margin-top:8px;font-size:13px"><b>Email is not set up on the server yet</b>Until it is, use Download or Print, then attach the file to an email.</div>')+
-     '<div class="acts" style="margin-top:9px;flex-wrap:wrap"><button class="btn-2" onclick="worPrint()">Print or save PDF</button><button class="btn-2" onclick="worDownload()">Download</button><button class="btn-2" onclick="worBack()">Change the report</button></div>'+
+     '<div class="acts" style="margin-top:9px;flex-wrap:wrap">'+(WOR.email_ready?'<button class="btn-2" onclick="worSend(\'me\')">Send a test to me</button>':'')+'<button class="btn-2" onclick="worPrint()">Print or save PDF</button><button class="btn-2" onclick="worDownload()">Download</button><button class="btn-2" onclick="worBack()">Change the report</button></div>'+
      '<div id="worSendMsg" style="margin-top:8px;font-size:14px"></div></div>';
   h+='<iframe id="worFrame" title="Report" style="width:100%;height:72vh;border:1px solid var(--edge);border-radius:8px;background:#fff"></iframe>';
   h+='</div></div>';
@@ -252,16 +252,16 @@ async function worChartPngs(){
   return out;
 }
 async function worSend(which){
-  const m=$('worSendMsg'), to=WOR.recipients[which], name=which==='bruce'?'Bruce':'Wes and Katie';
+  const m=$('worSendMsg'), test=which==='me', to=test?'you':WOR.recipients[which], name=test?'you':which==='bruce'?'Bruce':'Wes and Katie';
   if(!WOR.email_ready){
     m.innerHTML='<span style="color:var(--rose)">Email is not set up on the server yet.</span> Download the report or save it as a PDF, then <a style="color:var(--ice)" href="mailto:'+esc(to.replace(/[^,]*<([^>]+)>/g,'$1').replace(/\s+/g,''))+'?subject='+encodeURIComponent(WOR_R.title)+'&body='+encodeURIComponent((WOR.f.summary||'')+'\n\nThe full report is attached.')+'">open an email to '+esc(name)+'</a> and attach it.';
     return;
   }
-  if(!confirm('Send report #'+WOR_R.id+' to '+to+'?')) return;
+  if(!test&&!confirm('Send report #'+WOR_R.id+' to '+to+'?')) return;
   m.innerHTML='<span class="spin"></span> Sending to '+esc(name)+'…';
   try{
     const charts=await worChartPngs();
     const d=await api('/wo-reports/'+WOR_R.id+'/send',{method:'POST',body:{to:which,charts}});
-    m.innerHTML='<span style="color:var(--mint);font-weight:700">Sent to '+esc(d.sent_to)+'.</span>'+(d.cc?' <span class="dim">Copy to '+esc(d.cc)+'.</span>':'');
+    m.innerHTML='<span style="color:var(--mint);font-weight:700">'+(d.test?'Test sent to '+esc(d.sent_to)+'. Only you got it.':'Sent to '+esc(d.sent_to)+'.')+'</span>'+(d.cc?' <span class="dim">Copy to '+esc(d.cc)+'.</span>':'');
   }catch(e){ m.innerHTML='<span style="color:var(--rose)">'+esc(e.message)+'</span>'; }
 }

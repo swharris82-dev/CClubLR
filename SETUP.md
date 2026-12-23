@@ -273,7 +273,13 @@ Email (Gmail works):
 - `SMTP_PORT` = `465`
 - `SMTP_USER` = the Gmail address
 - `SMTP_PASS` = a Gmail **app password** (Google Account > Security > App passwords)
-- `MAIL_FROM` = optional, like `Clubhouse IQ <maintenance@yourdomain.org>`
+- `MAIL_FROM` = optional, like `Clubhouse IQ <maintenance@yourdomain.org>`. With Gmail it must be the same Gmail address.
+- `ALERT_EMAIL` = `on` to also send the automatic alert emails above. Without it,
+  email is used only for work order reports (Send to Bruce, Send to Wes and Katie,
+  Send a test to me) and the test alert in your own settings.
+
+Render's paid instances can send on ports 465 and 587 (port 25 is blocked, and
+free instances block all three).
 
 Text messages (Twilio):
 
