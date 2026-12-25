@@ -40,3 +40,5 @@ services:
         sync: false
       - key: GOOGLE_SA_JSON      # optional. Google service account JSON key file, pasted whole.
         sync: false
+      - key: SUITE_SECRET        # same 24+ characters as on Course IQ. Links the two apps (one sign-in).
+        sync: false

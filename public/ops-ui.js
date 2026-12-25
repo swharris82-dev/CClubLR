@@ -40,7 +40,7 @@ async function refreshAlerts(){
   try{
     const d=await api('/alerts'); ALERTS=d.alerts;
     const n=d.count, b=$('bellN');
-    b.textContent=n>9?'9+':n; b.classList.toggle('hide',!n);
+    b.textContent=n>99?'99+':n; b.classList.toggle('hide',!n);
     $('bellBtn').classList.toggle('hot',ALERTS.some(a=>a.level==='critical'));
   }catch(e){}
 }
@@ -62,6 +62,7 @@ function goAlert(i){
   if(g.tab==='work'){ WORKVIEW=g.view||'wo'; if(g.filter) WOFILTER=g.filter; WOUNIT=''; }
   if(g.tab==='parts'){ PVIEW=g.view||'stock'; }
   if(g.tab==='vendors'){ VVIEW=g.view||'vendors'; if(g.vendor){ showTab('vendors'); vendorSheet(g.vendor); return; } }
+  if(g.tab==='autopilot'&&g.event&&window.apOpen){ showTab('autopilot'); apOpen(g.event); return; }
   showTab(g.tab);
 }
 async function dashAlerts(){

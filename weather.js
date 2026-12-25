@@ -230,7 +230,7 @@ function view() {
 function alerts(user) {
   if (!cache || !user || user.role === 'staff') return [];
   return cache.warnings.filter(w => w.level !== 'info').map(w => ({
-    level: w.level === 'critical' ? 'critical' : 'warn', kind: 'weather', title: w.title, detail: w.detail, go: { tab: 'dash' }
+    level: w.level === 'critical' ? 'critical' : 'warn', kind: 'weather', title: w.title, detail: w.detail, go: { tab: 'today' }
   }));
 }
 

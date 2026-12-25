@@ -13,7 +13,7 @@
   '#ciqSplash.out{opacity:0;transform:scale(1.04);filter:blur(6px);pointer-events:none}'+
   '#ciqSplash video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.1);transition:opacity 1.4s ease,transform 7s cubic-bezier(.2,.6,.3,1)}'+
   '#ciqSplash video.on{opacity:1;transform:scale(1)}'+
-  '#ciqSplash .sp-shade{position:absolute;inset:0;opacity:0;transition:opacity 1.4s;background:radial-gradient(70% 60% at 50% 44%,rgba(8,20,41,.78) 0%,rgba(8,20,41,.35) 55%,rgba(8,20,41,.7) 100%),linear-gradient(180deg,rgba(8,20,41,.5),transparent 35%,transparent 65%,rgba(8,20,41,.85))}'+
+  '#ciqSplash .sp-shade{position:absolute;inset:0;opacity:0;transition:opacity 1.4s;background:radial-gradient(70% 60% at 50% 44%,rgba(8,20,41,.66) 0%,rgba(8,20,41,.2) 58%,rgba(8,20,41,.55) 100%),linear-gradient(180deg,rgba(8,20,41,.5),transparent 35%,transparent 65%,rgba(8,20,41,.85))}'+
   '#ciqSplash.vid .sp-shade{opacity:1}#ciqSplash .sp-stage,#ciqSplash .sp-word,#ciqSplash .sp-rule,#ciqSplash .sp-sub{position:relative}'+
   '#ciqSplash .sp-credit{position:absolute;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));font:600 10px Figtree,system-ui,sans-serif;color:rgba(255,255,255,.55)}'+
   '#ciqSplash .sp-rays{position:absolute;left:50%;top:42%;width:1400px;height:1400px;margin:-700px 0 0 -700px;opacity:0;'+
@@ -43,7 +43,8 @@
   '@keyframes spGlow{0%{opacity:0;transform:scale(.6)}45%{opacity:1;transform:scale(1.08)}100%{opacity:.55;transform:scale(1)}}'+
   '@keyframes spCrest{60%{filter:blur(0) drop-shadow(0 10px 18px rgba(0,0,0,.45))}to{opacity:1;transform:none;filter:blur(0) drop-shadow(0 10px 18px rgba(0,0,0,.45))}}'+
   '@keyframes spShine{to{background-position:-30% 0}}@keyframes spUp{to{opacity:1;transform:none}}'+
-  '@keyframes spRule{to{width:220px}}@keyframes spSub{to{opacity:1;letter-spacing:.28em}}'+
+  '@keyframes spRule{to{width:220px}}@keyframes spSub{to{opacity:1;letter-spacing:var(--ls,.28em)}}'+
+  '@media(max-width:480px){#ciqSplash .sp-sub{font-size:10px;white-space:nowrap;padding:0;--ls:.14em}}'+
   '@media(prefers-reduced-motion:reduce){#ciqSplash *{animation-duration:.01s!important;animation-delay:0s!important}}';
 
   function build(){
@@ -68,7 +69,7 @@
     fetch('/api/public/flyover?o='+o).then(function(r){return r.json()}).then(function(j){
       if(!j||!j.url||!d.isConnected)return;
       var v=d.querySelector('video');
-      v.addEventListener('playing',function(){v.classList.add('on');d.classList.add('vid');d.querySelector('.sp-credit').textContent=j.credit||'Imagery © Google'},{once:true});
+      v.addEventListener('playing',function(){if(d.ciqHold)d.ciqHold();v.classList.add('on');d.classList.add('vid');d.querySelector('.sp-credit').textContent=j.credit||'Imagery © Google'},{once:true});
       v.addEventListener('loadedmetadata',function(){try{if(v.duration>12)v.currentTime=3}catch(e){}},{once:true});
       v.src=j.url;var p=v.play();if(p&&p.catch)p.catch(function(){});
     }).catch(function(){});
@@ -83,7 +84,10 @@
     d.addEventListener('click',end);
     (document.body||document.documentElement).appendChild(d);
     flyover(d,reduce);
-    setTimeout(end,reduce?700:3300);
+    // About 4 seconds. If Google's video starts late, wait so the rotation is
+    // seen for 3 of them, but never keep anyone past 6.
+    var t0=Date.now(),timer=setTimeout(end,reduce?700:4100);
+    d.ciqHold=function(){if(done)return;var gone=Date.now()-t0;clearTimeout(timer);timer=setTimeout(end,Math.max(300,Math.min(6000,Math.max(4100,gone+3000))-gone))};
   }
   window.ciqSplash=play;
   play(false);

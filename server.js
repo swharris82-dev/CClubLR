@@ -138,6 +138,8 @@ app.post('/api/login', (req, res) => {
 
 /* ================= ACCOUNTS, PARTS, VENDORS, ALERTS, MONTHLY REPORT ================= */
 require('./round2').mount(app, auth);
+require('./autopilot').mount(app, auth);
+require('./courselink').mount(app, auth);
 require('./backfill').mount(app, auth);
 ops.mount(app, auth, { sign, origin: req => (process.env.PUBLIC_URL || '').replace(/\/$/, '') || `${req.protocol}://${req.get('host')}` });
 

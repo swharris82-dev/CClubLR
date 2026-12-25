@@ -36,6 +36,7 @@ function wxHtml(w){
   h+='<div class="dim" style="font-size:12px;margin-top:8px">National Weather Service forecast'+(w.updated?', updated '+e2(tm(w.updated)):'')+(w.stale?'. This may be out of date.':'')+' <a href="#" onclick="wxRefresh();return false">Refresh</a></div>';
   return h;
 }
+window.wxHtml=wxHtml;
 window.wxRefresh=async function(){ const p=$('dashWx'); if(p) p.innerHTML='<div class="eyebrow">Weather at the club</div><span class="spin"></span>'; try{ const w=await wxLoad(true); if(p) p.innerHTML=wxHtml(w); }catch(e){ if(p) p.innerHTML='<div class="dim">'+e2(e.message)+'</div>'; } };
 window.drawDash=(orig=>function(d){
   orig.apply(this,arguments);

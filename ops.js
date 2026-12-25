@@ -497,6 +497,7 @@ function computeAlerts(user) {
   if (safety) push('warn', 'safety', `${safety} safety device${safety > 1 ? 's' : ''} out of service`, '', { tab: 'reports' });
 
   try { out.push(...require('./round2').alerts(user)); } catch (e) { /* optional module */ }
+  try { out.push(...require('./autopilot').alerts(user)); } catch (e) { /* optional module */ }
   try { out.push(...require('./lifesafety').alerts(user)); } catch (e) { /* optional module */ }
   try { out.push(...require('./plant').alerts(user)); } catch (e) { /* optional module */ }
   try { out.push(...require('./weather').alerts(user)); } catch (e) { /* optional module */ }

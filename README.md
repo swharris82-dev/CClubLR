@@ -29,6 +29,20 @@ Repository: github.com/swharris82-dev/CClubLR
 
 ## Features
 
+### Layout (version 3)
+- Six areas: **Today**, **Work** (work orders, PM, filters, events), **Equipment** (all equipment, map, parts), **Plant**, **Safety** (life safety, kitchen), **Business** (dashboard, reports, capital plan, vendors, team). Each area shows its screens as tabs.
+- **Search** (Ctrl K, or the magnifier) finds equipment by tag or room, work orders, parts, vendors, screens and actions.
+- Startup: the crest over Google's flyover of the club, about 4 seconds. The same flyover runs behind the greeting on Today. The video link comes from Course IQ, which holds the Google key.
+
+### Club Autopilot
+- Matches each event to its rooms and each room to the units that serve it, then scores readiness green, yellow or red with a fix list. Looks at live readings, alarms, open repairs, overdue PM, kitchen temperatures, life safety and work booked during the event. Alerts start 48 hours ahead.
+- Proposes heating and cooling times from the booking. Approving opens a work order to set them in Compass. **It never writes to the BAS.**
+- While an event runs, room and unit problems go to the alert list. Afterward it reports comfort, alarms and repairs.
+- Managers edit the room map on the Autopilot screen. It starts from the club's AHU sheet; confirm it in the field.
+
+### Course IQ link
+- Course IQ stays its own app (own code, data, server). The Clubhouse / Course switch opens it inside Clubhouse IQ. With the same `SUITE_SECRET` (24+ characters) on both services, people signed in here go straight in, and Today shows a course summary.
+
 ### Property map
 - 3D model of the grounds: Clubhouse, Central Plant (with a running cooling tower fan, tower plume and boiler stack), Tennis Dome, Indoor Tennis Center, Fitness Center, Pool Pavilion, Family & Teen Center, Golf Shop, Cart Barn, Maintenance Shop, and the course
 - Buildings rise into place when the map opens. Drag sideways to turn the grounds, pinch to zoom, two fingers to move, or use the buttons to turn, zoom, switch to a top view, or slowly orbit
