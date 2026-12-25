@@ -8,7 +8,7 @@
 const page=location.pathname.slice(1);
 fetch('/api/config').then(r=>r.json()).then(c=>{
 const co=c.company||'Harris Services LLC',st=c.state||'Arkansas',mail=c.support||'',ml=mail?`<a href="mailto:${mail}">${mail}</a>`:'the contact address on our website';
-const upd='December 5, 2026';
+const upd='December 24, 2026';
 const nav=`<p class="nav-l"><a href="/privacy">Privacy policy</a> · <a href="/terms">Terms of service</a> · <a href="/delete-account">Delete an account</a> · <a href="/support">Help</a></p>`;
 const P={
 privacy:`<h1>Privacy policy</h1><p>Effective ${upd}</p>
@@ -19,10 +19,12 @@ privacy:`<h1>Privacy policy</h1><p>Effective ${upd}</p>
 <tr><td>Account information</td><td>Name, email address, role, language, password (stored only as a one-way hash)</td><td>You, or the club admin who adds you</td></tr>
 <tr><td>Club records</td><td>Buildings, equipment details, work orders, notes, preventive maintenance schedules, and photos attached to them</td><td>The club's team</td></tr>
 <tr><td>Staff request submissions</td><td>Name, optional phone or email, the problem described, an optional photo</td><td>Anyone who uses a club's request page</td></tr>
+<tr><td>Website inquiries</td><td>Name, club, email, optional phone, and your message</td><td>Anyone who uses the contact form</td></tr>
 <tr><td>Club branding</td><td>Club name, city, logo, colors</td><td>The club admin</td></tr>
 <tr><td>Billing information</td><td>Stripe customer and subscription IDs, plan, subscription status. Card numbers go directly to Stripe and never reach us.</td><td>Stripe</td></tr>
 <tr><td>Technical information</td><td>IP address, browser or device type, pages requested, time of each request</td><td>Your browser or device, in server logs</td></tr></table>
 <p>We don't collect location, contacts, or anything from your device beyond what you choose to upload. The Android app asks for the camera only when you take a photo for a work order or a logo.</p>
+<p>The app keeps a copy of recent records, and any changes not yet sent, on your device so it works without signal. Signing out clears the records. The sample club is a private copy with made-up data that is deleted after about 24 hours.</p>
 <h2>How we use it</h2><ul>
 <li>To provide the service: sign-in, showing and saving records, opening scheduled maintenance, and the staff request page.</li>
 <li>To send service email: sign-in details for new team members, urgent work alerts to managers, and account notices.</li>
@@ -81,7 +83,9 @@ terms:`<h1>Terms of service</h1><p>Effective ${upd}</p>
 <li><b>Deleting a club</b> removes all of its accounts, buildings, equipment, work orders, notes, photos, maintenance schedules, branding and staff request submissions.</li>
 <li>Deleted data leaves our live database right away and our backups within 30 days. Stripe keeps its own payment records as the law requires.</li></ul>`,
 support:`<h1>Help and support</h1>
-<h2>Getting started</h2><ol><li>Start a free trial from the sign-in screen.</li><li>The setup guide walks you through your logo, colors, buildings and a first count of your equipment.</li><li>Add your team under More, then Team.</li><li>Print the QR request signs under More, then Request page and signs.</li></ol>
+<h2>Getting started</h2><ol><li>Start a free trial from the website or the sign-in screen.</li><li>The setup guide walks you through your logo, colors, buildings and a first count of your equipment.</li><li>Add your team under More, then Team.</li><li>Print the QR request signs under More, then Request page and signs.</li></ol>
+<h2>Forgot your password?</h2><p>Tap <b>Forgot password?</b> on the sign-in screen, or ask an admin at your club for a temporary one (More, then Team).</p>
+<h2>No signal</h2><p>Keep working. New work orders, updates and notes wait on your phone and send themselves when you're back in range.</p>
 <h2>Billing</h2><p>Club admins subscribe and manage billing under More, then Billing, on the website.</p>
 <h2>Moving up to Pro or Plant</h2><p>Open <b>Upgrade</b> from Today or More. You can try any feature in the live showcase, then send a request or book a Plant consultation. Your records come with you.</p>
 <h2>Contact</h2><p>${ml}</p><p>${co}, ${st}</p>`};

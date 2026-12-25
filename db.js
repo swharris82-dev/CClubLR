@@ -149,4 +149,27 @@ CREATE TABLE IF NOT EXISTS upgrade_requests (
 );
 `);
 
+db.exec(`
+CREATE TABLE IF NOT EXISTS password_resets (
+  token_hash TEXT PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires    TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS leads (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT, club TEXT, email TEXT, phone TEXT DEFAULT '', plan TEXT DEFAULT '', note TEXT DEFAULT '',
+  status     TEXT DEFAULT 'new',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+`);
+// Columns added after the first release.
+for (const [t, c, d] of [
+  ['clubs', 'demo', 'INTEGER NOT NULL DEFAULT 0'],      // a visitor's sample club, deleted after a day
+  ['users', 'token_v', 'INTEGER NOT NULL DEFAULT 0'],   // raised to sign a user out everywhere
+  ['work_orders', 'client_ref', 'TEXT'],                // set by the phone, so a resend never makes a second copy
+  ['wo_notes', 'client_ref', 'TEXT']
+]) if (!db.pragma(`table_info(${t})`).some(x => x.name === c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${d}`);
+db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_wo_ref ON work_orders(club_id, client_ref) WHERE client_ref IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_won_ref ON wo_notes(club_id, client_ref) WHERE client_ref IS NOT NULL;`);
+
 module.exports = { db, DB_FILE, DATA_DIR };

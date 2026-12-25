@@ -1,7 +1,9 @@
 // End-to-end check of the API on a throwaway database.
 const os = require('os'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ciqs-'));
-process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test';
+process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test'; process.env.OWNER_EMAILS = 'pat@pv.com'; process.env.PUBLIC_URL = 'https://ciq.example';
+// Catch outgoing mail instead of sending it.
+const mail = require('../mail'), sent = []; mail.ready = () => true; mail.send = (to, subject, text) => sent.push({ to, subject, text });
 const { app } = require('../server');
 const assert = require('assert');
 const srv = app.listen(0); const B = `http://127.0.0.1:${srv.address().port}`;
@@ -71,6 +73,48 @@ async function api(m, p, body, tok = T, hdr = {}) {
   assert.equal(X.prepare('SELECT COUNT(*) c FROM jobs').get().c, 1); X.close();
   console.log('export file:', out);
   r = await api('GET', '/api/export/csv/assets'); assert(r.j.startsWith('tag,name,type'));
+  // A resend from a phone with bad signal makes one work order and one note
+  r = await api('POST', '/api/work', { title: 'Offline job', client_ref: 'abc' }); const off = r.j.wo.id;
+  r = await api('POST', '/api/work', { title: 'Offline job', client_ref: 'abc' }); assert.equal(r.j.wo.id, off);
+  for (let i = 0; i < 2; i++) await api('POST', `/api/work/${off}/notes`, { body: 'hi', client_ref: 'n1' });
+  r = await api('GET', '/api/work/' + off); assert.equal(r.j.wo.notes.length, 1);
+  // Import: preview changes nothing, go adds, tags in use are skipped, quotes and dates read right
+  const list = 'Tag,Description,Type,Building,Make,Year Installed,Vendor\nAHU-1,Dupe,,Clubhouse,,,\nRTU-9,"Grill, north side",,Grill House,Trane,2015,x\n,Pool heater boiler,,Clubhouse,Raypak,3/4/2019,\n';
+  r = await api('POST', '/api/assets/import', { csv: list }); assert.equal(r.j.count, 2, JSON.stringify(r.j)); assert.deepEqual(r.j.duplicates, ['AHU-1']); assert.deepEqual(r.j.new_buildings, ['Grill House']); assert.deepEqual(r.j.ignored, ['Vendor']);
+  r = await api('GET', '/api/assets'); assert.equal(r.j.assets.length, 4);
+  r = await api('POST', '/api/assets/import', { csv: list, go: true, pm: true }); assert.equal(r.j.added, 2);
+  r = await api('GET', '/api/assets'); const rtu = r.j.assets.find(a => a.tag === 'RTU-9'); assert.equal(rtu.type, 'Rooftop / package unit'); assert.equal(rtu.name, 'Grill, north side'); assert.equal(rtu.building, 'Grill House');
+  r = await api('POST', '/api/assets/import', { csv: 'foo,bar\n1,2' }); assert.equal(r.s, 400);
+  r = await api('POST', '/api/assets/import', { csv: list }, ST); assert.equal(r.s, 403, 'techs cannot import');
+  // Sample club: private, seeded, limited, swept
+  r = await api('POST', '/api/demo', {}, ''); const D1 = r.j.token; r = await api('POST', '/api/demo', {}, ''); const D2 = r.j.token;
+  const n0 = sent.length;
+  r = await api('POST', '/api/work', { title: 'Mine', priority: 'emergency' }, D1); assert.equal(r.s, 200); assert.equal(sent.length, n0, 'sample club never emails');
+  r = await api('GET', '/api/work', null, D2); assert(r.j.work.length >= 5 && !r.j.work.some(w => w.title === 'Mine'));
+  r = await api('GET', '/api/today', null, D2); assert.equal(r.j.done_30, 3); assert.equal(r.j.down.length, 1);
+  for (const p of ['/api/team', '/api/upgrade', '/api/billing/checkout', '/api/account/delete']) { r = await api('POST', p, { name: 'x', email: 'x@x.com' }, D1); assert.equal(r.s, 403, p); }
+  r = await api('GET', '/api/owner/clubs'); assert(!r.j.clubs.some(c => c.name === 'Fox Hollow Country Club'));
+  db.prepare(`UPDATE clubs SET trial_ends='2020-01-01T00:00:00Z' WHERE demo=1`).run(); require('../extras').sweep();
+  r = await api('GET', '/api/me', null, D1); assert.equal(r.s, 401); r = await api('GET', '/api/me'); assert.equal(r.s, 200, 'real clubs survive the sweep');
+  // Password reset: same answer for strangers, link uses our address, works once, signs out old sessions
+  const n1 = sent.length; r = await api('POST', '/api/forgot', { email: 'nobody@x.com' }, ''); assert.deepEqual(r.j, { emailed: true }); assert.equal(sent.length, n1);
+  r = await api('POST', '/api/forgot', { email: 'sam@pv.com' }, '', { 'X-Forwarded-Host': 'evil.com' }); assert.deepEqual(r.j, { emailed: true });
+  const token = /https:\/\/ciq\.example\/app#reset\/(\S+)/.exec(sent.at(-1).text)[1];
+  r = await api('POST', '/api/reset', { token, password: 'short' }, ''); assert.equal(r.s, 400);
+  r = await api('POST', '/api/reset', { token, password: 'brandnew99' }, ''); assert.equal(r.s, 200); const ST2 = r.j.token;
+  r = await api('POST', '/api/reset', { token, password: 'brandnew99' }, ''); assert.equal(r.s, 400);
+  r = await api('GET', '/api/work', null, ST); assert.equal(r.s, 401); r = await api('GET', '/api/work', null, ST2); assert.equal(r.s, 200);
+  r = await api('POST', '/api/me/password', { current: 'password1', next: 'password2' }); const old = T; T = r.j.token;
+  r = await api('GET', '/api/me', null, old); assert.equal(r.s, 401); r = await api('GET', '/api/me'); assert.equal(r.s, 200);
+  // Website, contact form, and no prices in the Android app
+  r = await api('POST', '/api/lead', { name: 'Lee', club: 'Oak CC', email: 'lee@oak.com', plan: 'plant' }, ''); assert.equal(r.s, 200); assert(/Oak CC/.test(sent.at(-1).subject));
+  r = await api('POST', '/api/lead', { name: 'Lee' }, ''); assert.equal(r.s, 400);
+  r = await api('GET', '/api/owner/leads'); assert.equal(r.j.leads.length, 1); r = await api('GET', '/api/owner/leads', null, ST2); assert.equal(r.s, 403);
+  r = await api('GET', '/', null, ''); assert(/\$99/.test(r.j) && /https:\/\/ciq\.example\//.test(r.j) && !/\{\{/.test(r.j));
+  r = await api('GET', '/', null, '', { 'User-Agent': 'x ClubhouseIQ-Android/1.0' }); assert(!/\$99/.test(r.j) && /app\.js/.test(r.j));
+  r = await api('GET', '/app', null, ''); assert(/app\.js/.test(r.j)); r = await api('GET', '/robots.txt', null, ''); assert(/Sitemap/.test(r.j));
+  // Nightly copy opens and has the clubs in it
+  const bf = await require('../extras').backup(); const K = new (require('better-sqlite3'))(bf, { readonly: true }); assert(K.prepare('SELECT COUNT(*) c FROM clubs').get().c >= 2); K.close();
   // Account deletion
   r = await api('POST', '/api/account/delete', { password: 'password1' }, OT); assert.equal(r.j.deleted, 'club');
   console.log('ALL SMOKE TESTS PASSED'); srv.close(); process.exit(0);

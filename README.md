@@ -9,6 +9,11 @@ The entry-level Clubhouse IQ that any golf or country club can download, set up 
 | Price | $99/mo or $990/yr per club | $249/mo or $2,490/yr | By consultation, plus gateway install |
 | Features | Buildings, equipment, work orders with photos, staff request page with QR signs, recurring PM, logo and colors, English and Spanish, 10 users, 250 assets | + AI diagnosis, plate scanner, live video, PM readings and rounds, life safety, kitchen logs, parts, vendors, capital plan, unlimited | + live central plant, AHU/FCU/zone readings and alarms, 3D map, floor plans, remote setpoints and dampers |
 
+## The website and the app
+- `/` is the public website (`public/site.html`): what it does, prices, questions, contact form. `/app` is the app. The Android app gets the app at both addresses, so it never shows prices.
+- Prices are typed in `public/site.html` and in `TIERS` in `catalog.js`. Change both.
+- Contact form messages go to `SALES_EMAIL` and to More > Owner console > Website inquiries.
+
 ## What's in it
 
 - **Sign-up and trial.** A club signs up with its name, the admin's name, email and password. It gets a 30-day trial (`TRIAL_DAYS`) with no card.
@@ -23,6 +28,11 @@ The entry-level Clubhouse IQ that any golf or country club can download, set up 
 - **Billing.** Stripe Checkout and the Stripe customer portal, monthly and yearly, keeping whatever trial is left. When the trial ends or a card fails (after 7 days of grace), the club goes read-only: it can still see and export everything and the request page pauses.
 - **Export.** CSV of equipment, work orders and PM. A full backup in the **full Clubhouse IQ's database format**, which is how a club moves up (below).
 - **Owner console** (More > Owner console, for `OWNER_EMAILS`). Every club with users, assets, work orders, last sign-in and trial status. Extend a trial, comp a club, set its plan, and set the "moved to" address that shows the club a banner pointing to its new server. Upgrade requests with a Mark handled button.
+- **Sample club.** "Look around a sample club" makes a private copy with made-up data, no sign-up. It can't invite, email or bill, and is deleted after 24 hours (`extras.js`).
+- **Works without signal.** Screens already opened still open. New work orders, updates, notes and equipment status wait on the phone and send in order. `client_ref` stops doubles.
+- **Import.** Paste rows from a spreadsheet or pick a CSV. Preview first, then add.
+- **Password reset** by email. Needs `SMTP_*`; without it the screen sends people to their club admin. A password change signs out other devices.
+- **Nightly copy** of the database in `/var/data/backups`, last 7 kept. It's on the same disk, so also download one now and then and keep Render's disk snapshots on.
 - **App store must-haves.** In-app account and club deletion, `/privacy`, `/terms`, `/delete-account`, `/support`.
 
 ## Live services (Render, workspace "My Workspace")
@@ -91,6 +101,8 @@ npm test                                                     # end-to-end API te
 | `billing.js` | Stripe Checkout, portal and signed webhook, with no SDK |
 | `export.js` | CSV export and the backup in the full app's format |
 | `mail.js` | SMTP email |
+| `extras.js` | Sample club, password reset, contact form, import, nightly copy |
+| `public/site.html` | The public website |
 | `public/app.js`, `app.css`, `i18n.js` | The app. Spanish lives in `i18n.js`, English on the left |
 | `public/request.html` | The public staff request page |
 | `public/legal.html` | Privacy, terms, account deletion, support |

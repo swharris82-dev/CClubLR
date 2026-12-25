@@ -10,6 +10,12 @@ const billing = require('./billing');
 const mail = require('./mail');
 
 const app = express();
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'strict-origin-when-cross-origin' });
+  if (req.secure) res.set('Strict-Transport-Security', 'max-age=31536000');
+  next();
+});
 app.set('trust proxy', 1);
 const JWT_SECRET = process.env.JWT_SECRET || 'change-me-in-production';
 const TRIAL_DAYS = +(process.env.TRIAL_DAYS || 30);
@@ -20,7 +26,10 @@ const OWNER_EMAILS = String(process.env.OWNER_EMAILS || '').toLowerCase().split(
 const SHOWCASE_URL = (process.env.SHOWCASE_URL || '').replace(/\/$/, '');
 const SALES_EMAIL = process.env.SALES_EMAIL || '';
 const APP_NAME = 'Clubhouse IQ';
-if (JWT_SECRET === 'change-me-in-production') console.log('\n  JWT_SECRET is not set. Set it before real clubs sign up.\n');
+if (JWT_SECRET === 'change-me-in-production') {
+  if (process.env.RENDER) { console.error('JWT_SECRET is not set. Refusing to start.'); process.exit(1); }
+  console.log('\n  JWT_SECRET is not set. Fine on your own computer, never on a real server.\n');
+}
 
 // Stripe needs the raw body to check its signature, so its route goes first.
 app.post('/api/stripe/webhook', express.raw({ type: '*/*', limit: '1mb' }), billing.webhook);
@@ -31,6 +40,8 @@ const ROLES = ['admin', 'manager', 'tech', 'staff', 'viewer'];
 const isMgr = u => u.role === 'admin' || u.role === 'manager';
 const isShop = u => isMgr(u) || u.role === 'tech';
 const clean = (s, n = 500) => String(s == null ? '' : s).trim().slice(0, n);
+// Links in email use the server's own address, never the one a request claims.
+const baseUrl = req => (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
 const newCode = (n = 8) => crypto.randomBytes(n).toString('base64url').replace(/[-_]/g, '').slice(0, n).toUpperCase();
 
 function today(tz) {
@@ -54,11 +65,11 @@ function clubPublic(c) {
   return { id: c.id, name: c.name, city: c.city, tz: c.tz, logo: c.logo, color1: c.color1, color2: c.color2,
     plan: c.plan, status: c.status, trial_ends: c.trial_ends, trial_days_left: daysLeft, comped: !!c.comped,
     billing_interval: c.billing_interval, period_end: c.period_end, dedicated_url: c.dedicated_url,
-    req_code: c.req_code, setup_done: !!c.setup_done, access: access(c), has_billing: !!c.stripe_customer };
+    req_code: c.req_code, setup_done: !!c.setup_done, demo: !!c.demo, access: access(c), has_billing: !!c.stripe_customer };
 }
 const pubUser = u => ({ id: u.id, email: u.email, name: u.name, role: u.role, lang: u.lang, must_change: !!u.must_change,
   owner: OWNER_EMAILS.includes(u.email) });
-const sign = u => jwt.sign({ id: u.id }, JWT_SECRET, { expiresIn: '30d' });
+const sign = u => jwt.sign({ id: u.id, v: u.token_v || 0 }, JWT_SECRET, { expiresIn: '30d' });
 
 /* ================= auth ================= */
 // Reads the account and its club fresh on every call, so a role change, a
@@ -70,10 +81,14 @@ function auth(req, res, next) {
   if (!p) return res.status(401).json({ error: 'Not signed in' });
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(p.id);
   if (!u) return res.status(401).json({ error: 'Account not found, sign in again' });
+  if ((p.v || 0) !== u.token_v) return res.status(401).json({ error: 'Your password changed. Sign in again.' });
   if (!u.active) return res.status(401).json({ error: 'This account is turned off. Ask a manager.' });
   const c = db.prepare('SELECT * FROM clubs WHERE id=?').get(u.club_id);
   if (!c) return res.status(401).json({ error: 'Club not found' });
   req.user = u; req.club = c; req.cid = c.id;
+  // A sample club is for looking around: no invites, billing or sales requests.
+  if (c.demo && req.method !== 'GET' && ['/api/team', '/api/billing', '/api/upgrade', '/api/account', '/api/me/password'].some(f => req.path.startsWith(f)))
+    return res.status(403).json({ error: 'Not in the sample club. Start a free trial to do this for real.' });
   // Read-only clubs: block every change except paying, exporting, and leaving.
   const free = ['/api/billing', '/api/export', '/api/account', '/api/me/password', '/api/me/lang', '/api/upgrade'];
   if (req.method !== 'GET' && access(c) !== 'full' && !free.some(f => req.path.startsWith(f))) {
@@ -97,7 +112,7 @@ function limit(max, windowMs) {
 setInterval(() => { const now = Date.now(); for (const [k, a] of hits) if (!a.some(t => now - t < 3600e3)) hits.delete(k); }, 600e3).unref();
 
 app.get('/api/config', (req, res) => res.json({
-  app: APP_NAME, edition: 'Starter', support: process.env.SUPPORT_EMAIL || SALES_EMAIL, company: process.env.COMPANY_NAME || 'Harris Services LLC', state: process.env.COMPANY_STATE || 'Arkansas', trialDays: TRIAL_DAYS, showcase: SHOWCASE_URL, billing: billing.ready(),
+  app: APP_NAME, edition: 'Starter', mail: mail.ready(), support: process.env.SUPPORT_EMAIL || SALES_EMAIL, company: process.env.COMPANY_NAME || 'Harris Services LLC', state: process.env.COMPANY_STATE || 'Arkansas', trialDays: TRIAL_DAYS, showcase: SHOWCASE_URL, billing: billing.ready(),
   tiers: TIERS, limits: LIMITS, types: EQUIPMENT_TYPES.map(t => t.name), buildingTemplates: BUILDING_TEMPLATES
 }));
 
@@ -140,8 +155,8 @@ app.post('/api/me/password', auth, (req, res) => {
   const { current, next } = req.body || {};
   if (!req.user.must_change && !bcrypt.compareSync(String(current || ''), req.user.password_hash)) return res.status(400).json({ error: 'Current password is wrong' });
   if (String(next || '').length < 8) return res.status(400).json({ error: 'New password must be at least 8 characters' });
-  db.prepare('UPDATE users SET password_hash=?, must_change=0 WHERE id=?').run(bcrypt.hashSync(next, 10), req.user.id);
-  res.json({ ok: true });
+  db.prepare('UPDATE users SET password_hash=?, must_change=0, token_v=token_v+1 WHERE id=?').run(bcrypt.hashSync(next, 10), req.user.id);
+  res.json({ ok: true, token: sign(db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id)) });
 });
 app.post('/api/me/lang', auth, (req, res) => {
   db.prepare('UPDATE users SET lang=? WHERE id=?').run(req.body && req.body.lang === 'es' ? 'es' : 'en', req.user.id);
@@ -321,15 +336,18 @@ app.post('/api/work', auth, need(u => u.role !== 'viewer'), (req, res) => {
   const b = req.body || {};
   if (!clean(b.title)) return res.status(400).json({ error: 'Say what the problem is' });
   if (!photoOk(b.photo)) return res.status(400).json({ error: 'Photo is too large' });
+  const ref = clean(b.client_ref, 60) || null;
+  const was = ref && db.prepare('SELECT id FROM work_orders WHERE club_id=? AND client_ref=?').get(req.cid, ref);
+  if (was) return res.json({ wo: woRow(req.cid, was.id) });
   let asset = b.asset_id ? db.prepare('SELECT * FROM assets WHERE id=? AND club_id=?').get(+b.asset_id, req.cid) : null;
   const bld = b.building_id ? db.prepare('SELECT id FROM buildings WHERE id=? AND club_id=?').get(+b.building_id, req.cid) : null;
   const assignee = b.assigned_to && isMgr(req.user) ? db.prepare('SELECT id FROM users WHERE id=? AND club_id=?').get(+b.assigned_to, req.cid) : null;
   const info = db.prepare(`INSERT INTO work_orders (club_id, asset_id, building_id, location, title, description, category, priority, source,
-      requested_by, assigned_to, photo, track_code, due_date, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      requested_by, assigned_to, photo, track_code, due_date, created_by, client_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
     .run(req.cid, asset ? asset.id : null, asset ? asset.building_id : bld ? bld.id : null, clean(b.location, 160), clean(b.title, 160),
       clean(b.description, 4000), clean(b.category, 40) || 'General', ['emergency', 'high', 'normal', 'low'].includes(b.priority) ? b.priority : 'normal',
       req.user.role === 'staff' ? 'request' : 'tech', req.user.name, assignee ? assignee.id : (req.user.role === 'tech' ? req.user.id : null),
-      b.photo || null, trackCode(), clean(b.due_date, 10) || null, String(req.user.id));
+      b.photo || null, trackCode(), clean(b.due_date, 10) || null, String(req.user.id), ref);
   if (b.priority === 'emergency') notifyEmergency(req.club, info.lastInsertRowid);
   res.json({ wo: woRow(req.cid, info.lastInsertRowid) });
 });
@@ -362,7 +380,7 @@ app.post('/api/work/:id/notes', auth, need(u => u.role !== 'viewer'), (req, res)
   const w = db.prepare('SELECT id, created_by FROM work_orders WHERE id=? AND club_id=?').get(+req.params.id, req.cid);
   if (!w || (req.user.role === 'staff' && w.created_by !== String(req.user.id))) return res.status(404).json({ error: 'Not found' });
   const body = clean(req.body.body, 2000); if (!body) return res.status(400).json({ error: 'Empty note' });
-  db.prepare('INSERT INTO wo_notes (club_id, wo_id, body, by) VALUES (?,?,?,?)').run(req.cid, w.id, body, req.user.name);
+  db.prepare('INSERT OR IGNORE INTO wo_notes (club_id, wo_id, body, by, client_ref) VALUES (?,?,?,?,?)').run(req.cid, w.id, body, req.user.name, clean(req.body.client_ref, 60) || null);
   res.json({ ok: true });
 });
 
@@ -454,9 +472,8 @@ app.post('/api/team', auth, need(isMgr), (req, res) => {
   const temp = newCode(4).toLowerCase() + '-' + newCode(4).toLowerCase();
   db.prepare('INSERT INTO users (club_id, email, name, password_hash, role, lang, must_change) VALUES (?,?,?,?,?,?,1)')
     .run(req.cid, email, name, bcrypt.hashSync(temp, 10), role, b.lang === 'es' ? 'es' : 'en');
-  const base = `${req.protocol}://${req.get('host')}`;
   mail.send(email, `You're on the ${req.club.name} maintenance team`,
-    `${req.user.name} added you to ${APP_NAME} for ${req.club.name}.\n\nSign in at ${base}\nEmail: ${email}\nTemporary password: ${temp}\n\nYou'll pick your own password the first time you sign in.`);
+    `${req.user.name} added you to ${APP_NAME} for ${req.club.name}.\n\nSign in at ${baseUrl(req)}/app\nEmail: ${email}\nTemporary password: ${temp}\n\nYou'll pick your own password the first time you sign in.`);
   res.json({ ok: true, temp, emailed: mail.ready() });
 });
 app.put('/api/team/:id', auth, need(isMgr), (req, res) => {
@@ -466,7 +483,7 @@ app.put('/api/team/:id', auth, need(isMgr), (req, res) => {
   if ((role === 'admin' || u.role === 'admin') && req.user.role !== 'admin' && role !== u.role) return res.status(403).json({ error: 'Only an admin can change an admin' });
   if (u.id === req.user.id && (role !== u.role || b.active === false)) return res.status(400).json({ error: "You can't change your own role or turn yourself off" });
   let temp = null;
-  if (b.reset) { temp = newCode(4).toLowerCase() + '-' + newCode(4).toLowerCase(); db.prepare('UPDATE users SET password_hash=?, must_change=1 WHERE id=?').run(bcrypt.hashSync(temp, 10), u.id); }
+  if (b.reset) { temp = newCode(4).toLowerCase() + '-' + newCode(4).toLowerCase(); db.prepare('UPDATE users SET password_hash=?, must_change=1, token_v=token_v+1 WHERE id=?').run(bcrypt.hashSync(temp, 10), u.id); }
   db.prepare('UPDATE users SET name=?, role=?, active=? WHERE id=?').run(clean(b.name, 120) || u.name, role, b.active === false ? 0 : 1, u.id);
   res.json({ ok: true, temp });
 });
@@ -536,6 +553,7 @@ app.get('/api/qr', async (req, res) => {
 });
 
 function notifyEmergency(club, woId) {
+  if (club.demo) return;
   const to = db.prepare(`SELECT email FROM users WHERE club_id=? AND active=1 AND role IN ('admin','manager')`).all(club.id).map(r => r.email);
   const w = db.prepare('SELECT title, location FROM work_orders WHERE id=?').get(woId);
   if (to.length && w) mail.send(to.join(','), `Urgent: ${w.title}`, `${club.name}\n\n${w.title}${w.location ? '\n' + w.location : ''}\n\nOpen ${APP_NAME} to assign it.`);
@@ -574,7 +592,7 @@ app.get('/api/owner/clubs', auth, owner, (req, res) => {
     clubs: db.prepare(`SELECT c.id, c.name, c.city, c.plan, c.status, c.trial_ends, c.comped, c.billing_interval, c.dedicated_url, c.created_at,
       (SELECT COUNT(*) FROM users u WHERE u.club_id=c.id) users, (SELECT COUNT(*) FROM assets a WHERE a.club_id=c.id) assets,
       (SELECT COUNT(*) FROM work_orders w WHERE w.club_id=c.id) work, (SELECT MAX(last_login) FROM users u WHERE u.club_id=c.id) last_seen
-      FROM clubs c ORDER BY c.id DESC`).all(),
+      FROM clubs c WHERE c.demo=0 ORDER BY c.id DESC`).all(),
     requests: db.prepare('SELECT * FROM upgrade_requests ORDER BY id DESC LIMIT 200').all()
   });
 });
@@ -593,14 +611,29 @@ app.put('/api/owner/requests/:id', auth, owner, (req, res) => {
   res.json({ ok: true });
 });
 
+/* ================= sample club, password reset, contact form, import ================= */
+const extras = require('./extras');
+extras.mount(app, { auth, need, isMgr, limit, clean, sign, pubUser, baseUrl, owner, SALES_EMAIL, createAsset, addStandardPm, trackCode, newCode });
+
 /* ================= pages ================= */
 const pub = path.join(__dirname, 'public');
-app.use(express.static(pub, { maxAge: '1h', setHeaders: (res, p) => { if (/sw\.js$|index\.html$/.test(p)) res.setHeader('Cache-Control', 'no-cache'); } }));
+// The website is at / and the app is at /app. The Android app gets the app at
+// both, so it never shows prices.
+const site = require('fs').readFileSync(path.join(pub, 'site.html'), 'utf8');
+app.get('/', (req, res) => {
+  res.set({ 'Cache-Control': 'no-cache', Vary: 'User-Agent' });
+  if (isAppShell(req)) return res.sendFile(path.join(pub, 'index.html'));
+  res.type('html').send(site.replaceAll('{{BASE}}', baseUrl(req)).replaceAll('{{SHOWCASE}}', SHOWCASE_URL || '/app#demo'));
+});
+app.get('/site.html', (req, res) => res.redirect(301, '/'));
+app.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nDisallow: /app\nDisallow: /api/\nDisallow: /r/\nSitemap: ${baseUrl(req)}/sitemap.xml\n`));
+app.get('/sitemap.xml', (req, res) => res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/support', '/privacy', '/terms'].map(p => `<url><loc>${baseUrl(req)}${p}</loc></url>`).join('')}</urlset>`));
+app.use(express.static(pub, { index: false, maxAge: '1h', setHeaders: (res, p) => { if (/sw\.js$|index\.html$/.test(p)) res.setHeader('Cache-Control', 'no-cache'); } }));
 app.get('/r/:code', (req, res) => res.sendFile(path.join(pub, 'request.html')));
 ['privacy', 'terms', 'delete-account', 'support'].forEach(p => app.get('/' + p, (req, res) => res.sendFile(path.join(pub, 'legal.html'))));
 app.get('/health', (req, res) => res.json({ ok: true }));
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
-app.get('*', (req, res) => res.sendFile(path.join(pub, 'index.html')));
+app.get('*', (req, res) => res.set('Cache-Control', 'no-cache') && res.sendFile(path.join(pub, 'index.html')));
 
 const PORT = process.env.PORT || 3000;
 if (require.main === module) app.listen(PORT, () => console.log(`  ${APP_NAME} Starter on http://localhost:${PORT}`));

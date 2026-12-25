@@ -1,6 +1,6 @@
 {
   "name": "clubhouse-iq-starter",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Clubhouse IQ Starter: equipment, work orders and preventive maintenance for any club. Multi-club, self-serve, upgradeable to Pro and Plant.",
   "main": "server.js",
   "type": "commonjs",

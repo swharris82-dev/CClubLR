@@ -422,3 +422,31 @@ window.ES = {
 "Other":"Otro",
 "Make and model not filled in":"Falta marca y modelo"
 };
+Object.assign(window.ES, {
+"No signal. Try again in a minute.":"Sin señal. Intente de nuevo en un minuto.","Equipment status":"Estado del equipo",
+"No signal, and this phone could not hold the change. Try again in a minute.":"Sin señal, y este teléfono no pudo guardar el cambio. Intente de nuevo en un minuto.",
+"One change could not be sent. Tap the bar at the top.":"Un cambio no se pudo enviar. Toque la barra de arriba.",
+"saved change sent":"cambio guardado enviado","saved changes sent":"cambios guardados enviados","change needs a look":"cambio necesita revisión","changes need a look":"cambios necesitan revisión",
+"change waiting to send":"cambio por enviar","changes waiting to send":"cambios por enviar","No signal. Showing what this phone saved.":"Sin señal. Se muestra lo guardado en este teléfono.",
+"Waiting to send":"Por enviar","Saved on this phone. They send by themselves when you have signal.":"Guardados en este teléfono. Se envían solos cuando haya señal.",
+"Discard":"Descartar","Try again now":"Intentar ahora","Discard this change? It was never sent.":"¿Descartar este cambio? Nunca se envió.","No signal":"Sin señal",
+"Open the app once with a connection and it will work without one after that.":"Abra la app una vez con conexión y después funcionará sin ella.",
+"Sample club. Change anything you like. It is deleted after 24 hours.":"Club de muestra. Cambie lo que quiera. Se borra después de 24 horas.",
+"Not in the sample club. Start a free trial to do this for real.":"No se puede en el club de muestra. Empiece una prueba gratis para hacerlo de verdad.",
+"The sample club is busy. Try again in an hour, or start a free trial.":"El club de muestra está ocupado. Intente en una hora o empiece una prueba gratis.",
+"Forgot password?":"¿Olvidó su contraseña?","Look around a sample club":"Ver un club de muestra","Reset your password":"Cambiar su contraseña",
+"Ask an admin at your club. They can give you a temporary password under More, then Team.":"Pida ayuda a un administrador de su club. Puede darle una contraseña temporal en Más, Equipo.",
+"If you are the only admin, email":"Si usted es el único administrador, escriba a","We'll email you a link to pick a new one.":"Le enviaremos un enlace para escoger una nueva.",
+"Email me a link":"Enviarme un enlace","Back to sign in":"Volver a entrar","If that email has an account, a link is on its way. It works for one hour.":"Si ese correo tiene cuenta, el enlace va en camino. Sirve por una hora.",
+"Get a new link":"Pedir otro enlace","That link has expired or was already used. Ask for a new one.":"Ese enlace venció o ya se usó. Pida uno nuevo.",
+"Saved on this phone. It sends when you have signal.":"Guardado en este teléfono. Se envía cuando haya señal.","Import a list":"Importar una lista",
+"Some changes have not been sent yet. They stay on this phone until you sign in here again. Sign out?":"Hay cambios sin enviar. Se quedan en este teléfono hasta que vuelva a entrar aquí. ¿Salir?",
+"Already have a list?":"¿Ya tiene una lista?","Import it from a spreadsheet":"Impórtela de una hoja de cálculo","Import your equipment list":"Importe su lista de equipos",
+"Copy the rows from Excel or Google Sheets and paste them here, with the column names on top. Or pick a CSV file.":"Copie las filas de Excel o Google Sheets y péguelas aquí, con los nombres de columna arriba. O escoja un archivo CSV.",
+"Your list":"Su lista","Columns it knows: tag, name, type, building, location, make, model, serial, installed, notes. Only a tag or a name is required.":"Columnas que reconoce (en inglés): tag, name, type, building, location, make, model, serial, installed, notes. Solo se necesita tag o name.",
+"Check the list":"Revisar la lista","Save it as CSV first, or paste the rows.":"Guárdela como CSV primero, o pegue las filas.","units ready to add":"equipos listos para agregar",
+"Auto":"Auto","more":"más","New buildings":"Edificios nuevos","Skipped, tag already used":"Omitidos, etiqueta ya usada","Columns left out":"Columnas omitidas","Add them":"Agregarlos","units added":"equipos agregados",
+"Bring in equipment from a spreadsheet":"Traiga equipos de una hoja de cálculo","Spreadsheets and backups download on a computer. Sign in there at":"Las hojas de cálculo y respaldos se descargan en una computadora. Entre ahí en",
+"No Tag or Name column found. The first row has to be column names.":"No se encontró columna Tag o Name. La primera fila debe tener los nombres de columna.",
+"The list needs a row of column names and at least one unit":"La lista necesita una fila con nombres de columna y al menos un equipo"
+});

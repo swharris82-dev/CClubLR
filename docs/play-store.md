@@ -22,7 +22,7 @@ Put every building and piece of equipment in one place, get problems reported fr
 SET UP IN MINUTES
 • Your club's logo and colors on every screen
 • Pick your buildings: clubhouse, golf shop, cart barn, pool, tennis and more
-• Count your equipment and get tags and standard PM for all of it in one step
+• Paste your equipment list from a spreadsheet, or count your equipment and get tags and standard PM for all of it in one step
 
 WORK ORDERS
 • Photos before and after, priority, assignment and notes
@@ -38,6 +38,10 @@ PREVENTIVE MAINTENANCE
 • Standard schedules for air handlers, rooftop units, boilers, chillers, cooling towers, walk-ins, ice machines, pool equipment, generators and more
 • Work orders open by themselves when PM comes due
 
+WORKS WITHOUT SIGNAL
+• Open jobs, update them and write new ones in basements and attics
+• Changes wait on the phone and send when you're back in range
+
 BUILT FOR THE WHOLE CREW
 • English and Spanish on every screen
 • Roles for admins, managers, technicians, department staff and view-only
@@ -46,7 +50,7 @@ BUILT FOR THE WHOLE CREW
 GROW INTO PRO AND PLANT
 Clubs that want AI diagnosis, a life safety program, kitchen compliance logs, a capital plan, or a live central plant and BAS monitor can move up, with all their records.
 
-Clubhouse IQ needs a club account. Start a free trial from the sign-in screen.
+Clubhouse IQ needs a club account. Start a free trial from the sign-in screen, or look around a sample club first.
 
 **Category:** Business. **Tags:** maintenance, facilities, work orders.
 **Contact email:** swharris82@gmail.com (or a business address once you have one). **Website:** https://clubhouse-iq-starter-6lgd.onrender.com **Privacy policy:** `https://clubhouse-iq-starter-6lgd.onrender.com/privacy`
@@ -59,7 +63,7 @@ Clubhouse IQ needs a club account. Start a free trial from the sign-in screen.
 ## App content answers
 - **Privacy policy:** `https://clubhouse-iq-starter-6lgd.onrender.com/privacy`
 - **Ads:** No ads.
-- **App access:** Restricted. Give the reviewer a demo login: on the live server, start a trial for a club named "Play Review Club", run the setup guide, and give its admin email and password. Then extend its trial 90 days from the Owner console so the reviewer never hits the paywall. Note: "Sign in with the account below. New clubs can also start a free trial from the sign-in screen."
+- **App access:** Restricted. The quickest route for the reviewer is **Look around a sample club** on the sign-in screen: no login needed. Also give a real login: on the live server, start a trial for a club named "Play Review Club", run the setup guide, and give its admin email and password. Then extend its trial 90 days from the Owner console so the reviewer never hits the paywall. Note: "Sign in with the account below. New clubs can also start a free trial from the sign-in screen."
 - **Content rating:** questionnaire, category Utility/Productivity. No violence, sexual content, gambling or user-to-user chat with strangers. Expected rating: Everyone.
 - **Target audience:** 18 and over.
 - **News app:** No. **Government app:** No. **Financial features:** None.

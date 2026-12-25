@@ -31,7 +31,7 @@ async function stripe(method, path, body) {
   return j;
 }
 const ready = () => !!(KEY && PRICES.month);
-const base = req => (process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+const base = req => (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
 
 function mapStatus(s) {
   if (s === 'active') return 'active';
@@ -76,7 +76,7 @@ function mount(app, auth, adminOnly, { isAppShell }) {
       const s = await stripe('POST', '/checkout/sessions', {
         mode: 'subscription', customer: cust, client_reference_id: c.id, line_items: [{ price: PRICES[interval], quantity: 1 }],
         subscription_data: sub, allow_promotion_codes: 'true', billing_address_collection: 'auto',
-        success_url: base(req) + '/#billing?ok=1', cancel_url: base(req) + '/#billing'
+        success_url: base(req) + '/app#billing?ok=1', cancel_url: base(req) + '/app#billing'
       });
       res.json({ url: s.url });
     } catch (e) { res.status(500).json({ error: e.message }); }
@@ -84,7 +84,7 @@ function mount(app, auth, adminOnly, { isAppShell }) {
   app.post('/api/billing/portal', auth, adminOnly, async (req, res) => {
     if (isAppShell(req)) return res.status(400).json({ error: 'Manage the subscription on the website.' });
     if (!req.club.stripe_customer) return res.status(400).json({ error: 'No subscription yet' });
-    try { res.json({ url: (await stripe('POST', '/billing_portal/sessions', { customer: req.club.stripe_customer, return_url: base(req) + '/#billing' })).url }); }
+    try { res.json({ url: (await stripe('POST', '/billing_portal/sessions', { customer: req.club.stripe_customer, return_url: base(req) + '/app#billing' })).url }); }
     catch (e) { res.status(500).json({ error: e.message }); }
   });
 }
