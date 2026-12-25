@@ -645,7 +645,8 @@ function mount(app, auth) {
   // Rounds: open PM grouped into walks.
   app.get('/api/pm/rounds', auth, (req, res) => {
     wo.ensurePmWorkOrders();
-    const days = Math.max(0, Math.min(60, parseInt(req.query.days, 10) || 7));
+    const n = parseInt(req.query.days, 10);
+    const days = Math.max(0, Math.min(60, Number.isFinite(n) ? n : 7)); // 0 = due now (today or earlier)
     res.json({ routes: rounds(days), days, today: today() });
   });
 

@@ -865,7 +865,7 @@ async function loadReports(){
     h+='<div class="panel"><div class="eyebrow">Water loop activity, last 45 days</div>';
     if(!risk.loopEvents.length) h+='<div class="dim">Nothing logged on the loop or central plant.</div>';
     else{
-      h+='<div class="mid" style="margin-bottom:10px;">Boilers, tower, pumps, and heat pumps. Several heat pumps tripping close together usually means a loop problem.</div>'+
+      h+='<div class="mid" style="margin-bottom:10px;">Chiller, boilers, tower, pumps, PHX-1, expansion tank, water treatment, air handlers and fan coils. Several of these logging problems close together usually points to the plant or a water loop, not one unit.</div>'+
          '<table><tr><th>Date</th><th>Equipment</th><th>Reported</th></tr>';
       risk.loopEvents.forEach(e=>h+='<tr><td>'+esc(e.job_date.slice(5))+'</td><td><b>'+esc(e.apt)+'</b></td><td>'+
         (e.error_code?'<span style="font-family:var(--mono);font-weight:600;color:var(--sulfur);font-size:12px">['+esc(e.error_code)+']</span> ':'')+esc(e.reported)+'</td></tr>');

@@ -29,6 +29,10 @@ Repository: github.com/swharris82-dev/CClubLR
 
 ## Features
 
+### Today and Filters
+- **Today** is the home screen: alerts that need attention, the central plant at a glance, your open work, PM due, and this month's numbers for managers, with quick buttons to scan a tag, find equipment, start a work order or open Filters.
+- **Filters** lists every unit's filter change by building (OK, due soon, overdue), totals the filters to have on hand for the next 30 days, and logs a change in two taps, which closes the filter PM.
+
 ### Property map
 - 3D model of the grounds: Clubhouse, Central Plant (with a running cooling tower fan, tower plume and boiler stack), Tennis Dome, Indoor Tennis Center, Fitness Center, Pool Pavilion, Family & Teen Center, Golf Shop, Cart Barn, Maintenance Shop, and the course
 - Buildings rise into place when the map opens. Drag sideways to turn the grounds, pinch to zoom, two fingers to move, or use the buttons to turn, zoom, switch to a top view, or slowly orbit
@@ -55,6 +59,9 @@ Repository: github.com/swharris82-dev/CClubLR
 - Before and after photos
 - Signature sign-off on completion
 - Parts used are deducted from inventory automatically
+- AI sets the priority from what was written (a person's pick always wins), with a one-line reason
+- **Speak it** or **Type a quick note** fills in the form from a voice note or a sentence
+- **Generate report** on every work order: a report for administration (work done, status update, outside contractor request, or parts request) with trends, system information, BAS points, notes, photos and a signature. Send it to Bruce or to Wes and Katie (needs the SMTP settings), print it, or download it
 
 ### Preventive maintenance
 The PM schedule has five views: **Schedule**, **Rounds**, **Parts**, **Scorecard**, and **Club hours**.
@@ -122,6 +129,7 @@ Options: report title, date range (30 days, 90 days, 12 months, this year), devi
 - Club events alongside PM, work orders, and vendor visits
 - Conflict detection (for example, a vendor visit scheduled during a tournament)
 - Optional import of an existing calendar feed (.ics)
+- **Week of planned work:** each day's events, PM, work orders, vendor visits, kitchen and life safety items, with late and during-an-event items marked. Managers can subscribe to it from a phone calendar
 
 ### Capital planning
 - 10-year replacement forecast based on age, condition, and inflation
@@ -138,24 +146,25 @@ Options: report title, date range (30 days, 90 days, 12 months, this year), devi
 - Changes are queued on the phone and sync when the connection returns
 
 ### English and Spanish
-- Every screen works in English or Spanish. Tap **Español** in the header (or under the sign-in box) to switch; tap **English** to switch back. The choice is saved on that phone.
+- Every screen works in English or Spanish, and in Vietnamese, Chinese, Korean, Portuguese, French, Haitian Creole or Tagalog. Tap the 🌐 button in the menu footer (or under the sign-in box) and pick a language. Languages other than English and Spanish are translated by AI the first time someone picks them. The choice is saved on that phone.
 - Phones set to Spanish open in Spanish automatically.
-- The staff request page has the same button, so kitchen, housekeeping, and grounds staff can report problems in Spanish.
+- The staff request page has an English/Spanish button, so kitchen, housekeeping, and grounds staff can report problems in Spanish.
 - AI diagnosis and the equipment brief come back in Spanish when the app is in Spanish. Tags, model and serial numbers, fault codes, and part numbers stay as printed.
 - What people type (work order titles, notes, equipment names, building names) is shown as typed. Emails, texts, and the monthly report stay in English.
 - The Spanish words live in `public/es.js`. To fix or add a translation, add a line there: English on the left, Spanish on the right.
 
 ### Central plant monitor
-- More, then Plant. A live drawing of the plant: cooling tower and fan, York YK chiller with its OptiView status, CW and CHW pumps, PHX-1, the clubhouse loop, and the water-cooled walk-in. Pipes are colored by water temperature and show flow when the pump runs.
+- Plant on the bottom bar. A live drawing of the plant: cooling tower and fan, York YK chiller with its OptiView status, CW and CHW pumps, PHX-1, the clubhouse loop, and the water-cooled walk-in. Pipes are colored by water temperature and show flow when the pump runs.
 - Alarms open and clear on their own: chiller shutdown (with the York panel message), short cycling, walk-in above 41°F, tower VFD not following the BAS, condenser water too cold, low chilled water delta T, PHX-1 on with no cooling, and the gateway going quiet. Each alarm lists what to check and turns into a work order with one tap. Active alarms also show on the dashboard alert list.
 - Readings, 4-hour trends, and a York fault lookup summarized from the service and operation manuals.
-- Air handlers: AHU-1 to AHU-11 and the Commons DOAS, each with a live drawing (OA damper, filter, spinning supply fan, hot and cold decks on the multizones) and a card showing mixed air, deck or supply temperature, valves and damper. Tap one for its full picture, output bars, readings (fan runtime, filter drop, CHW request), a 4-hour trend, its equipment record, and a one-tap work order.
+- Air handlers: AHU-1 to AHU-7, AHU-9 to AHU-11 and the Commons DOAS, each with a live drawing (OA damper, filter, spinning supply fan, hot and cold decks on the multizones) and a card showing mixed air, deck or supply temperature, valves and damper. Tap one for its full picture, output bars, readings (fan runtime, filter drop, CHW request), a 4-hour trend, its equipment record, and a one-tap work order.
 - Air handler alarms: supply fan commanded on but not running, heating and cooling at the same time, CHW valve wide open but not making the deck or supply temperature (with the plant CHW supply shown next to it), hot deck far over setpoint (the HW override seen on AHU-2), and the outside air damper closed while occupied. Each lists what to check from the 11/13 findings.
-- Fan coils (FCU-1 to FCU-13), exhaust fans (EF-5 to EF-12 and the mechanical room fan), walk-ins and the kitchen refrigerator, and zone boxes, each with its own animated drawing, readings, 4-hour trend and one-tap work order. Alarms: fan commanded on but not running, failed space sensors (like FCU-13's -148°F), coils wide open but not cooling, rooms far off setpoint, and boxes over their limit.
-- All BAS: every controller the BAS scanner finds, with every point and its live value. Managers can fix which point feeds which reading if the automatic match by name is wrong.
+- Fan coils (FCU-1 to FCU-13), exhaust fans (EF-5 to EF-12 and the mechanical room fan), walk-ins and the kitchen refrigerator, and zone boxes, each with its own animated drawing, readings, 4-hour trend and one-tap work order. Alarms: fan commanded on but not running, failed space sensors (like FCU-13's -148°F), coils wide open but not cooling, rooms far off setpoint, boxes over their limit, and fan coil supply air hot with the HW valve closed (a passing valve or stuck actuator).
+- BAS, then All points: every controller the BAS scanner finds, with every point and its live value. Managers can fix which point feeds which reading if the automatic match by name is wrong.
 - The BAS scanner (`gateway/ciq_bas_scan.py`, installed with `gateway/install_bas_scan.bat`) runs beside the plant gateway, sweeps the MS/TP trunks through the VLX, reads every object's name, value and units every 5 minutes, and posts to `/api/plant/bas`. Read only.
-- Data comes from a read-only BACnet gateway on the BAS network that posts to `/api/plant/ingest` with the `X-Plant-Key` header (`PLANT_INGEST_KEY`). The Gateway tab shows the point list, the BACnet object for each, and the last reading. Nothing in the app writes to the BAS.
-- Demo mode: with no gateway connected, the screen runs a simulation of the club's plant with eight scenarios taken from real events (flow switch trips, low temperature short cycling, the tower drive ignoring the BAS, low delta T, the walk-in losing condenser water, PHX-1 with no flow, the kitchen AHU fan failing). The demo air handlers start from the 11/13 findings on AHU-2 and AHU-5. Demo alarms never make real work orders.
+- Data comes from a read-only BACnet gateway on the BAS network that posts to `/api/plant/ingest` with the `X-Plant-Key` header (`PLANT_INGEST_KEY`). The Gateway tab shows the point list, the BACnet object for each, and the last reading.
+- Controls: setpoints, pumps, valves, dampers and air handler overrides can be changed from the app. Each change needs a reason, goes through the BAS Control task on the HVAC PC (`gateway/ciq_bas_control.py`) only while a manager has Remote control turned on, and is logged with who, when and why, with a one-tap put-back. This is the only path that writes to the BAS.
+- Demo mode: with no gateway connected, the screen runs a simulation of the club's plant with ten scenarios taken from real events (flow switch trips, low temperature short cycling, the tower drive ignoring the BAS, low delta T, the walk-in losing condenser water, the walk-in freezer warming, PHX-1 with no flow, the kitchen AHU fan failing, a boiler no-flow lockout). The demo air handlers start from the 11/13 findings on AHU-2 and AHU-5. Work orders made from demo alarms are marked as simulated.
 
 ### Android app
 - Installs like any other app
@@ -170,8 +179,8 @@ Options: report title, date range (30 days, 90 days, 12 months, this year), devi
 | Role | Can do |
 |---|---|
 | **Admin** | Everything, including adding users and setting roles |
-| **Manager** | Approve invoices, arrange the map, view reports and capital plan, assign work, set club hours |
-| **Technician** | Work orders, PM, readings, hour meters, kits, equipment records, diagnosis, inventory |
+| **Manager** | Everything a technician does, plus approve invoices, add people, arrange the map, set club hours, change report recipients, turn remote control on and map BAS points |
+| **Technician** | Work orders (create, assign, accept, close, reports), PM, readings, hour meters, kits, equipment records, diagnosis, inventory, vendors, plant controls |
 | **Department staff** | Submit requests and log kitchen temperatures (kitchen, tennis, golf, pool staff) |
 | **View-only** | See status, PM scorecard, and reports, change nothing |
 
@@ -188,8 +197,8 @@ Permissions are enforced on the server, not just hidden in the screen.
 
 ### Add a user (admin)
 1. Open the **Team** tab.
-2. Tap **Add person**, enter name and email, and pick a role.
-3. Share the temporary password with them.
+2. Tap **+ Add a person**, enter name and email, pick a role, and tap **Create account**.
+3. Send the temporary password with **Copy invite**, **Email it** or **Text it**.
 
 ### Remove a user (admin or manager)
 1. Open the **Team** tab and tap the person.
@@ -202,15 +211,14 @@ Permissions are enforced on the server, not just hidden in the screen.
 3. Add the filter size and count and the belt number, then save.
 
 ### Add equipment
-1. Go to the building, then tap **Add equipment**.
-2. Tap **Scan data plate** and photograph the nameplate.
-3. Check the fields that filled in, add the asset tag and location, and save.
+1. Open **Equipment**, type the new tag (for example, AHU-12) and tap **Open**. A tag that doesn't exist yet creates a new record, so check the spelling.
+2. Under **Location, type and details**, set the building, type and manufacturer, then **Save record**.
+3. Under **Equipment registry**, tap **Scan data plate** and photograph the nameplate. Check the fields that filled in and tap **Add equipment** to save the component.
 
 ### Report a problem (any staff)
-1. Tap **New request**.
-2. Pick the building and, if you know it, the equipment.
-3. Describe what's wrong and add a photo.
-4. Submit. Maintenance is notified.
+1. Tap **+ Submit a request** in the app, or open the request page (`/request`) with no sign-in.
+2. Pick the building, say where exactly and what's wrong, and how urgent it is. Add a photo.
+3. Tap **Send to maintenance**. Maintenance is notified.
 
 ### Diagnose an issue (technician)
 1. Open the equipment record and tap **Diagnose**.
@@ -218,7 +226,7 @@ Permissions are enforced on the server, not just hidden in the screen.
 3. Review the suggested causes. If it points to the plant, check the linked chiller, boiler, tower, or pump records it lists.
 
 ### Work a work order
-1. Open the work order and tap **Start**.
+1. Open the work order and tap **Start work**.
 2. Add a **before** photo.
 3. Log parts used (inventory updates on its own).
 4. Add an **after** photo, notes, and get a signature.
@@ -244,7 +252,7 @@ End the checklist line with the unit and range in brackets:
 
 ### Print QR tags
 1. Open **Rounds** and tap **Print QR tags** for every unit, or **Tags** on one walk.
-2. Tap **Print or Save PDF**. Laminate them and mount each one where the unit is serviced.
+2. Tap **Print or save PDF**. Laminate them and mount each one where the unit is serviced.
 
 ### Order parts for upcoming PM
 1. Open **PM schedule**, then **Parts**.
@@ -262,16 +270,16 @@ End the checklist line with the unit and range in brackets:
 3. Use **When can it come down?** to see the next clear days for a building.
 
 ### Log kitchen temperatures
-1. Open **Kitchen**, then **Temp log**.
-2. Enter the AM or PM reading for each unit.
-3. If a reading is out of range, a work order opens automatically.
+1. Open the menu, then **Kitchen**.
+2. Under **Temperature log**, enter the reading for each unit and tap **Log reading**.
+3. If a reading is out of range, the app asks what you did and opens a work order.
 
 ### Print the inspector binder
-1. Open **Kitchen**, then **Inspector binder**.
-2. Tap **Print or Save PDF**.
+1. Open **Kitchen** and, under **Inspector binder**, tap **Last 30 days** or **Last 90 days**.
+2. Tap **Print or save PDF**.
 
 ### Do a life safety check
-1. Scan the QR tag on the device, or open **More**, then **Life safety**, and tap the device.
+1. Scan the QR tag on the device, or open the menu, then **Life safety**, and tap the device.
 2. Tap **Pass** or **Fail** on each line and enter any readings.
 3. If you replaced pads, a battery, or had the extinguisher serviced, update the date on the same screen.
 4. Tap **Save check**. A fail opens a work order on its own.
@@ -283,8 +291,9 @@ End the checklist line with the unit and range in brackets:
 
 ### Run the monthly report (manager)
 1. Open **Reports**, then **Monthly facilities report**.
-2. Turn on **AI summary** if you want a written overview.
-3. Tap **Print or Save PDF**.
+2. Pick the month and tap **Open report**.
+3. Tap **Write summary** if you want a written AI overview.
+4. Use Share, then Print, to save a PDF, or tap **Email to managers** (needs email set up).
 
 ### Working without signal
 Keep working as normal. A banner shows you're offline. Your changes save on the phone and upload when you reconnect. Don't log out while offline or queued changes are lost.
@@ -349,9 +358,7 @@ Keep the signing keystore (`.jks`) and its password somewhere safe. Every future
 
 ## Roadmap
 - Google Play release
-- BACnet gateway box for the plant monitor (reads devices 120, 5001 and 505002)
 - Pull hour meters and readings straight from the Alerton BAS instead of typing them
-- Live video and voice diagnosis through Gemini
 - Club-owned domain
 
 ---

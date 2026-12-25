@@ -477,7 +477,7 @@ window.ES_DICT = {
 "Nothing logged yet.": "Nada anotado todavía.",
 "Nothing logged on the loop or central plant.": "Nada anotado en el circuito ni en la planta central.",
 "Water loop activity, last 45 days": "Actividad del circuito de agua, últimos 45 días",
-"Boilers, tower, pumps, and heat pumps. Several heat pumps tripping close together usually means a loop problem.": "Calderas, torre, bombas y bombas de calor. Si varias bombas de calor se disparan casi al mismo tiempo, casi siempre es un problema del circuito.",
+"Chiller, boilers, tower, pumps, PHX-1, expansion tank, water treatment, air handlers and fan coils. Several of these logging problems close together usually points to the plant or a water loop, not one unit.": "Enfriador, calderas, torre, bombas, PHX-1, tanque de expansión, tratamiento de agua, manejadoras de aire y fan coils. Si varios de estos registran problemas casi al mismo tiempo, casi siempre apunta a la planta o a un circuito de agua, no a una sola unidad.",
 "Hour meter": "Horómetro",
 "Hour meter reading": "Lectura del horómetro",
 "Hour meter logged": "Horómetro anotado",
