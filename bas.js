@@ -90,7 +90,7 @@ const ROLES = {
     ['occ', 'Occupied', ''], ['fan_cmd', 'Fan command', ''], ['fan_status', 'Fan status', ''], ['fan_speed', 'Fan speed', ''], ['dehum', 'Dehumidification', ''],
     ['space', 'Space temp', '°F'], ['space_sp', 'Occupied setpoint', '°F'], ['htg_off', 'Heating offset', '°F'], ['clg_off', 'Cooling offset', '°F'], ['htg_sp', 'Heating setpoint', '°F'], ['clg_sp', 'Cooling setpoint', '°F'],
     ['unocc_htg_sp', 'Unoccupied heating setpoint', '°F'], ['unocc_clg_sp', 'Unoccupied cooling setpoint', '°F'],
-    ['sat', 'Discharge air', '°F'], ['hw_vlv', 'HW valve', '%'], ['chw_vlv', 'CHW valve', '%'],
+    ['sat', 'Discharge air', '°F'], ['sa_htg_sp', 'Heating supply air setpoint', '°F'], ['sa_clg_sp', 'Cooling supply air setpoint', '°F'], ['hw_vlv', 'HW valve', '%'], ['chw_vlv', 'CHW valve', '%'],
     ['hwst', 'HW supply temp', '°F'], ['chwst', 'CHW supply temp', '°F'], ['ewt', 'Coil water temp', '°F'],
     ['htg', 'Heating signal', '%'], ['clg', 'Cooling signal', '%'], ['rh', 'Space humidity', '%']
   ],
@@ -168,6 +168,9 @@ const PAT = {
     not: /outside|outdoor|supply|discharge|water|pipe|unocc|bias|attained|humid|\brh\b|co2|signal|control|demand/i },
   sat: { re: SAT_RE, types: ['AI', 'AV'], prefer: ['AI', 'AV'], value: true, not: SAT_NOT },
   temp: { re: /temp|freezer|cooler|\bbox\b/i, types: ['AI', 'AV'], value: true },
+  // Supply (discharge) air targets the fan coil works to: "Heating SA Stpt", "Cooling SA Stpt".
+  sa_htg_sp: { re: /(htg|heat(ing)?)\s*(sa|da|supply(\s*air)?|discharge(\s*air)?|disch)\s*(temp\s*)?(set\s*point|stpt|\bsp\b|setpt)/i, types: ['AV', 'AI'], prefer: ['AV', 'AI'], not: /limit|offset|alarm|attained|max|min|reset/i, range: [50, 180] },
+  sa_clg_sp: { re: /(clg|cool(ing)?)\s*(sa|da|supply(\s*air)?|discharge(\s*air)?|disch)\s*(temp\s*)?(set\s*point|stpt|\bsp\b|setpt)/i, types: ['AV', 'AI'], prefer: ['AV', 'AI'], not: /limit|offset|alarm|attained|max|min|reset/i, range: [35, 80] },
   // Valve outputs: the AO that drives the actuator first; an AV only when there is no AO.
   chw_vlv: { re: [/(chw|\bcw\b|chilled|cool(ing)?|clg).*(valve|vlv)/i, /^\s*(clg|cool(ing)?)\s*(output|out|cmd|command|signal|%)\s*$/i], types: ['AO', 'AV'], prefer: ['AO', 'AV'], not: VLV_JUNK, range: [-1, 101] },
   hw_vlv: { re: [/(hw|hot water|heat(ing)?|htg|reheat).*(valve|vlv)/i, /^\s*(htg|heat(ing)?)\s*(output|out|cmd|command|signal|%)\s*$/i], types: ['AO', 'AV'], prefer: ['AO', 'AV'], not: VLV_JUNK, range: [-1, 101] },
@@ -717,6 +720,18 @@ function equipment(v) {
     return { id: e.id, kind: e.kind, ahu: e.ahu || null, dev: e.dev != null ? e.dev : (e.devs ? e.devs[0] : null), devs: e.devs || null, tag: e.tag, name: e.name, building: e.building, verify: !!e.verify, discovered: !!e.discovered, hi: e.hi || null, values: x, ts: ts || null, sat_src, sat_ts, sp_calc };
   });
 }
+/* Supply air far too hot for a closed HW valve: over 95°F, 15°F over the
+   room, and 10°F over the unit's own heating supply setpoint when it has
+   one, with the HW valve at 5% or less for the last 15 minutes. */
+function hwLeak(e, x) {
+  if (x.hw_vlv == null || x.hw_vlv > 5 || x.sat == null || x.sat <= 95 || x.dehum >= 1 || x.fan_cmd === 0) return false;
+  if (x.sat < 20 || x.sat > 200) return false; // a failed sensor, not air
+  if (x.space != null && x.sat - x.space < 15) return false;
+  if (x.sa_htg_sp != null && x.sat < x.sa_htg_sp + 10) return false;
+  const since = iso(new Date(Date.now() - 15 * 60000));
+  const r = db.prepare('SELECT COUNT(*) n, MAX(value) mx, MIN(ts) t0 FROM plant_readings WHERE key=? AND ts>=?').get(`${e.id}.hw_vlv`, since);
+  return !!(r && r.n >= 2 && r.mx <= 5 && Date.now() - Date.parse(r.t0) >= 9 * 60000);
+}
 /* Raypak short cycling. Prefer the VERSA's cycle counter (change over the last
    hour, 16-bit rollover handled). Without it, count off-to-on edges in the
    firing rate, which at the 5-minute scan only catches the slower cycles. */
@@ -753,6 +768,12 @@ function hits(v) {
         }
       }
       if (x.chw_vlv >= 95 && x.sat != null && x.sat > 62 && x.fan_status !== 0 && !(x.dehum >= 1) && !(x.hw_vlv > 20)) add('nocool', 'warn', `${e.tag} CHW valve wide open, supply ${f1(x.sat)}°F`, x.chwst != null && x.chwst > 60 ? `${e.name}. Chilled water reaching the unit is ${f1(x.chwst)}°F, so there is no cooling to give: check the chiller or PHX and the CHW pump.` : `${e.name}. The coil isn't cooling: check CHW flow, isolation valves, actuator, or an override holding the valve.`);
+      // Hot air with the HW valve closed (12/22, FCU-2: 123°F supply, HW 0%, CW 99%):
+      // hot water is getting through a valve that reads shut. Only once the
+      // valve has read closed for 15 minutes, so a coil still cooling down
+      // after the valve closes is left alone.
+      if (e.kind === 'fcu' && hwLeak(e, x)) add('hwleak', 'warn', `${e.tag} supply air ${f1(x.sat)}°F with the HW valve closed`,
+        `${e.name}. The HW valve reads ${Math.round(x.hw_vlv)}%${x.chw_vlv != null ? ` and the CW valve ${Math.round(x.chw_vlv)}%` : ''}${x.sa_htg_sp != null ? `, heating supply setpoint ${f1(x.sa_htg_sp)}°F` : ''}${x.space != null ? `, room ${f1(x.space)}°F` : ''}. Hot water is getting through: the HW valve may be passing or stuck open, its actuator may not be closing, or it is held open by hand. Feel the HW return at the coil; hot means flow. Also check the supply air sensor.`);
       if (e.kind === 'fcu' && x.hw_vlv >= 95 && x.sat != null && x.sat < 75 && x.fan_status !== 0 && x.occ !== 0 && !(x.dehum >= 1) && !(x.chw_vlv > 20)) add('noheat', 'warn', `${e.tag} HW valve wide open, supply ${f1(x.sat)}°F`, x.hwst != null && x.hwst < 100 ? `${e.name}. Heating water reaching the unit is ${f1(x.hwst)}°F: check the boilers and the HW pump.` : `${e.name}. The coil isn't heating: check HW flow, isolation valves, the actuator, air in the coil, or an override holding the valve.`);
     }
     if (e.kind === 'hwplant' || e.kind === 'dhw') for (const n of [1, 2]) {

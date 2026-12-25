@@ -17,7 +17,7 @@ Install (on the CCLR-HVAC PC)
 2. Double-click install_bas_scan.bat and click Yes.
 3. Leave the window open for the first scan (10 to 20 minutes). It shows
    what it found and sends it to the app.
-4. In the app: Plant > All BAS lists every device. Fan coils, Exhaust fans,
+4. In the app: Plant > BAS > All points lists every device. Fan coils, Exhaust fans,
    Walk-ins and Zones fill in with live values.
 
 Boiler trend history (12/11)
