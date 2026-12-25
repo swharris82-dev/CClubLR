@@ -140,7 +140,8 @@ function readiness(ev, all) {
     const q = tags.map(() => '?').join(',');
     const wos = db.prepare(`SELECT w.id, w.title, w.priority, u.apt FROM work_orders w JOIN units u ON u.id=w.unit_id
       WHERE w.status IN ('new','open','in_progress','on_hold') AND w.source!='pm' AND u.apt IN (${q})`).all(...tags);
-    wos.forEach(w => add(w.priority === 'emergency' ? 'red' : 'yellow', `Open repair on ${w.apt}: ${w.title}`, '', { wo: w.id, tag: w.apt }));
+    // A work order opened for something already on this list covers it, not adds to it.
+    wos.filter(w => { const i = issues.find(x => !x.wo && x.tag === w.apt && x.title.slice(0, 120) === w.title); if (i) i.wo = w.id; return !i; }).forEach(w => add(w.priority === 'emergency' ? 'red' : 'yellow', `Open repair on ${w.apt}: ${w.title}`, '', { wo: w.id, tag: w.apt }));
     const pms = db.prepare(`SELECT p.title, p.next_due, u.apt FROM pm_tasks p JOIN units u ON u.id=p.unit_id WHERE p.active=1 AND date(p.next_due) < date(?) AND u.apt IN (${q})`).all(new Date(now).toISOString().slice(0, 10), ...tags);
     if (pms.length) add('yellow', `${pms.length} overdue PM on ${[...new Set(pms.map(p => p.apt))].join(', ')}`, pms.slice(0, 3).map(p => p.title).join(' · '), { act: 'pm' });
     ok('Repairs and PM', !wos.length && !pms.length);
