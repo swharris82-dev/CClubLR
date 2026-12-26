@@ -7,6 +7,7 @@
  */
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
+const security = require('./security');
 const { db } = require('./db');
 
 const DEMO_MODE = process.env.DEMO_MODE === 'true';
@@ -501,6 +502,8 @@ function computeAlerts(user) {
   try { out.push(...require('./lifesafety').alerts(user)); } catch (e) { /* optional module */ }
   try { out.push(...require('./plant').alerts(user)); } catch (e) { /* optional module */ }
   try { out.push(...require('./weather').alerts(user)); } catch (e) { /* optional module */ }
+  try { out.push(...require('./backups').alerts(user)); } catch (e) { /* optional module */ }
+  try { out.push(...require('./security').alerts(user)); } catch (e) { /* optional module */ }
   const rank = { critical: 0, warn: 1, info: 2 };
   return out.sort((a, b) => rank[a.level] - rank[b.level]);
 }
@@ -1074,10 +1077,13 @@ function mount(app, auth, hooks = {}) {
     if (req.user.id <= 0) return res.status(400).json({ error: 'Demo accounts have no password' });
     const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id);
     const b = req.body || {};
-    if (!bcrypt.compareSync(b.current || '', u.password_hash)) return res.status(400).json({ error: 'Current password is wrong' });
-    if (String(b.next || '').length < 8) return res.status(400).json({ error: 'New password must be at least 8 characters' });
-    db.prepare('UPDATE users SET password_hash=?, must_change=0 WHERE id=?').run(bcrypt.hashSync(b.next, 10), u.id);
-    res.json({ ok: true });
+    if (security.locked(req, u.email)) return res.status(429).json({ error: 'Too many wrong tries. Wait 15 minutes.' });
+    if (!bcrypt.compareSync(String(b.current || ''), u.password_hash)) { security.failed(req, u.email); return res.status(400).json({ error: 'Current password is wrong' }); }
+    if (String(b.next || '').length < 12) return res.status(400).json({ error: 'New password must be at least 12 characters' });
+    db.prepare('UPDATE users SET password_hash=?, must_change=0 WHERE id=?').run(bcrypt.hashSync(String(b.next), 10), u.id);
+    security.endSessions(u.id); security.log('changed password', u.email, req, req.user.name);
+    // Every other phone is signed out. This one gets a fresh sign-in.
+    res.json({ ok: true, token: sign(db.prepare('SELECT * FROM users WHERE id=?').get(u.id)) });
   });
 
   /* ----- team (admin/manager) ----- */
@@ -1103,6 +1109,7 @@ function mount(app, auth, hooks = {}) {
     const temp = tempPassword();
     const info = db.prepare(`INSERT INTO users (email, name, password_hash, role, property_id, phone, dept, active, must_change) VALUES (?,?,?,?,1,?,?,1,1)`)
       .run(email, name, bcrypt.hashSync(temp, 10), role, clip(b.phone, 30), clip(b.dept, 60));
+    security.log('account added as ' + role, email, req, req.user.name);
     res.json({ user: publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(info.lastInsertRowid)), temp_password: temp });
   });
   app.put('/api/users/:id', auth, (req, res) => {
@@ -1115,6 +1122,7 @@ function mount(app, auth, hooks = {}) {
     if (u.role === 'admin' && (role !== 'admin' || !active) && adminsLeft(u.id) === 0) return res.status(400).json({ error: 'You need at least one active admin' });
     db.prepare('UPDATE users SET name=?, role=?, phone=?, dept=?, active=? WHERE id=?')
       .run(clip(b.name, 80) || u.name, role, b.phone === undefined ? u.phone : clip(b.phone, 30), b.dept === undefined ? u.dept : clip(b.dept, 60), active, u.id);
+    if (role !== u.role || active !== u.active) security.log(active ? 'role set to ' + role : 'account turned off', u.email, req, req.user.name);
     res.json({ user: publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(u.id)) });
   });
   /* Remove a person for good. History (work orders, logs, sign-offs) keeps
@@ -1131,6 +1139,7 @@ function mount(app, auth, hooks = {}) {
       db.prepare('DELETE FROM users WHERE id=?').run(u.id);
       return n;
     })();
+    security.log('account removed', u.email, req, req.user.name);
     res.json({ ok: true, unassigned: freed });
   });
   app.post('/api/users/:id/reset', auth, (req, res) => {
@@ -1139,6 +1148,7 @@ function mount(app, auth, hooks = {}) {
     const err = canTouch(req.user, u, u.role); if (err) return res.status(403).json({ error: err });
     const temp = tempPassword();
     db.prepare('UPDATE users SET password_hash=?, must_change=1 WHERE id=?').run(bcrypt.hashSync(temp, 10), u.id);
+    security.endSessions(u.id); security.log('password reset', u.email, req, req.user.name);
     res.json({ temp_password: temp });
   });
 
