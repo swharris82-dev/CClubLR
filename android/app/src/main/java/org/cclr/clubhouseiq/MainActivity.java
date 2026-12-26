@@ -57,6 +57,7 @@ public class MainActivity extends Activity {
     private static final int REQ_LIVE_PERM = 43;
     private PermissionRequest pendingWebPerm;
     private static final String HOST = Uri.parse(BuildConfig.APP_URL).getHost();
+    private static final String COURSE_HOST = "course-iq-sq3q.onrender.com"; // opens inside Clubhouse IQ
     private static final int NAVY = Color.parseColor("#1F3A63");
 
     private WebView web;
@@ -119,7 +120,8 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
-                if (!req.isForMainFrame()) return false; // Course IQ opens inside the page
+                String sch = String.valueOf(req.getUrl().getScheme());
+                if (!req.isForMainFrame() && sch.startsWith("http")) return false; // Course IQ opens inside the page
                 return handleExternal(req.getUrl());
             }
 
@@ -166,7 +168,8 @@ public class MainActivity extends Activity {
             public void onPermissionRequest(PermissionRequest request) {
                 // Camera and microphone for live video diagnosis, only for our
                 // own site. Android has to grant them to the app first.
-                if (request.getOrigin() == null || !HOST.equals(request.getOrigin().getHost())) { request.deny(); return; }
+                String from = request.getOrigin() == null ? null : request.getOrigin().getHost();
+                if (!HOST.equals(from) && !COURSE_HOST.equals(from)) { request.deny(); return; }
                 List<String> need = new ArrayList<>();
                 for (String r : request.getResources()) {
                     if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r) && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.CAMERA);
