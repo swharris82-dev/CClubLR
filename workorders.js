@@ -708,7 +708,7 @@ module.exports = function mount(app, auth) {
   app.post('/api/public/request', (req, res) => {
     const b = req.body || {};
     if (b.website) return res.json({ ticket: 0, code: '' }); // honeypot field, bots fill it
-    if (rateLimited(req.ip)) return res.status(429).json({ error: 'Too many requests from this device. Call maintenance directly.' });
+    if (rateLimited(require('./security').ipOf(req))) return res.status(429).json({ error: 'Too many requests from this device. Call maintenance directly.' });
     const name = clip(b.name, 80);
     const what = clip(b.description, 2000);
     const building = clip(b.building, 80);

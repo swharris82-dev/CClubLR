@@ -8,8 +8,10 @@ const { getProfile, listTypes, requiresErrorCode } = require('./profiles');
 const { listManufacturers, getManufacturer } = require('./manufacturers');
 const ops = require('./ops');
 const ai = require('./ai');
+const security = require('./security');
 
 const app = express();
+security.headers(app);
 // Data plate photos arrive as base64 in the request body, so this has to be
 // larger than the 1mb an all-text API would need.
 app.use(express.json({ limit: '12mb' }));
@@ -41,7 +43,7 @@ if (DEMO_MODE) {
 /* ================= AUTH ================= */
 
 function sign(user) {
-  return jwt.sign({ id: user.id, email: user.email, name: user.name, role: user.role }, JWT_SECRET, { expiresIn: '30d' });
+  return jwt.sign({ id: user.id, email: user.email, name: user.name, role: user.role, sn: user.session_no || 0 }, JWT_SECRET, { expiresIn: '30d' });
 }
 
 // Every signed-in route runs through here. The role comes from the database,
@@ -51,7 +53,7 @@ function auth(req, res, next) {
   const h = req.headers.authorization || '';
   const token = h.startsWith('Bearer ') ? h.slice(7) : null;
   let payload = null;
-  if (token) { try { payload = jwt.verify(token, JWT_SECRET); } catch (e) { payload = null; } }
+  if (token) { try { payload = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }); } catch (e) { payload = null; } }
   if (!payload) {
     if (DEMO_MODE) payload = ops.DEMO_USERS.admin;
     else return res.status(401).json({ error: token ? 'Session expired, sign in again' : 'Not signed in' });
@@ -61,9 +63,10 @@ function auth(req, res, next) {
     const d = Object.values(ops.DEMO_USERS).find(u => u.id === payload.id) || ops.DEMO_USERS.admin;
     req.user = Object.assign({}, d);
   } else {
-    const u = db.prepare('SELECT id, email, name, role, active, dept FROM users WHERE id=?').get(payload.id);
+    const u = db.prepare('SELECT id, email, name, role, active, dept, session_no FROM users WHERE id=?').get(payload.id);
     if (!u) return res.status(401).json({ error: 'Account not found, sign in again' });
     if (!u.active) return res.status(401).json({ error: 'This account is turned off. Ask a manager.' });
+    if ((payload.sn || 0) !== u.session_no) return res.status(401).json({ error: 'Session expired, sign in again' });
     req.user = u;
   }
   const denied = ops.gate(req);
@@ -108,7 +111,9 @@ app.post('/api/signup', (req, res) => {
   if (!ALLOW_SIGNUP) return res.status(403).json({ error: 'Signups are closed. Ask your manager to create your account.' });
   const { email, password, name } = req.body || {};
   if (!email || !password || !name) return res.status(400).json({ error: 'Name, email and password are required' });
-  if (password.length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' });
+  if (typeof email !== 'string' || typeof password !== 'string') return res.status(400).json({ error: 'Name, email and password are required' });
+  if (security.over(req, 'signup', 5)) return res.status(429).json({ error: 'Too many sign-ups from here. Try again in 15 minutes.' });
+  if (password.length < 12) return res.status(400).json({ error: 'Password must be at least 12 characters' });
   const existing = db.prepare('SELECT id FROM users WHERE email=?').get(email.toLowerCase());
   if (existing) return res.status(400).json({ error: 'That email already has an account' });
 
@@ -124,15 +129,20 @@ app.post('/api/signup', (req, res) => {
   res.json({ token: sign(user), user: ops.publicUser(user) });
 });
 
+const NO_USER_HASH = bcrypt.hashSync(require('crypto').randomBytes(16).toString('hex'), 10);
 app.post('/api/login', (req, res) => {
-  const { email, password } = req.body || {};
-  const user = db.prepare('SELECT * FROM users WHERE email=?').get((email || '').toLowerCase());
-  if (!user || !bcrypt.compareSync(password || '', user.password_hash)) {
+  const email = String((req.body || {}).email || '').toLowerCase().slice(0, 120), password = String((req.body || {}).password || '');
+  if (security.locked(req, email)) return res.status(429).json({ error: 'Too many wrong tries. Wait 15 minutes, or ask a manager to reset your password.' });
+  const user = db.prepare('SELECT * FROM users WHERE email=?').get(email);
+  // Check against a dummy hash when there is no account, so both take as long.
+  if (!bcrypt.compareSync(password, user ? user.password_hash : NO_USER_HASH) || !user) {
+    security.failed(req, email);
     return res.status(401).json({ error: 'Wrong email or password' });
   }
   if (!user.active) {
     return res.status(403).json({ error: user.last_login ? 'This account is turned off. Ask a manager.' : 'Your account is waiting for a manager to approve it.' });
   }
+  security.passed(req, email);
   db.prepare(`UPDATE users SET last_login=datetime('now') WHERE id=?`).run(user.id);
   res.json({ token: sign(user), user: ops.publicUser(user) });
 });
@@ -196,6 +206,7 @@ app.get('/api/admin/backup', auth, async (req, res) => {
 });
 
 require('./backups').mount(app, auth);
+security.mount(app, auth);
 
 app.post('/api/admin/restore', auth, express.raw({ type: 'application/octet-stream', limit: '300mb' }), (req, res) => {
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'Only an admin can restore a backup' });

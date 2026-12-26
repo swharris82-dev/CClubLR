@@ -103,7 +103,7 @@ async function accountSheet(forcePw){
   let h='';
   if(forcePw) h+='<div class="note n-warr" style="margin-bottom:12px"><b>Set your own password</b>You signed in with a temporary one.</div>';
   h+='<div class="panel"><div class="eyebrow">Change password</div>'+
-     F('Current password',inp('pwC','','','password'))+F('New password (8+ characters)',inp('pwN','','','password'))+
+     F('Current password',inp('pwC','','','password'))+F('New password (12+ characters)',inp('pwN','','','password'))+
      '<button class="btn full" style="margin-top:12px" onclick="savePw()">Update password</button>'+errBox('pwMsg')+'</div>';
   if(!me.demo){
     h+='<div class="panel"><div class="eyebrow">Profile</div>'+F('Name',inp('meN',me.name))+F('Cell number for text alerts',inp('meP',me.phone,'501-555-0123','tel'))+
@@ -120,7 +120,7 @@ async function accountSheet(forcePw){
   sheet(me.name,'My account',h);
 }
 async function savePw(){
-  try{ await api('/me/password',{method:'POST',body:{current:$('pwC').value,next:$('pwN').value}}); ME.must_change=false; toast('Password updated'); closeSheet(); }
+  try{ const d=await api('/me/password',{method:'POST',body:{current:$('pwC').value,next:$('pwN').value}}); if(d.token){ TOKEN=d.token; store.set('ciq_token',TOKEN); } ME.must_change=false; toast('Password updated'); closeSheet(); }
   catch(e){ showErr('pwMsg',e); }
 }
 async function saveMe(){
