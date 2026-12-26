@@ -1,3 +1,4 @@
+require('./secret'); // before anything reads JWT_SECRET
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
@@ -19,7 +20,7 @@ const wantsSpanish = req => String(req.get('x-lang') || '').toLowerCase().starts
 const SPANISH_NOTE = `\n\nLANGUAGE: The technician reading this has the app set to Spanish. Write every piece of human-readable text in clear, plain Latin American Spanish that a maintenance crew would use. Keep JSON keys, enum values (like priority), asset tags, model and serial numbers, fault codes, part numbers, and units exactly as they are. Common trade terms the crew says in English on the job (breaker, contactor, capacitor, chiller) may stay in English in parentheses after the Spanish word.`;
 app.use(express.static(path.join(__dirname, 'public')));
 
-const JWT_SECRET = process.env.JWT_SECRET || 'change-me-in-production';
+const JWT_SECRET = process.env.JWT_SECRET;
 const ALLOW_SIGNUP = process.env.ALLOW_SIGNUP !== 'false';
 const DEMO_MODE = process.env.DEMO_MODE === 'true';
 
@@ -194,10 +195,16 @@ app.get('/api/admin/backup', auth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: 'Backup failed: ' + e.message }); }
 });
 
+require('./backups').mount(app, auth);
+
 app.post('/api/admin/restore', auth, express.raw({ type: 'application/octet-stream', limit: '300mb' }), (req, res) => {
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'Only an admin can restore a backup' });
   if (DEMO_MODE) return res.status(400).json({ error: 'Restore is turned off in demo mode' });
-  const buf = req.body;
+  let buf = req.body;
+  if (Buffer.isBuffer(buf) && buf[0] === 0x1f && buf[1] === 0x8b) { // nightly backups are gzipped
+    try { buf = require('zlib').gunzipSync(buf, { maxOutputLength: 300 * 1048576 }); }
+    catch (e) { return res.status(400).json({ error: 'That backup file is damaged or too large' }); }
+  }
   if (!Buffer.isBuffer(buf) || buf.length < 4096 || buf.slice(0, 15).toString() !== 'SQLite format 3') {
     return res.status(400).json({ error: 'That is not a Clubhouse IQ backup file' });
   }
@@ -214,9 +221,11 @@ app.post('/api/admin/restore', auth, express.raw({ type: 'application/octet-stre
     // Keep the current data beside it, in case the restore was a mistake.
     try { db.pragma('wal_checkpoint(TRUNCATE)'); } catch (e) {}
     db.close();
-    try { fs.copyFileSync(DB_FILE, DB_FILE + '.before-restore'); } catch (e) {}
+    // Moved, not copied: a second 1 GB copy would not fit on the disk.
+    fs.renameSync(DB_FILE, DB_FILE + '.before-restore');
     ['-wal', '-shm'].forEach(x => { try { fs.unlinkSync(DB_FILE + x); } catch (e) {} });
-    fs.renameSync(incoming, DB_FILE);
+    try { fs.renameSync(incoming, DB_FILE); }
+    catch (e) { fs.renameSync(DB_FILE + '.before-restore', DB_FILE); throw e; }
     res.json({ ok: true });
     console.log('  Database restored from an uploaded backup. Restarting.');
     setTimeout(() => process.exit(0), 800); // the host starts it again on the new data

@@ -173,7 +173,7 @@ function gaps(limit) {
 }
 
 /* ---------------- acknowledge from a phone ---------------- */
-const SECRET = () => process.env.JWT_SECRET || 'change-me-in-production';
+const SECRET = () => process.env.JWT_SECRET;
 function sign(what) { return crypto.createHmac('sha256', SECRET()).update(String(what)).digest('base64url').slice(0, 32); }
 function tokenOk(what, t) {
   const want = sign(what), got = String(t || '');

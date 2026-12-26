@@ -362,22 +362,31 @@
   /* ---------- backup and restore (admin) ---------- */
   window.dataSheet = function(){
     sheet('Back up data','', '<div class="panel"><div class="eyebrow">Download a backup</div>'+
-      '<div class="mid" style="margin-bottom:12px">Saves every piece of equipment, work order, PM task, part, vendor, and account into one file. Keep a copy somewhere safe.</div>'+
+      '<div class="mid" style="margin-bottom:12px">Saves every piece of equipment, work order, PM task, part, vendor, and account into one file. Plant trend readings and manual PDFs are left out. Keep a copy somewhere safe.</div>'+
       '<button class="btn full" id="bkGet">Download backup file</button><div class="dim" id="bkMsg" style="margin-top:9px"></div></div>'+
+      '<div class="panel"><div class="eyebrow">Nightly backups</div><div class="dim" id="bkList">Loading</div></div>'+
       '<div class="panel"><div class="eyebrow">Restore from a backup</div>'+
       '<div class="mid" style="margin-bottom:12px">Use this to move the app to a new host. It replaces everything on this server with what is in the file, then the app restarts.</div>'+
-      '<input type="file" id="bkFile" accept=".db,.sqlite,application/octet-stream"><button class="btn-2 full" style="margin-top:10px" id="bkPut">Restore this file</button>'+
+      '<input type="file" id="bkFile" accept=".db,.sqlite,.gz,application/gzip,application/octet-stream"><button class="btn-2 full" style="margin-top:10px" id="bkPut">Restore this file</button>'+
       '<div class="dim" id="bkMsg2" style="margin-top:9px"></div></div>');
-    $('bkGet').onclick=async()=>{
+    const bkSave=async(file)=>{
       $('bkMsg').textContent='Preparing the file';
       try{
-        const r=await fetch('/api/admin/backup',{headers:{Authorization:'Bearer '+TOKEN}});
+        const r=await fetch('/api/admin/backups/download'+(file?'?file='+encodeURIComponent(file):''),{headers:{Authorization:'Bearer '+TOKEN}});
         if(!r.ok) throw new Error((await r.json().catch(()=>({}))).error||'Backup failed');
         const a=document.createElement('a'); a.href=URL.createObjectURL(await r.blob());
-        a.download='clubhouse-iq-backup-'+today()+'.db'; document.body.appendChild(a); a.click(); a.remove();
-        $('bkMsg').textContent='Downloaded.';
+        a.download=file||('clubhouse-iq-'+today()+'.db.gz'); document.body.appendChild(a); a.click(); a.remove();
+        $('bkMsg').textContent='Downloaded.'; bkLoad();
       }catch(e){ $('bkMsg').innerHTML='<span style="color:var(--rose)">'+esc(e.message)+'</span>'; }
     };
+    const bkLoad=async()=>{
+      let d; try{ d=await api('/admin/backups'); }catch(e){ d={backups:[],error:e.message}; }
+      const el=$('bkList'); if(!el) return;
+      el.innerHTML=(d.error?'<div style="color:var(--rose);margin-bottom:8px" data-noi18n>'+esc(d.error)+'</div>':'')+
+        (d.backups.length?d.backups.map(b=>'<button class="btn-2 full" style="margin-top:8px" data-bk="'+esc(b.file)+'" data-noi18n>'+esc(b.file.slice(13,23))+' · '+(b.size/1048576).toFixed(1)+' MB</button>').join(''):'<span>None yet. The first one is made tonight.</span>');
+      el.querySelectorAll('[data-bk]').forEach(x=>{ x.onclick=()=>bkSave(x.dataset.bk); });
+    };
+    $('bkGet').onclick=()=>bkSave(''); bkLoad();
     $('bkPut').onclick=async()=>{
       const f=$('bkFile').files[0]; if(!f){ $('bkMsg2').textContent='Pick the backup file first.'; return; }
       if(!confirm('Replace everything on this server with the backup file? This cannot be undone.')) return;
