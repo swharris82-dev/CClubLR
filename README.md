@@ -41,7 +41,7 @@ Repository: github.com/swharris82-dev/CClubLR
 - Managers edit the room map on the Autopilot screen. It starts from the club's AHU sheet; confirm it in the field.
 
 ### Course IQ link
-- Course IQ stays its own app (own code, data, server). The Clubhouse / Course switch opens it inside Clubhouse IQ. With the same `SUITE_SECRET` (24+ characters) on both services, people signed in here go straight in, and Today shows a course summary.
+- Course IQ stays its own app (own code, data, server). The Clubhouse / Course switch opens it inside Clubhouse IQ. People signed in here go straight in (a signed one-minute pass, no shared password to set up), and Today shows a course summary.
 
 ### Today and Filters
 - **Today** is the home screen: alerts that need attention, the central plant at a glance, your open work, PM due, and this month's numbers for managers, with quick buttons to scan a tag, find equipment, start a work order or open Filters.

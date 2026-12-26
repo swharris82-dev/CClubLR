@@ -119,6 +119,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                if (!req.isForMainFrame()) return false; // Course IQ opens inside the page
                 return handleExternal(req.getUrl());
             }
 
