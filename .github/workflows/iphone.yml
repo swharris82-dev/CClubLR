@@ -1,0 +1,86 @@
+# iPhone app. Every push that touches ios/ compiles the app on a cloud Mac and
+# runs it in a simulator on sample data, with screenshots.
+# Run it by hand with "upload" checked to sign it and send it to TestFlight.
+# Upload needs these repository secrets (docs/app-stores.md says how):
+#   APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8
+name: iPhone app
+on:
+  push:
+    paths: ['ios/**', '.github/workflows/iphone.yml']
+  workflow_dispatch:
+    inputs:
+      upload: { description: 'Sign and send to TestFlight', type: boolean, default: false }
+permissions: { contents: read }
+jobs:
+  test:
+    if: ${{ !inputs.upload }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - name: Xcode project, pointed at a sample server on this Mac
+        run: |
+          xcodebuild -version
+          brew install xcodegen
+          npm ci --no-audit --no-fund
+          cd ios && xcodegen generate
+          P=App/Info.plist; B=/usr/libexec/PlistBuddy
+          $B -c 'Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true' $P
+          $B -c 'Add :WKAppBoundDomains: string localhost' $P
+      - name: Compile for real iPhones (unsigned)
+        run: |
+          cd ios && xcodebuild -project ClubhouseIQ.xcodeproj -scheme ClubhouseIQ -configuration Release -destination 'generic/platform=iOS' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO build 2>&1 | tee /tmp/device.log | grep -E "error:|warning: .*\.swift|\.swift.*warning:|BUILD" ; grep -q "BUILD SUCCEEDED" /tmp/device.log
+      - name: Compile for the simulator
+        run: |
+          cd ios && xcodebuild -project ClubhouseIQ.xcodeproj -scheme ClubhouseIQ -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/ds CIQ_APP_URL=http://localhost:3999/ CODE_SIGN_IDENTITY=- build 2>&1 | tee /tmp/sim.log | grep -E "error:|BUILD" ; grep -q "BUILD SUCCEEDED" /tmp/sim.log
+      - name: Run it and take pictures
+        run: |
+          DEMO_MODE=true DATA_DIR=/tmp/demo PORT=3999 node server.js > /tmp/server.log 2>&1 &
+          mkdir -p /tmp/shots; xcrun simctl list devicetypes | grep -E "iPhone|iPad" | tail -20
+          APP=/tmp/ds/Build/Products/Debug-iphonesimulator/ClubhouseIQ.app
+          shoot() { # name, device type
+            U=$(xcrun simctl create "$1" "$2") && xcrun simctl boot "$U" && xcrun simctl bootstatus "$U" -b > /dev/null
+            xcrun simctl status_bar "$U" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 || true
+            xcrun simctl install "$U" "$APP"
+            for s in today work equipment plant pm; do
+              xcrun simctl terminate "$U" org.cclr.clubhouseiq 2>/dev/null || true
+              T=$s; [ $s = equipment ] && T=record
+              xcrun simctl launch "$U" org.cclr.clubhouseiq -CIQStart "/?tab=$T"
+              sleep 28; xcrun simctl io "$U" screenshot "/tmp/shots/$1-$s.png"
+            done
+            xcrun simctl spawn "$U" launchctl list | grep -c clubhouseiq || (echo "The app is not running"; exit 1)
+            xcrun simctl shutdown "$U"
+          }
+          shoot iphone "iPhone 17 Pro Max"
+          shoot ipad "iPad Pro 13-inch (M5)" || shoot ipad2 "iPad Pro 13-inch (M4)" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone-screens, path: "/tmp/shots\n/tmp/*.log" }
+  testflight:
+    if: ${{ inputs.upload }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Sign and upload
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          for v in APPLE_TEAM_ID KEY_ID ISSUER KEY_P8; do [ -n "${!v}" ] || { echo "::error::Add the $v secret first (docs/app-stores.md)"; exit 1; }; done
+          brew install xcodegen
+          K=$RUNNER_TEMP/AuthKey_$KEY_ID.p8; printf '%s' "$KEY_P8" > "$K"
+          cd ios && xcodegen generate
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $K -authenticationKeyID $KEY_ID -authenticationKeyIssuerID $ISSUER"
+          xcodebuild -project ClubhouseIQ.xcodeproj -scheme ClubhouseIQ -configuration Release -destination 'generic/platform=iOS' -archivePath $RUNNER_TEMP/app.xcarchive CURRENT_PROJECT_VERSION=${{ github.run_number }} $AUTH archive | grep -E "error:|ARCHIVE"
+          cat > $RUNNER_TEMP/export.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>teamID</key><string>$APPLE_TEAM_ID</string><key>signingStyle</key><string>automatic</string></dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath $RUNNER_TEMP/app.xcarchive -exportOptionsPlist $RUNNER_TEMP/export.plist -exportPath $RUNNER_TEMP/out $AUTH
+          rm -f "$K"

@@ -270,6 +270,7 @@ function evaluate() {
     if (!cur) {
       const info = db.prepare(`INSERT INTO plant_alarms (rule, level, equipment, title, detail, fault, started_at) VALUES (?,?,?,?,?,?,?)`)
         .run(h.id, h.level, h.eq, h.title, h.detail, h.fault || '', h.since || now);
+      try { require('./native').plantAlarm({ rule: h.id, level: h.level, title: h.title, detail: h.detail }); } catch (e) { /* phone push is optional */ }
       try { watchdog.onOpened(db.prepare('SELECT * FROM plant_alarms WHERE id=?').get(info.lastInsertRowid)); } catch (e) { /* gap log is extra */ }
     }
     else db.prepare('UPDATE plant_alarms SET detail=?, title=? WHERE id=?').run(h.detail, h.title, cur.id);

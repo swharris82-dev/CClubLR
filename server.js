@@ -175,6 +175,8 @@ require('./calendar').mount(app, auth);
 require('./pointsuggest').mount(app, auth);
 require('./zones').mount(app, auth);
 langs.mount(app, auth);
+require('./privacy').mount(app, auth);
+require('./native').mount(app, auth);
 
 // Air handling units from the club's AHU sheet. Adds any that are missing,
 // never overwrites ones already edited in the app.
