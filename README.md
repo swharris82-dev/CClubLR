@@ -391,12 +391,12 @@ Server settings (Render, Environment):
 | Setting | For |
 | --- | --- |
 | `FIREBASE_SERVICE_ACCOUNT` | Android push. Firebase console > Project settings > Service accounts > Generate new private key. Paste the JSON on one line. |
-| `APNS_KEY`, `APNS_KEY_ID`, `APPLE_TEAM_ID` | iPhone push and tag links. See `ios/README.md`. |
+| `APNS_KEY`, `APNS_KEY_ID`, `APPLE_TEAM_ID` | iPhone push and tag links. See `docs/app-stores.md`. |
 | `ANDROID_CERT_SHA256` | Android tag links open the app without asking. Play Console > Setup > App signing > SHA-256 (app signing key, then upload key, comma separated). |
 
 Android push also needs `android/app/google-services.json` (Firebase console > Add app > Android, package `org.cclr.clubhouseiq`). Without it the app builds and runs, just without push.
 
-The iPhone app is built in the cloud with Codemagic (`codemagic.yaml`). Steps are in `ios/README.md`.
+Both phone apps are built by GitHub Actions (`.github/workflows/`). Store setup is in `docs/app-stores.md`.
 
 ### Google Play listing links
 - Privacy policy: `https://clubhouse-iq.onrender.com/privacy.html`

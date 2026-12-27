@@ -15,7 +15,7 @@ jobs:
   test:
     if: ${{ !inputs.signed }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -32,21 +32,22 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           DEMO_MODE=true DATA_DIR=/tmp/demo PORT=3999 node server.js > /tmp/server.log 2>&1 &
+          export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p $ANDROID_AVD_HOME
           export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
           echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n p -k "system-images;android-36;google_apis;x86_64" -d pixel_7
           emulator -avd p -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 > /tmp/emu.log 2>&1 &
-          adb wait-for-device; timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'; sleep 15
+          timeout 120 adb wait-for-device; timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'; sleep 15
           adb install -r android/app/build/outputs/apk/debug/app-debug.apk
           mkdir -p /tmp/shots; adb logcat -c
           for s in today work record plant pm; do
             adb shell am force-stop org.cclr.clubhouseiq
-            adb shell am start -W -n org.cclr.clubhouseiq/.MainActivity -a android.intent.action.VIEW -d "http://10.0.2.2:3999/?tab=$s"
+            timeout 60 adb shell am start -W -n org.cclr.clubhouseiq/.MainActivity -a android.intent.action.VIEW -d "http://10.0.2.2:3999/?tab=$s"
             sleep 30; adb exec-out screencap -p > /tmp/shots/android-$s.png
           done
           adb logcat -d | grep -E "AndroidRuntime|chromium.*(CONSOLE|ERROR)" > /tmp/app.log || true
           adb shell pidof org.cclr.clubhouseiq || (echo "The app is not running"; exit 1)
           ! grep -q "FATAL EXCEPTION" /tmp/app.log
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with: { name: android-screens, path: "/tmp/shots\n/tmp/*.log" }
   bundle:
@@ -69,7 +70,7 @@ jobs:
           echo "$KS" | base64 -d > $RUNNER_TEMP/upload.jks; export CIQ_KEYSTORE=$RUNNER_TEMP/upload.jks
           [ -z "$GSJ" ] || printf '%s' "$GSJ" > android/app/google-services.json
           cd android && ./gradlew --no-daemon bundleRelease assembleRelease -PversionCode=$((100 + ${{ github.run_number }}))
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: clubhouse-iq-play
           path: |
