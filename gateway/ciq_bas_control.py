@@ -15,6 +15,10 @@ Safety
   plus zone setpoints on "zone_devices" and air handler controls on
   "ahu_devices", each with their own limits checked here.
 - Numbers outside the app's limits are refused here too.
+- Any other point (pt.<device>.<object>, from Plant > BAS > Adjust points) is
+  written only when "allow_points" is true, never on "never_devices" (the
+  chiller panel, tower drive and Raypak), and analog values only with limits
+  sent by the app.
 - Outputs (AO/BO) are written at priority 8 (manual operator). "Auto"
   relinquishes priority 8 so the BAS program takes back control. Setpoint
   AVs are written to present value, the same way Compass changes them.
@@ -39,7 +43,7 @@ os.chdir(HERE)
 from bacpypes3.argparse import SimpleArgumentParser  # noqa: E402
 from bacpypes3.app import Application  # noqa: E402
 from bacpypes3.pdu import Address  # noqa: E402
-from bacpypes3.primitivedata import ObjectIdentifier, Null  # noqa: E402
+from bacpypes3.primitivedata import ObjectIdentifier, Null, Unsigned  # noqa: E402
 
 try:
     from bacpypes3.settings import settings as _settings
@@ -77,7 +81,7 @@ if os.name == "nt":
     except Exception:  # noqa: BLE001
         pass
 
-VERSION = "ctl-2026-12-03c"
+VERSION = "ctl-2026-12-27"
 LOG = os.path.join(HERE, "bas_control.log")
 DEFAULTS = {
     "server_url": "",
@@ -99,6 +103,9 @@ DEFAULTS = {
     "ahu_devices": [101101, 101102, 101103, 101104, 101105, 101106, 101107, 101109, 101110, 101111, 201101],
     "ahu_limits": {"oa_dmp": [0, 100], "oa_min": [0, 100], "cd_sp": [50, 65], "hd_sp": [75, 120],
                    "chw_vlv": [0, 100], "hw_vlv": [0, 100]},
+    # Every other point the app opens for changes (pt.* commands).
+    "allow_points": True,
+    "never_devices": [0, 5001, 505002, 202001],
     "addresses": {"120": "192.168.1.198"},
     "poll_sec": 10,
     "read_every_sec": 60,
@@ -263,6 +270,17 @@ class Controller:
                     return False, f"No limits for {role} on the HVAC PC. Refused.", None
                 if c["action"] == "write" and not (al[0] <= float(c["value"]) <= al[1]):
                     return False, f"{c['value']} is outside {al[0]} to {al[1]}. Refused on the HVAC PC.", None
+        elif str(c.get("key", "")).startswith("pt."):
+            if not self.cfg.get("allow_points", False):
+                return False, "Changing other points is turned off on the HVAC PC (allow_points).", None
+            if dev in [int(x) for x in self.cfg.get("never_devices", [])]:
+                return False, f"Device {dev} is never written from here.", None
+            if str(c["key"]) != f"pt.{dev}.{obj.replace(' ', '_')}":
+                return False, "The point and the command don't match. Refused on the HVAC PC.", None
+            if kind not in ("AV", "AO", "BO", "BV", "MSV", "MSO"):
+                return False, "Inputs can't be written.", None
+            if c["action"] == "write" and kind not in ("BO", "BV") and not limits.get(c["key"]):
+                return False, "No limits came with this change. Refused on the HVAC PC.", None
         elif dev not in [int(x) for x in self.cfg["allow_devices"]]:
             return False, f"Device {dev} is not in allow_devices on the HVAC PC.", None
         pri = c.get("priority")
@@ -278,6 +296,8 @@ class Controller:
                 return False, f"{v} is outside {lim[0]} to {lim[1]}. Refused on the HVAC PC.", None
             if kind in ("BO", "BV"):
                 value = "active" if v >= 0.5 else "inactive"
+            elif kind in ("MSV", "MSO"):
+                value = Unsigned(int(round(v)))
             else:
                 value = v
             what = f"wrote {value}" + (f" at priority {pri}" if pri else "")
@@ -293,6 +313,18 @@ class Controller:
         if c["action"] == "write" and kind in ("BO", "BV") and rb is not None and int(rb) != int(float(c["value"]) >= 0.5):
             return True, f"Written ({what}) but the BAS reads back {txt}. A higher priority may be holding it.", rb
         return True, f"{what[0].upper() + what[1:]}. BAS now reads {txt}.", rb
+
+
+    async def priority(self, dev, obj):
+        """Highest priority slot in use on an output, and its value."""
+        pa, err = await guarded(self.app.read_property(self.addr(dev), oid_of(obj), "priority-array"), self.cfg["read_timeout"])
+        if err or pa is None or not hasattr(pa, "__iter__"):
+            return None
+        for i, slot in enumerate(pa, start=1):
+            which = getattr(slot, "_choice", None)
+            if which and which != "null":
+                return {"device": dev, "object": obj, "level": i, "value": num(getattr(slot, which))}
+        return {"device": dev, "object": obj, "level": None, "value": None}
 
 
 def call(cfg, body):
@@ -312,14 +344,18 @@ async def main():
         raise SystemExit("No server URL or plant key in config.json")
     ctl = Controller(cfg)
     await asyncio.sleep(1)
-    results, values, last_read = [], {}, 0
+    results, values, reads, prios, last_read = [], {}, [], [], 0
     while True:
         try:
             body = {"allow_writes": bool(cfg["allow_writes"]), "version": VERSION, "results": results}
             if values:
                 body["values"] = values
+            if reads:
+                body["reads"] = reads
+            if prios:
+                body["priorities"] = prios
             resp = await asyncio.to_thread(call, cfg, body)
-            results, values = [], {}
+            results, values, reads, prios = [], {}, [], []
             limits = resp.get("limits", {})
             if mode == "test":
                 print(f"Server answered. Remote control in the app is {'ON' if resp.get('enabled') else 'OFF'}.")
@@ -352,6 +388,20 @@ async def main():
                         v, txt, err = None, None, str(e)
                     if err is None:
                         values[w["key"]] = {"value": v, "text": txt}
+                for w in resp.get("follow", []):  # points changed in the last 2 hours
+                    try:
+                        v, _txt, err = await ctl.read(w["device"], w["object"])
+                    except Exception:  # noqa: BLE001
+                        continue
+                    if err is None and v is not None:
+                        reads.append({"device": w["device"], "object": w["object"], "value": v})
+            for w in resp.get("inspect", []):  # who is holding these outputs
+                try:
+                    p = await ctl.priority(int(w["device"]), w["object"])
+                except Exception:  # noqa: BLE001
+                    p = None
+                # No answer still counts as checked, so one bad point can't block the list.
+                prios.append(p or {"device": w["device"], "object": w["object"], "level": None, "value": None})
         except Exception as e:  # noqa: BLE001
             log.info("Cycle failed: %s", e)
             if mode == "test":

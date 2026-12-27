@@ -464,6 +464,17 @@ function pointsByDev(devs) {
 const RPK_DEVS = [202001, 201110];
 const rpkKey = (dev, obj) => `rpk.${dev}.${String(obj).replace(/\s+/g, '_')}`;
 const ptKey = (dev, obj) => `pt.${dev}.${String(obj).replace(/\s+/g, '_')}`;
+const ptKeyFor = (dev, obj) => (RPK_DEVS.includes(+dev) ? rpkKey : ptKey)(dev, obj);
+/* Values the HVAC PC read directly (after a change), between scans. */
+function directReads(list) {
+  const up = db.prepare('UPDATE bas_points SET value=?, ts=? WHERE dev=? AND obj=?');
+  const ins = db.prepare('INSERT INTO plant_readings (ts, key, value, text) VALUES (?,?,?,?)');
+  db.transaction(() => { for (const r of list) {
+    const v = num(r && r.value), dev = parseInt(r && r.device, 10), obj = String((r && r.object) || ''); if (v == null || !OBJ_RE.test(obj)) continue;
+    const t = iso(); if (!up.run(v, t, dev, obj).changes) continue;
+    const k = ptKeyFor(dev, obj); PT_LAST.set(k, { v, t: Date.parse(t) }); ins.run(t, k, v, null);
+  } })();
+}
 const PT_LAST = new Map();
 const ROLE_SRC = new Map();
 let roleSrcLoaded = false;
@@ -652,6 +663,7 @@ function ingestHistory(body) {
     }
   })();
   out.unmatched = out.unmatched.slice(0, 60);
+  try { require('./trendlog').redo(logs, keysFor); } catch (e) { /* hourly history catches up later */ }
   return out;
 }
 // What history the controllers' trend logs gave each key, for the trend panels.
@@ -932,4 +944,4 @@ function mount(app, auth, { keyOk, evaluate, prune }) {
   });
 }
 
-module.exports = { mount, roleSrc, legacyPick, ptKey, pickPoint, PAT, satCalc, satCalcSeries, ingestHistory, trendlogSummary, equipment, hits, validKey, ROLES, EQUIP, ingest, hwMap, pointsByDev, allEquip, mapEquip, overridesAll, mapAhu, AHU_DEVS };
+module.exports = { mount, ptKeyFor, directReads, roleSrc, legacyPick, ptKey, pickPoint, PAT, satCalc, satCalcSeries, ingestHistory, trendlogSummary, equipment, hits, validKey, ROLES, EQUIP, ingest, hwMap, pointsByDev, allEquip, mapEquip, overridesAll, mapAhu, AHU_DEVS };

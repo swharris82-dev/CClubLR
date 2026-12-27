@@ -1,8 +1,19 @@
 {
-  "_note": "Settings for ciq_bas_control.py. Server URL, plant key and this PC's BAS address come from the gateway's config.json. Set allow_writes to false to stop every write from Clubhouse IQ at once (values are still read).",
+  "_note": "Settings for ciq_bas_control.py. Server URL, plant key and this PC's BAS address come from the gateway's config.json. Set allow_writes to false to stop every write from Clubhouse IQ at once (values are still read). allow_points lets the app change any point a manager has opened; never_devices are never written.",
   "allow_writes": true,
-  "allow_devices": [120],
-  "addresses": {"120": "192.168.1.198"},
+  "allow_devices": [
+    120
+  ],
+  "allow_points": true,
+  "never_devices": [
+    0,
+    5001,
+    505002,
+    202001
+  ],
+  "addresses": {
+    "120": "192.168.1.198"
+  },
   "priority": 8,
   "poll_sec": 10
 }

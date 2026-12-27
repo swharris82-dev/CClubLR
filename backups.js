@@ -5,7 +5,7 @@
  * That is too big to restore through the app (and a second copy would fill
  * the disk). This keeps everything people entered (equipment, work orders,
  * PM, photos, parts, vendors, life safety, accounts, settings) and leaves out
- * only the rows of plant_readings, which are deleted on a schedule anyway.
+ * only the rows of plant_readings and trend_hour. The daily trend history is kept.
  *
  * A file is made every night after 2 AM club time in DATA_DIR/backups, and
  * the newest 14 are kept. Those live on the same disk as the app, so an admin
@@ -25,7 +25,7 @@ const KEEP = 14;
 const MAX_TOTAL = 200 * 1048576;       // all kept backups together
 const MIN_FREE = 150 * 1048576;        // never squeeze the live database
 const OFFSITE_DAYS = 14;
-const SKIP_ROWS = new Set(['plant_readings']);
+const SKIP_ROWS = new Set(['plant_readings', 'trend_hour']);
 const NAME = /^clubhouse-iq-\d{4}-\d{2}-\d{2}\.db\.gz$/;
 
 const get = k => { try { const r = db.prepare('SELECT value FROM settings WHERE key=?').get(k); return r ? r.value : ''; } catch (e) { return ''; } };

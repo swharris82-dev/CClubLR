@@ -133,11 +133,11 @@ const PL_TRENDS={
    air side points). Demo mode builds the longer ranges from the simulated
    day with a little day-to-day drift. */
 let PLRANGE=4;
-const PL_RANGES=[[4,'4 hrs'],[24,'24 hrs'],[168,'7 days'],[720,'30 days']];
-const PL_PREV={4:[24,'Same hours yesterday'],24:[24,'Yesterday'],168:[168,'Week before'],720:[720,'Month before']};
+const PL_RANGES=[[4,'4 hrs'],[24,'24 hrs'],[168,'7 days'],[720,'30 days'],[2160,'90 days'],[8760,'1 year']];
+const PL_PREV={4:[24,'Same hours yesterday'],24:[24,'Yesterday'],168:[168,'Week before'],720:[720,'Month before'],2160:[2160,'90 days before'],8760:[8760,'Year before']};
 (function(){const s=document.createElement('style');s.textContent=
-  '.plrange{display:inline-flex;border:1.5px solid var(--edge);border-radius:10px;overflow:hidden;flex:none}'+
-  '.plrange button{border:0;background:var(--panel);min-height:32px;padding:0 10px;font-weight:700;font-size:12.5px;color:var(--mid);cursor:pointer;border-left:1px solid var(--edge)}'+
+  '.plrange{display:inline-flex;border:1.5px solid var(--edge);border-radius:10px;overflow-x:auto;max-width:100%}'+
+  '.plrange button{flex:none;border:0;background:var(--panel);min-height:32px;padding:0 10px;font-weight:700;font-size:12.5px;color:var(--mid);cursor:pointer;border-left:1px solid var(--edge)}'+
   '.plrange button:first-child{border-left:0}.plrange button.on{background:var(--ice);color:#fff}'+
   '.plstats{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--dim);margin:2px 0 6px}.plstats b{color:var(--text);font-variant-numeric:tabular-nums}'+
   '.pllegend .prev i{background:repeating-linear-gradient(90deg,var(--mid) 0 4px,transparent 4px 7px)!important;opacity:.7}';
@@ -671,9 +671,10 @@ async function plPollOnce(){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&TAB==='plant'&&plPoll)plPollOnce()});
 function plSetMode(m){PLFORCE=m;PLMODE=m;if(m==='demo'&&!PLSIM)plSimReset();plBuilt='';drawPlant();plStartTimers()}
 function drawPlant(){
-  const groups=[['Plant',[['plant','Overview'],['boilers','Heating boilers'],['raypak','Commons Raypak'],['dhw','Domestic hot water'],['controls','Controls'],['trends','Trends'],['faults','York faults']]],
+  const groups=[['Plant',[['plant','Overview'],['boilers','Heating boilers'],['raypak','Commons Raypak'],['dhw','Domestic hot water'],['controls','Controls'],['trends','Trends'],['history','Trend log'],['faults','York faults']]],
+    ['Advisor',[['advisor','Suggestions'],['forecast','Forecast']]],
     ['Air side',[['floors','Floor plans'],['ahus','Air handlers'],['fcus','Fan coils'],['zones','Zones'],['dat','Discharge air'],['efs','Exhaust fans'],['refs','Walk-ins']]],
-    ['BAS',[['bas','All points'],['setup','Gateway']]]];
+    ['BAS',[['bas','All points'],['adjust','Adjust points'],['setup','Gateway']]]];
   const gi=Math.max(0,groups.findIndex(g=>g[1].some(x=>x[0]===PLVIEW)));
   let h='<div class="subnav plgroups">'+groups.map(([n,L],i)=>'<div class="'+(i===gi?'on':'')+'" onclick="PLVIEW=\''+L[0][0]+'\';plBuilt=\'\';drawPlant()">'+n+'</div>').join('')+'</div>'+
     '<div class="filters">'+groups[gi][1].map(([k,l])=>'<div class="'+(PLVIEW===k?'on':'')+'" onclick="PLVIEW=\''+k+'\';plBuilt=\'\';drawPlant()">'+l+'</div>').join('')+'</div>';
@@ -697,6 +698,8 @@ function drawPlant(){
       (typeof ahuStripHtml==='function'?ahuStripHtml():'')+
       '<div class="panel"><div class="eyebrow">Readings</div><div class="pltiles" id="plTiles"></div></div>'+
       '<div class="panel"><div class="eyebrow">'+(PLMODE==='demo'?'Demo event log':'Alarm history')+'</div><div class="pllog" id="plLog"></div></div>';
+  }else if(window.SMART&&SMART.has(PLVIEW)){
+    h+=SMART.html();
   }else if(PLVIEW==='controls'&&typeof ctlViewHtml==='function'){
     h+=ctlViewHtml();
   }else if((PLVIEW==='boilers'||PLVIEW==='dhw')&&typeof blrViewHtml==='function'){
@@ -720,6 +723,7 @@ function drawPlant(){
       '<div id="plFaults" style="margin-top:8px"></div><div class="dim" style="font-size:12.5px;margin-top:8px">Summarized from York forms 160.54-M1 and the Style H OptiView operation manual. Check the manual for your software version before acting.</div></div>';
   }else h+=plSetupHtml();
   $('plantBody').innerHTML=h;plBuilt=PLVIEW;PLCH_KEY='';
+  if(window.SMART&&SMART.has(PLVIEW))SMART.load(PLVIEW);
   if(PLVIEW==='bas'&&typeof eqBasLoad==='function')eqBasLoad();
   if(PLVIEW==='trends'){plChart();try{new ResizeObserver(()=>plChart()).observe($('plChartBox'))}catch(e){}}
   if(PLVIEW==='faults')plFaults();

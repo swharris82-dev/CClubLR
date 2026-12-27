@@ -501,6 +501,7 @@ function computeAlerts(user) {
   try { out.push(...require('./autopilot').alerts(user)); } catch (e) { /* optional module */ }
   try { out.push(...require('./lifesafety').alerts(user)); } catch (e) { /* optional module */ }
   try { out.push(...require('./plant').alerts(user)); } catch (e) { /* optional module */ }
+  try { out.push(...require('./advisor').alerts(user)); } catch (e) { /* optional module */ }
   try { out.push(...require('./weather').alerts(user)); } catch (e) { /* optional module */ }
   try { out.push(...require('./backups').alerts(user)); } catch (e) { /* optional module */ }
   try { out.push(...require('./security').alerts(user)); } catch (e) { /* optional module */ }
