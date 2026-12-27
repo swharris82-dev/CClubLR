@@ -136,6 +136,7 @@ function ctlDraw(){
     h+='<div class="ctlg"><div class="eyebrow">'+esc(gn)+'</div>'+CTL.controls.filter(c=>c.group===gn).map(ctlRowHtml).join('')+'</div>';
   });
   if(CTL.ahus&&CTL.ahus.length)h+=ctlAhuSection();
+  if((CTL.holds||[]).length&&!CTL.demo)h+='<div class="panel"><div class="eyebrow">Timed changes</div><div class="ctllog">'+CTL.holds.map(x=>'<div><b>'+esc(x.label)+'</b><div class="w">'+(Date.parse(x.until)<Date.now()?'<b style="color:var(--rose)">Overdue.</b> Goes back as soon as remote control and the HVAC PC are on':(x.action==='release'?'Back to Auto ':'Back to '+(Math.round(x.value*10)/10)+' ')+esc(new Date(x.until).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'})))+' · '+esc(x.by||'')+'</div></div>').join('')+'</div></div>';
   h+='<div class="panel"><div class="eyebrow">Change log</div><div class="ctllog" id="ctlLog">'+ctlLogHtml()+'</div></div>';
   b.innerHTML=h;
 }
@@ -257,6 +258,12 @@ function ctlAhuWarn(c,v,rel){
   if(c.role==='chw_vlv'||c.role==='hw_vlv')return 'The valve stays here until you set it back to Auto.';
   return '';
 }
+function ctlWarn(c,k,v,rel){
+  return {chw_pump:v===0?'The chiller trips on its flow switch if this pump stops while it runs.':'',cw_pump:v===0?'The water-cooled walk-in loses condenser water and trips on head pressure.':'',
+    chiller_en:v===0?'The chiller stops and the building loses chilled water.':'',hw_pump:v===0?'The boilers lock out on no flow.':'',boiler_en:v===0?'No heat to the hot decks and fan coils.':'',
+    tower_fan_sig:!rel?'The fan stays at this speed until you set it back to Auto.':'',tower_min:!rel&&v<60?'Under about 55°F to the chiller, the York trips on low evaporator pressure.':'',
+    chw_sp:!rel&&v<42?'Low setpoints at light load drive low-temperature short cycling.':''}[k]||(c.ahu||c.zdmp?ctlAhuWarn(c,v,rel):'');
+}
 function ctlAsk(k,v,why){
   const c=ctlFind(k);if(!c)return;
   if((c.ahu||c.ahu_dev)&&$('ahCtl'))CTL_RETURN=()=>ahuOpen(c.ahu||c.ahu_dev);
@@ -264,15 +271,13 @@ function ctlAsk(k,v,why){
   if(!rel&&c.kind!=='bin'&&(isNaN(v)||v<c.min||v>c.max)){toast('Allowed range is '+c.min+' to '+c.max+' '+(c.units||''));return}
   const cur=ctlCur(c);
   const big=rel?'Auto <small>(BAS program in control)</small>':(c.kind!=='bin'&&cur!=null?'<small>'+esc(ctlFmt(c,cur))+' →</small> ':'')+esc(ctlFmt(c,v));
-  const warn={chw_pump:v===0?'The chiller trips on its flow switch if this pump stops while it runs.':'',cw_pump:v===0?'The water-cooled walk-in loses condenser water and trips on head pressure.':'',
-    chiller_en:v===0?'The chiller stops and the building loses chilled water.':'',hw_pump:v===0?'The boilers lock out on no flow.':'',boiler_en:v===0?'No heat to the hot decks and fan coils.':'',
-    tower_fan_sig:!rel?'The fan stays at this speed until you set it back to Auto.':'',tower_min:!rel&&v<60?'Under about 55°F to the chiller, the York trips on low evaporator pressure.':'',
-    chw_sp:!rel&&v<42?'Low setpoints at light load drive low-temperature short cycling.':''}[k]||(c.ahu||c.zdmp?ctlAhuWarn(c,v,rel):'');
+  const warn=ctlWarn(c,k,v,rel);
   sheet('Change '+(c.ahu?c.tag+' ':'')+c.label,CTL.demo?'Demo · simulation only':'Writes to BAS '+c.device+' '+c.object+(c.priority?' at priority '+c.priority:''),
     '<div class="ctlbig">'+big+'</div>'+(warn?'<div class="note" style="background:#FBEBE9;color:var(--rose);margin:10px 0"><b>Heads up</b> '+esc(warn)+'</div>':'')+
     '<label class="fl">Why</label><textarea id="ctlWhy" rows="2" placeholder="Mild weather, troubleshooting, comfort call...">'+esc(why||'')+'</textarea>'+
     '<div class="ctlchips">'+['Mild weather','Energy savings','Troubleshooting','Comfort complaint','Testing','Back to normal'].map(t=>'<span onclick="$(\'ctlWhy\').value=\''+t+'\'">'+t+'</span>').join('')+'</div>'+
-    '<button class="btn full" id="ctlGo" onclick="ctlSend(\''+k+'\','+(rel?'\'auto\'':v)+')">'+(CTL.demo?'Apply to demo':'Send to the BAS')+'</button>'+
+    (!CTL.demo&&!rel&&window.smHoldOpts?'<label class="fl" for="ctlHrs">Then</label><select id="ctlHrs">'+smHoldOpts(c.kind!=='sp')+'</select>':'')+
+    '<button class="btn full" style="margin-top:12px" id="ctlGo" onclick="ctlSend(\''+k+'\','+(rel?'\'auto\'':v)+')">'+(CTL.demo?'Apply to demo':'Send to the BAS')+'</button>'+
     '<div class="dim" id="ctlErr" style="margin-top:8px;font-size:13px">'+(CTL.demo?'':'The HVAC PC picks this up within about 10 seconds, writes it, and reads it back.')+'</div>');
 }
 async function ctlSend(k,v){
@@ -281,7 +286,7 @@ async function ctlSend(k,v){
   const c=ctlFind(k),rel=v==='auto';
   if(CTL.demo){ctlDemoApply(c,v,why);closeSheet();ctlAfter();return}
   $('ctlGo').disabled=true;
-  try{CTL=await api('/plant/controls/'+k,{method:'POST',body:rel?{action:'release',reason:why}:{value:v,reason:why}});closeSheet();toast('Sent. Waiting for the HVAC PC.');ctlAfter();ctlTimer();ctlWatch();if(typeof plRefresh==='function'&&TAB==='plant')try{plRefresh()}catch(e){}}
+  try{CTL=await api('/plant/controls/'+k,{method:'POST',body:rel?{action:'release',reason:why}:{value:v,reason:why,hours:$('ctlHrs')?$('ctlHrs').value:''}});closeSheet();toast('Sent. Waiting for the HVAC PC.');ctlAfter();ctlTimer();ctlWatch();if(typeof plRefresh==='function'&&TAB==='plant')try{plRefresh()}catch(e){}}
   catch(e){$('ctlGo').disabled=false;$('ctlErr').innerHTML='<span style="color:var(--rose)">'+esc(e.message)+'</span>'}
 }
 function ctlDemoApply(c,v,why){

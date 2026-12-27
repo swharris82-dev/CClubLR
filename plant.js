@@ -383,6 +383,10 @@ function mount(app, auth) {
   watchdog.mount(app);
   bas.mount(app, auth, { keyOk, evaluate, prune });
   require('./controls').mount(app, auth, keyOk);
+  require('./points').mount(app, auth);
+  require('./trendlog').mount(app, auth);
+  require('./forecast').mount(app, auth);
+  require('./advisor').mount(app, auth);
   // Gateway feed. Not behind staff login: uses the plant key instead.
   app.post('/api/plant/ingest', (req, res) => {
     if (!keyOk(req)) return res.status(401).json({ error: 'Bad or missing plant key' });
@@ -443,11 +447,11 @@ function mount(app, auth) {
   }
   app.get('/api/plant/trend', auth, (req, res) => {
     if (req.user.role === 'staff') return res.status(403).json({ error: 'Not available for department staff' });
-    const hours = Math.min(Math.max(parseInt(req.query.hours, 10) || 4, 1), 2160);
-    const offset = Math.min(Math.max(parseInt(req.query.offset, 10) || 0, 0), 2160);
+    const hours = Math.min(Math.max(parseInt(req.query.hours, 10) || 4, 1), 9600);
+    const offset = Math.min(Math.max(parseInt(req.query.offset, 10) || 0, 0), 9600);
     const keys = String(req.query.keys || '').split(',').filter(validKey).slice(0, 6);
     if (!keys.length) return res.json({ series: {} });
-    const bucket = hours <= 24 ? 300 : hours <= 168 ? 1800 : 7200;
+    const bucket = hours <= 24 ? 300 : hours <= 168 ? 1800 : hours <= 720 ? 7200 : hours <= 2400 ? 21600 : 86400;
     const end = Date.now() - offset * 3600e3;
     const since = iso(new Date(end - hours * 3600e3)), until = iso(new Date(end));
     const out = {};
@@ -457,9 +461,9 @@ function mount(app, auth) {
       // Calculated zone discharge air (no sensor): built from the zone damper and the air handler decks.
       const cm = k.match(/^zone\.(\d+)\.sat_calc$/);
       out[k] = cm ? bas.satCalcSeries(+cm[1], since, until, bucket).map(([t, v]) => [t + offset * 3600e3, v])
-        : roleTrend(q, k, since, until, bucket).map(r => [r.b * 1000 + offset * 3600e3, Math.round(r.v * 10) / 10]);
+        : require('./trendlog').older(k, since, until, bucket, roleTrend(q, k, since, until, bucket)).map(r => [r.b * 1000 + offset * 3600e3, Math.round(r.v * 10) / 10]);
     }
-    res.json({ hours, offset, bucket, series: out });
+    res.json({ hours, offset, bucket, series: out, changes: req.query.changes ? require('./trendlog').changes(keys, since, until) : undefined });
   });
 
   app.post('/api/plant/alarms/:id/ack', auth, (req, res) => {

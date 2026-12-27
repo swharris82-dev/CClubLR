@@ -133,3 +133,17 @@ Tasks stopping after 3 days (fix 12/8/2026)
 - On a PC already installed: copy fix_task_limits.bat and
   fix_task_limits.ps1 into C:\ClubhouseIQ\update, double-click the .bat,
   click Yes. Each task should show time limit PT0S and state Running.
+
+
+Update 12/27: adjust any point
+==============================
+- Lets the app change any BAS point a manager has opened (Plant > BAS >
+  Adjust points), reads changed points every minute for 2 hours, and tells
+  the app which outputs are held by hand at priority 8.
+- Copy update_2026_12_27.bat and ciq_bas_control.py into
+  C:\ClubhouseIQ\update, double-click the .bat and click Yes.
+- Only the control program is replaced. The gateway, the scanner and your
+  bas_control.json stay as they are.
+- To turn it off: "allow_points": false in bas_control.json, restart the task.
+- never_devices (chiller panel 5001, tower drive 505002, Raypak 202001) are
+  never written.
