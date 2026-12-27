@@ -19,6 +19,8 @@ Object.assign(SVG,{
   course:ic('<path d="M7 21V3l10 4.500L7 12M4 21h9"/>'),
   pm:ic('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.500 3v4M15.500 3v4M9 15l2 2 4-4"/>'),
   safety:ic('<path d="M12 3 5 6v5.500c0 4.300 2.900 7.600 7 9.500 4.100-1.900 7-5.200 7-9.500V6zM9 12l2.200 2.200L15.200 10"/>'),
+  events:ic('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.500 3v4M15.500 3v4M8 14h3M8 17h6"/>'),
+  cube:ic('<path d="M12 3 4 7.500v9L12 21l8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/>'),
   search:ic('<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>'),
   plus:ic('<path d="M12 5v14M5 12h14"/>'),
   scan:ic('<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8h3v3H8zM13 13h3v3h-3zM13 8h3M8 13v3"/>'),
@@ -35,6 +37,12 @@ const AREAS=[
   ['safety','Safety','safety',[['lifesafety','Life safety'],['kitchen','Kitchen']]],
   ['biz','Business','dash',[['dash','Dashboard'],['reports','Reports'],['capital','Capital plan'],['vendors','Vendors'],['team','Team']]]
 ];
+/* 3D and animated equipment views, each one tap from Today and the menu.
+   [label, plant view, 1 for the full 3D plant drawing] */
+const VIEWS3D=[['3D plant','plant',1],['Air handlers','ahus'],['Fan coils','fcus'],['Zones','zones'],['Exhaust fans','efs'],['Walk-ins','refs'],['Heating boilers','boilers'],['Commons Raypak','raypak'],['Domestic hot water','dhw']];
+window.goPlant=function(view,draw){closeMore();PLVIEW=view;plBuilt='';
+  if(draw){PLOV='draw';try{localStorage.setItem('plOv2','draw')}catch(e){}if(window.H3&&H3.webgl()&&!H3.plantOn())H3.setPlant(1)}
+  goScreen('plant')};
 const PHONE={admin:['today','work','diagnose','equip','plant'],manager:['today','work','diagnose','equip','plant'],tech:['today','work','diagnose','equip','plant'],viewer:['today','work','plant','safety','biz'],staff:[]};
 
 /* ---------- screens this file adds ---------- */
@@ -66,6 +74,8 @@ let lastClub='today';
 
 const hub=document.createElement('nav');hub.id='hubNav';hub.setAttribute('aria-label','Screens in this area');$('pageTitle').insertAdjacentElement('afterend',hub);
 
+const tile=(l,js,svg,s)=>'<button class="more-t" onclick="'+js+'"'+(s?' data-t="'+s[0]+'" data-v="'+(s[2]||'')+'"':'')+'>'+(svg||'')+'<span>'+l+'</span></button>';
+const goV=v=>"goPlant('"+v[1]+"'"+(v[2]?',1':'')+')';
 function navBuild(){
   const role=roleOf(),A=areas(),nav=$('tabs'),phone=PHONE[role]||PHONE.tech;
   const cta=allowedTabs().includes('diagnose');
@@ -81,7 +91,8 @@ function navBuild(){
   MORE_TABS.length=0;
   const g=document.querySelector('.more #moreGroups')||(()=>{const old=document.querySelector('.more .more-grid');const d=document.createElement('div');d.id='moreGroups';old.replaceWith(d);return d})();
   g.innerHTML=(allowedTabs().includes('course')?'<button class="more-course" onclick="goScreen(\'course\')">'+SVG.course+'<span><b>Course IQ</b><small>Crew, spray, fleet and the course map</small></span><em>›</em></button>':'')+
-    (isStaff()?'':A.map(a=>'<div class="more-row"><div class="more-sec">'+a[1]+'</div><div class="more-l">'+screens(a).map(s=>'<button onclick="'+goJs(s)+'">'+s[1]+'</button>').join('')+'</div></div>').join(''));
+    (isStaff()?'':A.map(a=>'<div class="more-sec">'+a[1]+'</div><div class="more-grid">'+screens(a).map(s=>tile(s[1],goJs(s),SVG[s[2]==='pm'||s[2]==='events'?s[2]:s[0]],s)).join('')+
+      (a[0]==='plant'?VIEWS3D.map(v=>tile(v[0],goV(v),SVG.cube)).join(''):'')+'</div>').join(''));
   $('findBtn').classList.toggle('hide',isStaff());
   sw.classList.toggle('hide',!allowedTabs().includes('course'));
   mark();
@@ -92,6 +103,7 @@ function mark(){
   document.querySelectorAll('#tabs [data-area]').forEach(e=>{const on=e.dataset.area===k;e.classList.toggle('on',on);
     if(on)e.querySelectorAll('.area-s button').forEach(b=>b.classList.toggle('on',isOn(screens(a)[+b.dataset.s])))});
   document.querySelectorAll('#tabs [data-dx]').forEach(e=>e.classList.toggle('on',TAB==='diagnose'));
+  document.querySelectorAll('.more-t[data-t]').forEach(e=>e.classList.toggle('on',isOn([e.dataset.t,'',e.dataset.v])));
   sw.querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.app==='course')===(TAB==='course')));
   document.body.classList.toggle('in-course',TAB==='course');
   document.body.dataset.tab=TAB;
@@ -202,7 +214,7 @@ window.alertSettings=function(){closeMore();goScreen('reports');setTimeout(()=>{
   b('Staff request page',()=>requestSheet());b('Alert settings',()=>alertSettings());})();
 const _dd=window.drawDash;
 if(_dd)window.drawDash=function(){_dd.apply(this,arguments);const b=$('dashBody');if(!b)return;
-  b.querySelectorAll(':scope>.panel').forEach(p=>{const h=p.querySelector('.eyebrow'),t=h&&h.textContent;if(t==='Staff request page')p.remove();else if(t==='Needs attention'&&!p.querySelector('.lv'))h.textContent='Urgent and overdue work';else if(/^Right now/.test(t||'')){p.id='dashKpi';b.insertBefore(p,b.firstChild)}})};
+  b.querySelectorAll(':scope>.panel').forEach(p=>{const h=p.querySelector('.eyebrow'),t=h&&h.textContent;if(t==='Needs attention'&&!p.querySelector('.lv'))h.textContent='Urgent and overdue work';else if(/^Right now/.test(t||'')){p.id='dashKpi';b.insertBefore(p,b.firstChild)}})};
 if(typeof dashAlerts==='function')dashAlerts=(o=>function(){const r=o.apply(this,arguments);const f=()=>{const k=$('dashKpi');if(k&&k.previousElementSibling)k.parentNode.insertBefore(k,k.parentNode.firstChild)};Promise.resolve(r).then(f,f);return r})(dashAlerts);
 
 /* ---------- start on Today, or where you left off ---------- */
@@ -214,7 +226,6 @@ enterApp=(orig=>function(){
   return orig.apply(this,arguments);
 })(enterApp);
 const _ar=applyRole;applyRole=function(){navBuild();const r=_ar.apply(this,arguments);$('workNav').classList.add('hide');return r};
-if(ME&&!$('appView').classList.contains('hide')){navBuild();applyRole();showTab(allowedTabs().includes('today')?'today':TAB);}
 
 /* ---------- Course IQ, inside the app ---------- */
 let CF=null;
@@ -237,12 +248,12 @@ function hello(){const h=new Date().getHours();return h<12?'Good morning':h<17?'
 function sec(id,title,link,cls){return '<section class="panel td-sec'+(cls?' '+cls:'')+'" id="'+id+'"><div class="td-hd"><h3>'+title+'</h3>'+(link||'')+'</div><div class="td-bd"><span class="spin"></span></div></section>';}
 function fill(id,html){const e=$(id);if(e)e.querySelector('.td-bd').innerHTML=html;}
 function lnk(label,js){return '<button class="td-lnk" onclick="'+js+'">'+label+' ›</button>';}
-const QA=[['New work order',"goScreen('work','wo');setTimeout(newWoForm,120)",SVG.plus],['Scan a tag','scanTag()',SVG.scan],['Find equipment','openFind()',SVG.search],['PM due',"goScreen('work','pm')",SVG.pm]];
+const QA=[['New work order',"goScreen('work','wo');setTimeout(newWoForm,120)",SVG.plus],['Scan a tag','scanTag()',SVG.scan],['Find equipment','openFind()',SVG.search],['PM due',"goScreen('work','pm')",SVG.pm],['Filters',"goScreen('filters')",SVG.filters],['3D plant',"goPlant('plant',1)",SVG.cube]];
 function woRow(a,t){
   const late=a.due_date&&a.due_date<t;
   return '<div class="att" onclick="openWo('+a.id+')"><div style="flex:1;min-width:0"><div class="t">'+esc(a.title)+'</div>'+
     '<div class="m">#'+a.id+(a.apt?' · <span data-noi18n>'+esc(a.apt)+'</span>':'')+(a.building?' · '+esc(a.building):'')+(late?' · <span style="color:var(--rose)">overdue</span>':'')+'</div></div>'+
-    '<div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">'+prTag(a.priority)+(a.status==='new'?stTag('new'):'')+'</div></div>';
+    '<div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">'+prTag(a.priority)+(a.status==='new'?stTag('new'):'')+(a.source==='pm'?'<span class="tag tpm">PM</span>':'')+'</div></div>';
 }
 function plantVal(P,k){return (P.points||[]).find(x=>x.key===k&&x.value!=null)||null;}
 function heroFly(){
@@ -260,15 +271,17 @@ const CARTS={full:'carts anywhere',ninety:'carts 90 degree',path_only:'cart path
 
 async function loadToday(){
   const b=$('todayBody');if(!b||!ME)return;
-  const role=roleOf(),shop=canWork(),plantOk=allowedTabs().includes('plant'),courseOk=!isStaff();
+  const role=roleOf(),shop=canWork(),mgr=isMgr()||role==='viewer',plantOk=allowedTabs().includes('plant'),courseOk=!isStaff();
   const d=new Date().toLocaleDateString(window.LANG||'en-US',{weekday:'long',month:'long',day:'numeric'});
   const first=(ME.name||'').trim().split(/\s+/)[0];
   if(!b.dataset.built||b.dataset.role!==role){
     b.innerHTML='<div class="td-hero" id="tdHero"><video muted playsinline loop preload="none"></video><div class="td-shade"></div><div class="td-in">'+
         '<div class="td-l"><div class="d" data-noi18n>'+esc(d)+'</div><h2><span>'+hello()+'</span><span data-noi18n>'+(first?', '+esc(first):'')+'</span></h2><p id="tdSay"></p></div><div class="td-wx" id="tdWx"></div></div><span class="td-cr"></span></div>'+
       (shop?'<div class="td-qa">'+QA.map(([l,js,s])=>'<button onclick="'+js.replace(/"/g,'&quot;')+'">'+s+'<span>'+l+'</span></button>').join('')+'</div>':'')+
-      '<div class="td-grid"><div>'+sec('tdAp','Next events',lnk('Autopilot',"goScreen('autopilot')"),'td-ap')+sec('tdAlerts','Needs attention',lnk('All alerts','alertsSheet()'))+(shop?sec('tdMine','My work',lnk('All work',"goScreen('work','wo')")):'')+'</div>'+
-      '<div>'+(plantOk?sec('tdPlant','Central plant',lnk('Open plant',"goScreen('plant')")):'')+sec('tdScore','Club scorecard',lnk('Dashboard',"goScreen('dash')"))+(courseOk?sec('tdCourse','Golf course',allowedTabs().includes('course')?lnk('Open Course IQ',"goScreen('course')"):''):'')+'</div></div>';
+      '<div class="td-grid"><div>'+sec('tdAp','Next events',lnk('Autopilot',"goScreen('autopilot')"),'td-ap')+sec('tdAlerts','Needs attention',lnk('All alerts','alertsSheet()'))+(shop?sec('tdMine','My work',lnk('All work',"goScreen('work','wo')")):'')+sec('tdPm','Preventive maintenance',lnk('Schedule',"goScreen('work','pm')"))+'</div>'+
+      '<div>'+(plantOk?sec('tdPlant','Central plant',lnk('Open plant',"goScreen('plant')"))+sec('td3d','Equipment in 3D'):'')+(mgr?sec('tdKpi','This month',lnk('Dashboard',"goScreen('dash')")):'')+sec('tdScore','Club scorecard',lnk('Dashboard',"goScreen('dash')"))+(courseOk?sec('tdCourse','Golf course',allowedTabs().includes('course')?lnk('Open Course IQ',"goScreen('course')"):''):'')+'</div></div>'+
+      '<div class="td-more">'+areas().flatMap(a=>screens(a)).filter(x=>!['today','work','diagnose','record','plant'].includes(x[0])).map(x=>'<span onclick="'+goJs(x)+'">'+x[1]+'</span>').join('')+'</div>';
+    fill('td3d','<div class="td-3d">'+VIEWS3D.map(v=>'<button onclick="'+goV(v)+'">'+SVG.cube+'<span>'+v[0]+'</span></button>').join('')+(allowedTabs().includes('map')?'<button onclick="goScreen(\'map\')">'+(SVG.map||'')+'<span>Property map</span></button>':'')+'</div>');
     b.dataset.built=1;b.dataset.role=role;heroFly();
   }else{const h=b.querySelector('.td-l h2 span');if(h)h.textContent=hello();}
   const er=id=>e=>fill(id,'<div class="dim">'+esc(e.message)+'</div>');
@@ -276,13 +289,21 @@ async function loadToday(){
     api('/alerts').then(r=>{ALERTS=r.alerts;const bn=$('bellN');bn.textContent=r.count>99?'99+':r.count;bn.classList.toggle('hide',!r.count);
       const seen=alertRows(ALERTS.map((a,i)=>Object.assign({i},a)).slice(0,5));
       fill('tdAlerts',seen+(ALERTS.length>5?'<button class="td-lnk" style="margin-top:10px" onclick="alertsSheet()">'+(ALERTS.length-5)+' more ›</button>':''));}).catch(er('tdAlerts')),
-    Promise.all([api('/dashboard'),api('/ls').catch(()=>null),api('/kitchen').catch(()=>null)]).then(([D,L,K])=>{
+    Promise.all([api('/dashboard').catch(e=>{fill('tdPm','<div class="dim">'+esc(e.message)+'</div>');fill('tdKpi','<div class="dim">'+esc(e.message)+'</div>');throw e}),api('/ls').catch(()=>null),api('/kitchen').catch(()=>null)]).then(([D,L,K])=>{
       const w=D.wo||{},pm=D.pm||{};
       const bits=[];if(w.emergency)bits.push(w.emergency+' emergency');if(w.high)bits.push(w.high+' high priority');
       const say=$('tdSay');if(say)say.textContent=(w.open?w.open+' open repair'+(w.open===1?'':'s')+(bits.length?', '+bits.join(' and '):''):'No open repairs')+'. '+(pm.overdue?pm.overdue+' PM overdue.':'PM is on schedule.');
       let h='<div class="td-rings">'+(pm.on_time_pct!=null?ringS(pm.on_time_pct,'PM on time','90 days',"goScreen('work','pm')"):'')+(L&&L.score!=null?ringS(L.score,'Fire marshal','ready',"goScreen('lifesafety')"):'')+(K&&K.score!=null?ringS(K.score,'Health inspector','ready',"goScreen('kitchen')"):'')+'</div>'+
-        '<div class="td-stats"><button onclick="WOFILTER=\'new\';goScreen(\'work\',\'wo\')"><b>'+(w.new_requests||0)+'</b><span>new requests</span></button><button onclick="WOFILTER=\'open\';goScreen(\'work\',\'wo\')"><b'+(w.overdue?' class="bad"':'')+'>'+(w.overdue||0)+'</b><span>overdue</span></button><button onclick="goScreen(\'dash\')"><b>'+(w.done_30||0)+'</b><span>closed, 30 days</span></button><button onclick="goScreen(\'dash\')"><b class="good">$'+((D.ytd||{}).cost_avoided||0).toLocaleString()+'</b><span>saved this year</span></button></div>';
-      fill('tdScore',h);}).catch(er('tdScore')),
+        '<div class="td-stats">'+(mgr?'':'<button onclick="WOFILTER=\'new\';goScreen(\'work\',\'wo\')"><b>'+(w.new_requests||0)+'</b><span>new requests</span></button><button onclick="WOFILTER=\'open\';goScreen(\'work\',\'wo\')"><b'+(w.overdue?' class="bad"':'')+'>'+(w.overdue||0)+'</b><span>overdue</span></button><button onclick="goScreen(\'dash\')"><b>'+(w.done_30||0)+'</b><span>closed, 30 days</span></button>')+'<button onclick="goScreen(\'dash\')"><b class="good">$'+((D.ytd||{}).cost_avoided||0).toLocaleString()+'</b><span>saved this year</span></button></div>';
+      fill('tdScore',h);
+      let q='<div class="td-stats"><div><b'+(pm.overdue?' class="bad"':'')+'>'+(pm.overdue||0)+'</b><span>overdue</span></div><div><b>'+(pm.due_7||0)+'</b><span>due this week</span></div><div><b>'+(pm.on_time_pct==null?'--':pm.on_time_pct+'%')+'</b><span>on time, 90 days</span></div></div>';
+      (D.overduePms||[]).slice(0,3).forEach(p=>{q+='<div class="att" onclick="goScreen(\'work\',\'pm\')"><div style="flex:1;min-width:0"><div class="t">'+esc(p.title)+'</div><div class="m">'+(p.apt?'<span data-noi18n>'+esc(p.apt)+'</span> · ':'')+'due '+esc(fmtDate(p.next_due))+'</div></div><span class="dim">›</span></div>'});
+      fill('tdPm',q);
+      if(mgr)fill('tdKpi','<div class="kpis">'+
+        kpi(w.open||0,'Open repairs',(w.emergency?w.emergency+' emergency · ':'')+(w.high||0)+' high',w.emergency?'bad':'',"WOFILTER='open';goScreen('work','wo')")+
+        kpi(w.new_requests||0,'New requests',(w.requests_30||0)+' in 30 days','',"WOFILTER='new';goScreen('work','wo')")+
+        kpi(w.overdue||0,'Overdue',(w.in_progress||0)+' in progress',w.overdue?'bad':'good')+
+        kpi(w.done_30||0,'Closed, 30 days',w.avg_close_days==null?'':w.avg_close_days+' days to close on average','')+'</div>');}).catch(er('tdScore')),
     api('/autopilot').then(A=>{const L=(A.events||[]).slice(0,3);fill('tdAp',L.length?L.map(e=>apRow(e)).join('')+(A.sample?'<div class="dim" style="margin-top:8px;font-size:12.5px">Sample readings</div>':''):'<div class="dim">No events on the calendar.</div>');}).catch(er('tdAp')),
     api('/weather').then(w=>{const e=$('tdWx');if(!e||!w||w.off||!w.now)return;const n=w.now,p=(w.periods||[]).slice(0,3);
       e.innerHTML='<div class="now"><b data-noi18n>'+Math.round(n.temp)+'°</b><span>'+esc(n.short||'')+'</span></div><div class="per">'+p.map(x=>'<span><small>'+esc(x.name)+'</small><b data-noi18n>'+x.temp+'°</b></span>').join('')+'</div>'+((w.warnings||[])[0]?'<div class="wn">'+esc(w.warnings[0].title)+'</div>':'');
@@ -306,4 +327,7 @@ async function loadToday(){
 }
 window.loadToday=loadToday;
 window.wxSheet=async function(){sheet('Weather','At the club','<div class="panel" id="wxS"><span class="spin"></span></div>');try{const w=await api('/weather');$('wxS').innerHTML=window.wxHtml?wxHtml(w):''}catch(e){$('wxS').textContent=e.message}};
+/* Last on purpose: when the sign-in check answers before this file has loaded,
+   Today needs everything above to exist or it stays blank. */
+if(ME&&!$('appView').classList.contains('hide')){navBuild();applyRole();showTab(allowedTabs().includes('today')?'today':TAB);}
 })();

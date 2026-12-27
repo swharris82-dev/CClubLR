@@ -87,8 +87,20 @@ function init(){
   R.outputEncoding=THREE.sRGBEncoding;
   R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=1.08;
   R.shadowMap.enabled=true; R.shadowMap.type=THREE.PCFSoftShadowMap;
-  R.domElement.addEventListener('webglcontextlost',e=>{ e.preventDefault(); failed=true; views.forEach(v=>v.host.parentElement&&v.host.parentElement.classList.remove('h3on')); });
+  R.domElement.addEventListener('webglcontextlost',e=>{ e.preventDefault(); lost(); });
   ENV=makeEnv();
+}
+/* Phones take the graphics context away when the app sits in the background or
+   memory runs short. The 2D drawings show meanwhile, then every view is built
+   again on a new context. After four losses in ten minutes it stays 2D. */
+let losses=[];
+function lost(){
+  drop(()=>true); R=null; ENV=null; THREE=null; loading=null;
+  losses=losses.filter(t=>Date.now()-t<600000); losses.push(Date.now());
+  if(losses.length>4){ failed=true; if(typeof plRefresh==='function'&&typeof plBuilt!=='undefined'&&typeof TAB!=='undefined'&&TAB==='plant'){ plBuilt=''; drawPlant(); } return; }
+  const again=()=>{ if(document.hidden){ document.addEventListener('visibilitychange',again,{once:true}); return; }
+    document.querySelectorAll('[data-h3done]').forEach(e=>{ delete e.dataset.h3done; e.innerHTML=''; }); scan(); };
+  setTimeout(again,800);
 }
 /* A small studio, blurred into an environment map: big soft key light
    overhead, a warm wall on one side and a cool one on the other. It gives
@@ -1515,8 +1527,10 @@ window.H3={
     if(!on){ drop(k=>k!=='plant'&&k!=='pmap'); document.querySelectorAll('[data-h3done]:not([data-h3="plant"]):not([data-h3="pmap"])').forEach(e=>{ delete e.dataset.h3done; e.innerHTML=''; }); }
     else scan(); },
   setPlant(on){ plant3d=!!on; try{ localStorage.setItem('ciq_3d_plant',on?'1':'0'); }catch(e){} if(!on) drop(k=>k==='plant');
-    if(typeof drawPlant==='function'){ if(typeof plBuilt!=='undefined') plBuilt=''; drawPlant(); } },
+    if(typeof drawPlant==='function'&&typeof PL!=='undefined'&&PL){ if(typeof plBuilt!=='undefined') plBuilt=''; drawPlant(); } },
   toggleHtml(){ if(!webglOk()) return ''; const p=plant3d&&!failed; return '<span class="h3tog" role="group" aria-label="Drawing style"><button class="'+(p?'sel':'')+'" onclick="H3.setPlant(1)">3D</button><button class="'+(p?'':'sel')+'" onclick="H3.setPlant(0)">Schematic</button></span>'; },
   holder(kind,id,big){ return '<div data-h3="'+kind+'"'+(id!=null?' data-id="'+esc3(id)+'"':'')+(big?' data-big="1"':'')+'></div>'; }
 };
+/* Plant > Overview opens on the 3D plant until someone picks the flat one. */
+try{ if(!localStorage.getItem('plOv2')&&typeof PLOV!=='undefined'&&H3.plantOn()) PLOV='draw'; }catch(e){}
 })();
