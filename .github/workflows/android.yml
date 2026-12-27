@@ -11,6 +11,7 @@ on:
     inputs:
       signed: { description: 'Signed bundle for Google Play', type: boolean, default: false }
 permissions: { contents: read }
+concurrency: { group: android-${{ github.ref }}, cancel-in-progress: true }
 jobs:
   test:
     if: ${{ !inputs.signed }}
@@ -31,7 +32,7 @@ jobs:
       - name: Run it and take pictures
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
-          DEMO_MODE=true DATA_DIR=/tmp/demo PORT=3999 node server.js > /tmp/server.log 2>&1 &
+          STORE_PICTURES=true DEMO_MODE=true DATA_DIR=/tmp/demo PORT=3999 node server.js > /tmp/server.log 2>&1 &
           export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p $ANDROID_AVD_HOME
           export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
           echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n p -k "system-images;android-36;google_apis;x86_64" -d pixel_7
@@ -39,7 +40,7 @@ jobs:
           timeout 120 adb wait-for-device; timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'; sleep 15
           adb install -r android/app/build/outputs/apk/debug/app-debug.apk
           mkdir -p /tmp/shots; adb logcat -c
-          for s in today work record plant pm; do
+          for s in today work record lifesafety plant; do
             adb shell am force-stop org.cclr.clubhouseiq
             timeout 60 adb shell am start -W -n org.cclr.clubhouseiq/.MainActivity -a android.intent.action.VIEW -d "http://10.0.2.2:3999/?tab=$s"
             sleep 30; adb exec-out screencap -p > /tmp/shots/android-$s.png

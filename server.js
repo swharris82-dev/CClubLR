@@ -103,7 +103,7 @@ app.get('/api/public/flyover', async (req, res) => {
 // Tells the front end whether to show the login screen at all.
 app.get('/api/config', (req, res) => {
   const prop = db.prepare('SELECT name, city FROM properties WHERE id=1').get() || {};
-  res.json({ demo: DEMO_MODE, allowSignup: ALLOW_SIGNUP, property: prop.name || '', city: prop.city || '', ai: ai.ready(), live: ai.liveReady() });
+  res.json({ demo: DEMO_MODE, plain: process.env.STORE_PICTURES === 'true' || undefined, allowSignup: ALLOW_SIGNUP, property: prop.name || '', city: prop.city || '', ai: ai.ready(), live: ai.liveReady() });
 });
 
 

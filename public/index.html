@@ -1474,7 +1474,7 @@ function wireTrend(weeks){
   if('live' in cfg) AI_CFG={ai:!!cfg.ai,live:!!cfg.live};
 
   if(TOKEN){
-    try{ const d=await api('/me'); ME=d.user; enterApp(); if(cfg.demo) showDemoBanner(); return; }
+    try{ const d=await api('/me'); ME=d.user; enterApp(); if(cfg.demo&&!cfg.plain) showDemoBanner(); return; }
     catch(e){ store.del('ciq_token'); TOKEN=null; }
   }
 
@@ -1482,7 +1482,7 @@ function wireTrend(weeks){
     try{
       const d=await (await fetch('/api/demo-session',{method:'POST'})).json();
       TOKEN=d.token; ME=d.user; enterApp();
-      showDemoBanner();
+      if(!cfg.plain) showDemoBanner();
       return;
     }catch(e){}
   }
