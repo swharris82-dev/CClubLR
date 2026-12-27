@@ -11,7 +11,9 @@ on:
     inputs:
       upload: { description: 'Sign and send to TestFlight', type: boolean, default: false }
 permissions: { contents: read }
-concurrency: { group: iphone-${{ github.ref }}, cancel-in-progress: true }
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     if: ${{ !inputs.upload }}

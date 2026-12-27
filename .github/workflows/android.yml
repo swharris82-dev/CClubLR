@@ -11,7 +11,9 @@ on:
     inputs:
       signed: { description: 'Signed bundle for Google Play', type: boolean, default: false }
 permissions: { contents: read }
-concurrency: { group: android-${{ github.ref }}, cancel-in-progress: true }
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     if: ${{ !inputs.signed }}
