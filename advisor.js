@@ -259,6 +259,8 @@ function apply(o, by, mode, value) {
     .run(mode, by.name, iso(), iso(), r.id, o.action === 'write' ? r.value : null, r.prev, JSON.stringify(readWatch(o.watch && JSON.parse(o.watch))), iso(Date.now() + HOUR), o.id);
   return r;
 }
+// Degrees outside 68 to 74. A big move toward that range is the change working, not a problem.
+const offComfort = t => Math.max(68 - t, t - 74, 0);
 /* How each change turned out, an hour later. */
 function review() {
   const now = iso(), end = (o, status, text, snooze) => db.prepare('UPDATE adv_items SET status=?, outcome=?, updated_at=?, snooze_until=? WHERE id=?').run(status, text, now, snooze ? iso(Date.now() + snooze * HOUR) : null, o.id);
@@ -270,7 +272,7 @@ function review() {
     const later = db.prepare(`SELECT 1 FROM bas_commands WHERE key=? AND id>? AND status IN ('done','sent','pending')`).get(o.ctl_key, o.cmd_id);
     const w = o.watch ? JSON.parse(o.watch) : null, a = JSON.parse(o.before || '{}'), b = readWatch(w); let bad = false, text = 'Written and holding.';
     if (w && w.rooms && b.n) { bad = b.off - (a.off || 0) >= 2; text = `Rooms more than 3°F off setpoint: ${a.off} before, ${b.off} after.`; }
-    else if (a.space != null && b.space != null) { const d = b.space - a.space; bad = w.dir === 'warm' ? d > 1.5 && b.space > 73 : w.dir === 'cool' ? d < -2 && b.space < 69 : Math.abs(d) > 3; text = `Space ${f1(a.space)}°F before, ${f1(b.space)}°F after an hour.`; }
+    else if (a.space != null && b.space != null) { const d = b.space - a.space; bad = w.dir === 'warm' ? d > 1.5 && b.space > 73 : w.dir === 'cool' ? d < -2 && b.space < 69 : Math.abs(d) > 3 && offComfort(b.space) > offComfort(a.space); text = `Space ${f1(a.space)}°F before, ${f1(b.space)}°F after an hour.`; }
     const al = o.unit && db.prepare(`SELECT title FROM plant_alarms WHERE started_at>? AND cleared_at IS NULL AND (equipment=? OR equipment LIKE ?) LIMIT 1`).get(c.done_at, o.unit, o.unit + ' %'); if (al) { bad = true; text += ` New alarm: ${al.title}.`; }
     if (!bad || later) { end(o, 'done', text, o.strategy === 'sat' || o.strategy === 'chw' ? 0 : 1); continue; }
     if (o.mode === 'auto' && o.action === 'write' && o.prev != null) {
