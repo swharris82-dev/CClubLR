@@ -1038,6 +1038,7 @@ function drawWos(t){
       '<div class="m">#'+w.id+(where?' · '+esc(where):'')+(who?' · '+esc(who):'')+' · '+esc(WOFILTER==='done'?('closed '+ago(w.completed_at)):ago(w.created_at))+'</div>'+
       '<div class="r">'+stTag(w.status)+prTag(w.priority)+aiTag(w)+(w.source==='pm'?'<span class="tag tpm">PM</span>':'')+
         (w.apt?'<span class="tag eq">'+esc(w.apt)+'</span>':'')+
+        (w.asset_name?'<span class="tag" style="text-transform:none;letter-spacing:.3px" data-noi18n>'+esc(w.asset_name)+'</span>':'')+
         (late?'<span class="tag late">overdue '+esc(fmtDate(w.due_date))+'</span>':(w.due_date&&WOFILTER!=='done'?'<span class="tag">due '+esc(fmtDate(w.due_date))+'</span>':''))+
         (w.has_photo?'<span class="tag">photo</span>':'')+
         (w.vendor_name?'<span class="tag" style="text-transform:none;letter-spacing:.3px">'+esc(w.vendor_name)+'</span>':'')+
@@ -1093,9 +1094,9 @@ async function saveNewWo(){
       title:$('nwT').value.trim(), building:$('nwB').value.trim(),
       location:$('nwL').value.trim(), description:$('nwD').value.trim(), priority:$('nwP').value,
       category:$('nwC')?$('nwC').value:'General', assigned_to:$('nwS')?$('nwS').value:'', due_date:$('nwDue')?$('nwDue').value:'',
-      apt:$('nwA')?$('nwA').value.trim():'', photo:NW_PHOTO||undefined
+      apt:$('nwA')?$('nwA').value.trim():'', photo:NW_PHOTO||undefined, asset_id:window.NW_ASSET||undefined
     }});
-    NW_PHOTO=null;
+    NW_PHOTO=null; window.NW_ASSET=null;
     $('woNewBox').innerHTML=''; toast((isStaff()?'Request #':'Work order #')+d.workorder.id+(isStaff()?' sent':' created')); refreshAlerts();
     WOFILTER='open'; WOUNIT=''; loadWos(); refreshUnitIfOpen(); woAiRefresh(d.workorder);
   }catch(e){ $('nwMsg').innerHTML='<span style="color:var(--rose)">'+esc(e.message)+'</span>'; }
@@ -1520,6 +1521,7 @@ function showDemoBanner(){
 <script src="/eqdx.js"></script>
 <script src="/motion.js"></script>
 <script src="/filters-ui.js"></script>
+<script src="/assets-ui.js"></script>
 <script src="/autopilot-ui.js"></script>
 <script src="/nav2.js"></script>
 <script src="/club-extras-ui.js"></script>

@@ -20,6 +20,7 @@ Object.assign(SVG,{
   pm:ic('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.500 3v4M15.500 3v4M9 15l2 2 4-4"/>'),
   safety:ic('<path d="M12 3 5 6v5.500c0 4.300 2.900 7.600 7 9.500 4.100-1.900 7-5.200 7-9.500V6zM9 12l2.200 2.200L15.200 10"/>'),
   events:ic('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.500 3v4M15.500 3v4M8 14h3M8 17h6"/>'),
+  assets:ic('<path d="M4 12V5a1 1 0 0 1 1-1h7l8 8-8 8z"/><circle cx="8.500" cy="8.500" r="1.500"/>'),
   cube:ic('<path d="M12 3 4 7.500v9L12 21l8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/>'),
   search:ic('<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>'),
   plus:ic('<path d="M12 5v14M5 12h14"/>'),
@@ -27,12 +28,12 @@ Object.assign(SVG,{
   menu:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>'
 });
 const LABEL={today:'Today',work:'Work orders',diagnose:'Diagnose',record:'Equipment',plant:'Plant',dash:'Dashboard',kitchen:'Kitchen',autopilot:'Autopilot',course:'Golf course',
-  map:'Map',filters:'Filters',lifesafety:'Life safety',parts:'Parts',vendors:'Vendors',capital:'Capital plan',reports:'Reports',team:'Team'};
+  map:'Map',assets:'Assets',filters:'Filters',lifesafety:'Life safety',parts:'Parts',vendors:'Vendors',capital:'Capital plan',reports:'Reports',team:'Team'};
 /* Area: key, name, icon, screens. A screen is [tab, label, work view]. */
 const AREAS=[
   ['today','Today','today',[['today','Overview'],['autopilot','Autopilot']]],
   ['work','Work','work',[['work','Work orders','wo'],['work','PM schedule','pm'],['filters','Filters'],['work','Events','events']]],
-  ['equip','Equipment','record',[['record','All equipment'],['map','Map'],['parts','Parts']]],
+  ['equip','Equipment','record',[['record','All equipment'],['assets','Assets'],['map','Map'],['parts','Parts']]],
   ['plant','Plant','plant',[['plant','Plant']]],
   ['safety','Safety','safety',[['lifesafety','Life safety'],['kitchen','Kitchen']]],
   ['biz','Business','dash',[['dash','Dashboard'],['reports','Reports'],['capital','Capital plan'],['vendors','Vendors'],['team','Team']]]
@@ -171,12 +172,13 @@ const ACTIONS=()=>[
 async function findLoad(){
   if(FI&&Date.now()-FI_AT<60000)return FI;
   const g=(p,f)=>api(p).then(f).catch(()=>[]);
-  const [u,w,p,v]=await Promise.all([
+  const [u,w,p,v,as]=await Promise.all([
     g('/units',d=>d.units.map(x=>{let m={};try{m=typeof x.system_meta==='string'?JSON.parse(x.system_meta||'{}'):x.system_meta||{}}catch(e){}return{t:x.apt,s:[x.system_type,m.serves,x.building].filter(Boolean).join(' · '),k:'Equipment',x:[x.manufacturer,m.model,m.serial,m.location].join(' '),go:()=>canWork()?openRecord(x.apt):goScreen('map')}})),
     g('/workorders?view=open',d=>d.workorders.map(x=>({t:x.title,s:'#'+x.id+' · '+[x.apt,x.building].filter(Boolean).join(' · '),k:'Work order',x:x.description,go:()=>openWo(x.id)}))),
     g('/parts',d=>d.parts.map(x=>({t:x.name,s:x.on_hand+' '+(x.uom||'')+' on hand'+(x.location?' · '+x.location:''),k:'Part',x:[x.part_no,x.fits,x.category].join(' '),go:()=>partSheet(x.id)}))),
-    g('/vendors',d=>d.vendors.map(x=>({t:x.name,s:[x.trade,x.phone].filter(Boolean).join(' · '),k:'Vendor',x:x.contact,go:()=>vendorSheet(x.id)})))]);
-  FI=[...u,...w,...p,...v];FI_AT=Date.now();return FI;
+    g('/vendors',d=>d.vendors.map(x=>({t:x.name,s:[x.trade,x.phone].filter(Boolean).join(' · '),k:'Vendor',x:x.contact,go:()=>vendorSheet(x.id)}))),
+    g('/assets',d=>d.assets.filter(x=>x.id&&x.status!=='retired').map(x=>({t:x.name,s:[x.place,x.building,x.apt].filter(Boolean).join(' · '),k:'Asset',x:[x.make,x.model,x.serial,x.note,'AST-'+x.id].join(' '),go:()=>openAsset(x.id)})))]);
+  FI=[...u,...w,...p,...v,...as];FI_AT=Date.now();return FI;
 }
 const fold=s=>String(s||'').toLowerCase().replace(/[^a-z0-9#]+/g,' ');
 function findRun(q){

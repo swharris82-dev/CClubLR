@@ -60,9 +60,9 @@ function addNote(woId, body, by, kind = 'note') {
 
 function woRow(id) {
   return db.prepare(`
-    SELECT w.*, u.apt, u.system_type, v.name vendor_name, v.phone vendor_phone,
+    SELECT w.*, u.apt, u.system_type, v.name vendor_name, v.phone vendor_phone, a.name asset_name, a.place asset_place,
            (w.photo IS NOT NULL AND w.photo != '') AS has_photo
-    FROM work_orders w LEFT JOIN units u ON u.id = w.unit_id LEFT JOIN vendors v ON v.id = w.vendor_id
+    FROM work_orders w LEFT JOIN units u ON u.id = w.unit_id LEFT JOIN vendors v ON v.id = w.vendor_id LEFT JOIN assets a ON a.id = w.asset_id
     WHERE w.id=?`).get(id);
 }
 
@@ -73,6 +73,7 @@ function woFull(id) {
   delete w.photo;
   delete w.signature;
   delete w.track_code;
+  delete w.uk_json;
   w.photo_count = db.prepare('SELECT COUNT(*) c FROM wo_photos WHERE wo_id=?').get(id).c;
   w.notes = db.prepare('SELECT * FROM wo_notes WHERE wo_id=? ORDER BY id').all(id);
   w.parts = db.prepare(`SELECT t.qty, t.unit_cost, p.name, p.uom FROM part_txns t JOIN parts p ON p.id=t.part_id WHERE t.wo_id=? AND t.kind='use' ORDER BY t.id`).all(id);
@@ -270,6 +271,11 @@ function completeWorkOrder(w, body, userName) {
   if (clip(body.signed_by, 80)) addNote(w.id, `Signed off by ${clip(body.signed_by, 80)}.`, userName, 'status');
   addNote(w.id, 'Completed' + (hours ? ` in ${hours} hr` : '') + (stock.cost ? `. Parts from stock: $${stock.cost.toFixed(2)}` : '') + (jobId ? '. Logged to equipment history.' : '.'), userName, 'status');
 
+  if (w.asset_id) {
+    db.prepare("INSERT INTO asset_log (asset_id, kind, body, by) VALUES (?,'repair',?,?)")
+      .run(w.asset_id, clip(`WO #${w.id} done: ${w.title}` + (resolution ? '. ' + resolution : ''), 2000), userName);
+  }
+
   // Readings, out-of-range repairs, and rolling the PM forward (calendar,
   // seasonal, or run-hours). See pm2.js.
   if (w.pm_id) {
@@ -461,9 +467,9 @@ module.exports = function mount(app, auth) {
              w.created_at, w.updated_at, w.completed_at, w.hours,
              w.priority_source, w.ai_score, w.ai_reason,
              COALESCE(NULLIF(w.building,''), u.building, '') building,
-             u.apt, u.system_type, v.name vendor_name,
+             u.apt, u.system_type, v.name vendor_name, w.asset_id, a.name asset_name, w.upkeep_no,
              (w.photo IS NOT NULL AND w.photo != '') has_photo
-      FROM work_orders w LEFT JOIN units u ON u.id=w.unit_id LEFT JOIN vendors v ON v.id=w.vendor_id
+      FROM work_orders w LEFT JOIN units u ON u.id=w.unit_id LEFT JOIN vendors v ON v.id=w.vendor_id LEFT JOIN assets a ON a.id=w.asset_id
       ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
       ${order}`).all(...args);
     const counts = db.prepare(`
@@ -505,6 +511,9 @@ module.exports = function mount(app, auth) {
       unit = unitByTag(b.apt);
       if (!unit) return res.status(400).json({ error: `No equipment tagged ${String(b.apt).toUpperCase()}. Check the tag or leave it blank.` });
     }
+    // An asset brings its place, and its equipment record if it has one.
+    const asset = b.asset_id && req.user.role !== 'staff' ? db.prepare('SELECT id, unit_id, building, place FROM assets WHERE id=?').get(parseInt(b.asset_id, 10) || 0) : null;
+    if (asset && !unit && asset.unit_id) unit = db.prepare('SELECT * FROM units WHERE id=?').get(asset.unit_id) || null;
     // A priority the person picked is kept. Anything else ("auto", blank, or
     // raised from an alarm) gets a quick guess now and the AI sets it after.
     const picked = PRIORITIES.includes(b.priority);
@@ -519,13 +528,13 @@ module.exports = function mount(app, auth) {
       INSERT INTO work_orders (unit_id, building, location, title, description, category, priority, status,
                                source, assigned_to, due_date, requested_by, requester_dept, created_by, created_by_id, vendor_id, photo)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .run(unit ? unit.id : null, clip(b.building, 80) || (unit && unit.building) || '', clip(b.location, 120),
+      .run(unit ? unit.id : null, clip(b.building, 80) || (asset && asset.building) || (unit && unit.building) || '', clip(b.location, 120) || (asset && asset.place) || '',
         title, clip(b.description, 4000), CATEGORIES.includes(b.category) ? b.category : 'General',
         priority, staff ? 'new' : 'open', staff ? 'request' : 'tech', assigned, due,
         staff ? req.user.name : clip(b.requested_by, 80), staff ? (req.user.dept || '') : '', req.user.name, req.user.id,
         staff ? null : (parseInt(b.vendor_id, 10) || null), photo);
     const newId = info.lastInsertRowid;
-    db.prepare('UPDATE work_orders SET priority_source=?, priority_hint=? WHERE id=?').run(picked ? 'user' : 'ai_pending', hint, newId);
+    db.prepare('UPDATE work_orders SET priority_source=?, priority_hint=?, asset_id=? WHERE id=?').run(picked ? 'user' : 'ai_pending', hint, asset ? asset.id : null, newId);
     addNote(newId, (staff ? 'Submitted by ' + req.user.name : 'Created') + (assigned ? `, assigned to ${assigned}` : '') + '.', req.user.name, 'status');
     ops.kick();
     if (picked) woai.rank(newId, { setPriority: false }).catch(() => {});
@@ -580,6 +589,12 @@ module.exports = function mount(app, auth) {
         field('unit_id', u.id, `Linked to ${u.apt}`);
         if (!w.building && u.building) { set.push('building=?'); args.push(u.building); }
       } else field('unit_id', null, 'Equipment unlinked');
+    }
+    if (b.asset_id !== undefined) {
+      const a = b.asset_id ? db.prepare('SELECT id, name, unit_id FROM assets WHERE id=?').get(parseInt(b.asset_id, 10) || 0) : null;
+      if (b.asset_id && !a) return res.status(400).json({ error: 'That asset is not on file' });
+      field('asset_id', a ? a.id : null, a ? `Asset: ${a.name}` : 'Asset unlinked');
+      if (a && a.unit_id && !w.unit_id && b.apt === undefined) field('unit_id', a.unit_id);
     }
     // Accepting a new request moves it into the queue.
     if (w.status === 'new' && b.status === undefined && (b.assigned_to || b.priority)) {

@@ -64,6 +64,12 @@ Repository: github.com/swharris82-dev/CClubLR
   - The Youth Center unit is tagged YC-AHU-1 so it isn't confused with the Ballroom's AHU-1.
 - **Data plate scanner:** photograph a nameplate and the model, serial, and specs fill in automatically
 
+### Assets
+- **Equipment > Assets** lists everything the club keeps track of (furniture, kitchen equipment, mowers, doors) together with the equipment records. An asset that is one of those records is tied to its tag, so history, PM and work orders stay in one place
+- Search by name, make, model, serial or room; filter by building and type; status, condition, who has it, moves, and a **Seen here today** tap for walking the list
+- Work orders can name an asset. Printed QR labels (AST-12) open it with the same scanner as the equipment tags
+- **Load UpKeep list** (manager or admin) reads UpKeep's asset and work order CSV exports. It shows what will change first, makes a backup, keeps the UpKeep IDs so a later export updates the same records, never overwrites an edit made here, and can be undone. The files stay out of this repository
+
 ### AI diagnosis
 - Describe the symptom and get a likely cause and next steps
 - Plant-aware: knows that a comfort complaint can start at the chiller, boiler, cooling tower, pumps, or heat exchanger, and checks the related equipment's recent history

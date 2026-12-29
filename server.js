@@ -174,6 +174,7 @@ require('./energy').mount(app, auth);
 require('./calendar').mount(app, auth);
 require('./pointsuggest').mount(app, auth);
 require('./zones').mount(app, auth);
+require('./assets').mount(app, auth);
 langs.mount(app, auth);
 require('./privacy').mount(app, auth);
 require('./native').mount(app, auth);

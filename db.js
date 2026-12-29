@@ -168,6 +168,87 @@ CREATE INDEX IF NOT EXISTS idx_pm_unit ON pm_tasks(unit_id);
 `);
 addColumnIfMissing('jobs', 'wo_id', `wo_id INTEGER`);
 
+/* ---------------- asset register (assets.js) ---------------- */
+db.exec(`
+-- Everything the club owns and wants to keep track of: furniture, kitchen
+-- equipment, mowers, doors, as well as plant equipment. An asset that is also
+-- one of the units above points at it with unit_id, so its history, PM and
+-- work orders stay on the one equipment record.
+CREATE TABLE IF NOT EXISTS assets (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  upkeep_id      TEXT UNIQUE,
+  source         TEXT NOT NULL DEFAULT 'app',
+  name           TEXT NOT NULL,
+  kind           TEXT DEFAULT 'Other',
+  line           TEXT DEFAULT 'item',
+  make           TEXT DEFAULT '',
+  model          TEXT DEFAULT '',
+  serial         TEXT DEFAULT '',
+  description    TEXT DEFAULT '',
+  place          TEXT DEFAULT '',
+  building       TEXT DEFAULT '',
+  status         TEXT DEFAULT 'in_service',
+  condition      INTEGER,
+  holder         TEXT DEFAULT '',
+  purchase_date  TEXT DEFAULT '',
+  purchase_price REAL,
+  warranty_until TEXT DEFAULT '',
+  replace_cost   REAL,
+  notes          TEXT DEFAULT '',
+  unit_id        INTEGER,
+  match_state    TEXT DEFAULT '',
+  match_json     TEXT DEFAULT '',
+  flags_json     TEXT DEFAULT '',
+  uk_json        TEXT DEFAULT '',
+  import_id      INTEGER,
+  seen_at        TEXT,
+  seen_by        TEXT DEFAULT '',
+  created_by     TEXT DEFAULT '',
+  created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_by     TEXT DEFAULT '',
+  updated_at     TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_assets_unit ON assets(unit_id);
+
+CREATE TABLE IF NOT EXISTS asset_log (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  asset_id INTEGER NOT NULL,
+  kind     TEXT DEFAULT 'note',
+  body     TEXT NOT NULL,
+  by       TEXT DEFAULT '',
+  at       TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY(asset_id) REFERENCES assets(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_alog_asset ON asset_log(asset_id);
+
+-- One row per file load, and what each load touched, so it can be undone.
+CREATE TABLE IF NOT EXISTS asset_imports (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  at          TEXT NOT NULL DEFAULT (datetime('now')),
+  by          TEXT DEFAULT '',
+  files       TEXT DEFAULT '',
+  counts_json TEXT DEFAULT '{}',
+  backup      TEXT DEFAULT '',
+  undone_at   TEXT,
+  undone_by   TEXT DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS asset_import_rows (
+  import_id   INTEGER NOT NULL,
+  tbl         TEXT NOT NULL,
+  row_id      INTEGER NOT NULL,
+  action      TEXT NOT NULL,
+  before_json TEXT DEFAULT '',
+  after_json  TEXT DEFAULT '',
+  PRIMARY KEY(import_id, tbl, row_id)
+);
+`);
+addColumnIfMissing('work_orders', 'asset_id', `asset_id INTEGER`);
+addColumnIfMissing('work_orders', 'upkeep_id', `upkeep_id TEXT`);
+addColumnIfMissing('work_orders', 'upkeep_no', `upkeep_no TEXT DEFAULT ''`);
+addColumnIfMissing('work_orders', 'uk_json', `uk_json TEXT DEFAULT ''`);
+db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_wo_upkeep ON work_orders(upkeep_id);
+         CREATE INDEX IF NOT EXISTS idx_wo_asset ON work_orders(asset_id);`);
+
 // Seed a default property so single-property installs just work.
 const propCount = db.prepare('SELECT COUNT(*) c FROM properties').get().c;
 if (propCount === 0) {
