@@ -376,6 +376,27 @@ function storageReport() {
   } catch (e) { console.log('[storage] report failed: ' + e.message); }
 }
 
+/* Tower readings (12/29): the gateway began sending tower_signal and tower_hz
+   about every 0.65 s on 12/25, some 132,000 rows a day each. Keep a row when
+   the value moves past a small deadband, and at least every 5 minutes;
+   otherwise only the newest-value row (plant_latest) is updated, so live
+   screens, the stale-data check and alarms stay as fresh as before. */
+const THIN = { tower_signal: 1, tower_hz: 0.5 };
+const THIN_MAX_MS = 5 * 60000;
+const thinLast = new Map();
+const thinPrev = db.prepare('SELECT value, ts FROM plant_readings WHERE key=? ORDER BY ts DESC LIMIT 1');
+const touchLatest = db.prepare(`INSERT INTO plant_latest (key, value, text, ts) VALUES (?,?,?,?)
+  ON CONFLICT(key) DO UPDATE SET value = excluded.value, text = excluded.text, ts = excluded.ts WHERE excluded.ts >= plant_latest.ts`);
+function thinKeep(key, v, t) {
+  if (!(key in THIN)) return true;
+  let last = thinLast.get(key);
+  if (last === undefined) { const r = thinPrev.get(key); last = r ? { v: r.value, t: Date.parse(r.ts) } : null; }
+  const ms = Date.parse(t);
+  const keep = !last || v == null || last.v == null || Math.abs(v - last.v) > THIN[key] || ms - last.t >= THIN_MAX_MS || ms < last.t;
+  thinLast.set(key, keep ? { v, t: ms } : last);
+  return keep;
+}
+
 /* ---------------- routes ---------------- */
 function mount(app, auth) {
   // Report later, after the server is up (the full count blocks for about a minute).
@@ -396,19 +417,21 @@ function mount(app, auth) {
     else if (b.values && typeof b.values === 'object') rows = Object.entries(b.values).map(([key, value]) => ({ key, value, ts: b.ts }));
     if (!rows.length || rows.length > 1000) return res.status(400).json({ error: 'Send 1 to 1000 readings' });
     const ins = db.prepare('INSERT INTO plant_readings (ts, key, value, text) VALUES (?,?,?,?)');
-    let n = 0, skipped = [];
+    let n = 0, held = 0, skipped = [];
     db.transaction(() => {
       for (const r of rows) {
         if (!r || !validKey(r.key)) { skipped.push(r && r.key); continue; }
         const t = r.ts && !isNaN(Date.parse(r.ts)) ? iso(new Date(r.ts)) : iso();
         const isText = r.key === 'fault_text';
-        ins.run(t, r.key, isText ? null : num(r.value), isText ? String(r.value == null ? '' : r.value).slice(0, 120) : (r.text ? String(r.text).slice(0, 120) : null));
+        const value = isText ? null : num(r.value), text = isText ? String(r.value == null ? '' : r.value).slice(0, 120) : (r.text ? String(r.text).slice(0, 120) : null);
+        if (!isText && !thinKeep(r.key, value, t)) { touchLatest.run(r.key, value, text, t); held++; continue; }
+        ins.run(t, r.key, value, text);
         n++;
       }
     })();
     watchdog.seen('gateway');
     evaluate(); prune();
-    res.json({ ok: true, stored: n, skipped: skipped.filter(Boolean) });
+    res.json({ ok: true, stored: n, held, skipped: skipped.filter(Boolean) });
   });
 
   app.get('/api/plant', auth, (req, res) => {
