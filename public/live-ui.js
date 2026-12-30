@@ -17,6 +17,14 @@
   };
   const T = s => (window.LANG!=='en' && typeof window.T==='function') ? window.T(s) : s;
 
+  // One tap asks, for gloved hands or a loud room.
+  const ASK=['What should I check first?','Read this plate','What does this code mean?','Is this safe to touch?'];
+  const STEPS=['Camera','Microphone','Assistant'];
+  function wave(v){ const w=q('lvWave'); if(!w) return; const c=w.children, m=(c.length-1)/2;
+    for(let i=0;i<c.length;i++){ const f=1-Math.abs(i-m)/(m+1); c[i].style.transform='scaleY('+Math.max(.12,Math.min(1,v*f*(.65+Math.random()*.7))).toFixed(2)+')'; } }
+  function clock(){ const t=q('lvTm'); if(!t||!L.started) return; const s=Math.floor((Date.now()-L.started)/1000); t.hidden=false; t.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+    if(L.playing.length) wave(.9); else if(L.muted) wave(0); }
+
   function b64FromBytes(u8){ let s=''; const n=0x8000; for(let i=0;i<u8.length;i+=n) s+=String.fromCharCode.apply(null,u8.subarray(i,i+n)); return btoa(s); }
   function bytesFromB64(b){ const s=atob(b), u=new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return u; }
 
@@ -26,11 +34,12 @@
     d.innerHTML=
       '<video playsinline muted autoplay></video>'+
       '<div class="live-top"><div class="eq" data-noi18n><span id="lvEq"></span><small id="lvSub"></small></div>'+
-        '<span class="live-state" id="lvState"><i></i><span id="lvStateT">Connecting</span></span></div>'+
-      '<div class="live-mid"><div class="live-wait" id="lvWait"><span class="spin"></span><div id="lvWaitT">Starting the camera</div></div></div>'+
+        '<span class="live-tm" id="lvTm" data-noi18n hidden>0:00</span><span class="live-state" id="lvState"><i></i><span id="lvStateT">Connecting</span></span></div>'+
+      '<div class="live-mid"><div class="live-wait" id="lvWait"></div></div>'+
       '<div class="live-bot">'+
         '<div class="live-caps" id="lvCaps" data-noi18n aria-live="polite"></div>'+
-        '<div class="live-meter"><i id="lvMeter"></i></div>'+
+        '<div class="live-wave" id="lvWave" aria-hidden="true">'+'<i></i>'.repeat(21)+'</div>'+
+        '<div class="live-ask" id="lvAsk"></div>'+
         '<div class="live-say"><input type="text" id="lvText" placeholder="Type instead of talking" enterkeyhint="send"><button id="lvSend">Send</button></div>'+
         '<div class="live-ctl">'+
           '<button id="lvMic" aria-label="Mute microphone">'+ICON.mic+'</button>'+
@@ -41,6 +50,7 @@
       '</div>';
     document.body.appendChild(d); document.body.style.overflow='hidden';
     L.el=d;
+    ASK.forEach(t=>{ const b=document.createElement('button'); b.type='button'; b.textContent=T(t); b.onclick=()=>say(T(t)); d.querySelector('#lvAsk').appendChild(b); });
     d.querySelector('#lvEnd').onclick=()=>endLive(true);
     d.querySelector('#lvMic').onclick=toggleMic;
     d.querySelector('#lvFlip').onclick=flipCamera;
@@ -53,8 +63,8 @@
   }
   const q = id => L.el && L.el.querySelector('#'+id);
   function state(text, cls){ const s=q('lvState'); if(!s) return; s.className='live-state'+(cls?' '+cls:''); q('lvStateT').textContent=text; }
-  function wait(text){ const w=q('lvWait'); if(!w) return; if(!text){ w.classList.add('hide'); return; }
-    w.classList.remove('hide'); w.innerHTML='<span class="spin"></span><div>'+esc(text)+'</div>'; }
+  function wait(text,step){ const w=q('lvWait'); if(!w) return; if(!text){ w.classList.add('hide'); return; }
+    w.classList.remove('hide'); w.innerHTML='<div class="live-steps">'+STEPS.map((s,i)=>'<div class="'+(i<step?'ok':i===step?'on':'')+'"><i></i>'+esc(T(s))+'</div>').join('')+'</div><div>'+esc(text)+'</div>'; }
   function fail(text){
     stopMedia(false);
     const w=q('lvWait'); if(!w) return;
@@ -87,7 +97,7 @@
       alert(T('This browser cannot do live video. Open the app in Chrome or Safari.')); return; }
     if(!navigator.onLine){ alert(T('Live video needs a signal. Use the written diagnosis until you are back online.')); return; }
     Object.assign(L,{ended:false, ready:false, lines:[], cur:{tech:null,ai:null}, handle:null, retries:0, muted:false, torch:false, apt:UNIT?UNIT.apt:null});
-    build();
+    build(); wait(T('Starting the camera'),0);
     try{
       // Audio contexts have to be created inside the tap that started this.
       const AC=window.AudioContext||window.webkitAudioContext;
@@ -100,7 +110,7 @@
          : T('Could not start the camera.')+' '+(e&&e.message||''));
       return;
     }
-    wait(T('Connecting to the diagnostic assistant'));
+    wait(T('Connecting to the diagnostic assistant'),2);
     try{
       L.pass=await api('/live/token',{method:'POST',body:{apt:L.apt, note:($('reportIn')&&$('reportIn').value.trim())||''}});
     }catch(e){ fail(e.message); return; }
@@ -143,7 +153,7 @@
         const v=Math.max(-1,Math.min(1,s/Math.max(1,b-a))); out[i]=v<0?v*0x8000:v*0x7FFF; if(Math.abs(v)>peak) peak=Math.abs(v);
       }
       carry=all.slice(Math.floor(n*ratio));
-      const m=q('lvMeter'); if(m) m.style.width=Math.min(100,Math.round(peak*240))+'%';
+      if(!L.playing.length) wave(Math.min(1,peak*2.6));
       send({realtimeInput:{audio:{data:b64FromBytes(new Uint8Array(out.buffer)),mimeType:'audio/pcm;rate=16000'}}});
     };
     let worklet=false;
@@ -223,7 +233,7 @@
       startFrames();
       if(!L.started){
         L.started=Date.now();
-        clearInterval(L.tickT);
+        clearInterval(L.tickT); L.tickT=setInterval(clock,250); clock(); const lv=L.el; if(lv) lv.classList.add('up');
         send({realtimeInput:{text: window.LANG==='es'
           ? 'La llamada acaba de empezar. Saluda en una frase corta y pregunta qué está viendo el técnico.'
           : 'The call just started. Greet in one short sentence and ask what the tech is looking at.'+(window.LANG!=='en'?' Speak '+((window.LANG_NAMES||{})[window.LANG]||'')+'.':'')}});
@@ -263,7 +273,7 @@
   /* ---------- controls ---------- */
   function toggleMic(){
     L.muted=!L.muted; const b=q('lvMic'); b.classList.toggle('off',L.muted); b.innerHTML=L.muted?ICON.micOff:ICON.mic;
-    if(L.muted){ send({realtimeInput:{audioStreamEnd:true}}); const m=q('lvMeter'); if(m) m.style.width='0'; }
+    if(L.muted){ send({realtimeInput:{audioStreamEnd:true}}); wave(0); }
   }
   async function flipCamera(){
     L.facing=L.facing==='environment'?'user':'environment';
@@ -275,7 +285,10 @@
   }
   function sendTyped(){
     const i=q('lvText'), t=i.value.trim(); if(!t||!L.ready) return;
-    i.value=''; stopPlayback(); caption('ai','',true); caption('tech','',true); caption('tech',t,true);
+    i.value=''; say(t);
+  }
+  function say(t){
+    if(!L.ready) return; stopPlayback(); caption('ai','',true); caption('tech','',true); caption('tech',t,true);
     send({realtimeInput:{text:t}});
   }
 
@@ -293,6 +306,7 @@
     if(removeView&&L.el){ L.el.remove(); L.el=null; document.body.style.overflow=''; }
   }
   function endLive(offerSave){
+    L.secs=L.started?Math.round((Date.now()-L.started)/1000):0;
     const lines=L.lines.map(l=>({who:l.who,text:l.text.trim()})).filter(l=>l.text);
     stopMedia(true);
     if(offerSave && lines.filter(l=>l.who==='ai').length && lines.map(l=>l.text).join(' ').length>80) liveSummary(lines);
@@ -310,6 +324,8 @@
     try{ s=(await api('/live/summary',{method:'POST',body:{transcript:lines,apt}})).summary; }catch(e){ err=e.message; }
     if(!$('sheetBg')) return;
     s=s||{};
+    const mm=L.secs?Math.floor(L.secs/60)+':'+String(L.secs%60).padStart(2,'0'):'--';
+    const top='<div class="live-sum"><div class="k">'+esc(apt||T('No equipment open'))+'</div><h2 data-noi18n>'+esc(s.reported||T('Live video diagnosis'))+'</h2><div class="sm-ct"><div><b>'+mm+'</b><span>'+esc(T('Call time'))+'</span></div><div><b>'+lines.length+'</b><span>'+esc(T('Messages'))+'</span></div><div><b data-noi18n>'+esc(s.error_code||'--')+'</b><span>'+esc(T('Fault code'))+'</span></div></div></div>';
     const f=(id,label,val,area)=>'<label class="fl">'+label+'</label>'+(area?'<textarea id="'+id+'" data-noi18n>'+esc(val||'')+'</textarea>':'<input type="text" id="'+id+'" data-noi18n value="'+esc(val||'')+'">');
     let h='<div class="panel">';
     if(err) h+='<div class="note n-safe"><b>Could not write the summary</b><span data-noi18n>'+esc(err)+'</span></div>';
@@ -322,7 +338,7 @@
     else h+='<div class="note n-sys" style="margin-top:14px"><b>No equipment was open</b>Open the equipment and start the call from there to save calls to its history.</div>'+
             '<button class="btn-2 full" id="lsCopy">Copy summary</button>';
     h+='<div class="dim" id="lsMsg" style="margin-top:9px"></div></div>'+convo;
-    $('sheetBg').querySelector('.sheet-bd').innerHTML=h;
+    $('sheetBg').querySelector('.sheet-bd').innerHTML=top+h;
     const val=id=>($(id)&&$(id).value.trim())||'';
     if($('lsSave')) $('lsSave').onclick=async()=>{
       $('lsSave').disabled=true;

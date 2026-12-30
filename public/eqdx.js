@@ -130,7 +130,7 @@ s.textContent=`
 .live-state.talk{box-shadow:0 0 0 0 rgba(79,211,160,.5);animation:dxtalk 1.4s ease-out infinite}
 @keyframes dxtalk{to{box-shadow:0 0 0 10px rgba(79,211,160,0)}}
 @media(max-width:560px){.plate-top{flex-wrap:wrap}.plate-top .status{order:-1;width:100%;display:flex;justify-content:space-between;align-items:center}.eqp-row{flex:1 1 100%}.eqp-ic{width:46px;height:46px}.eqp-ic svg{width:26px!important;height:26px!important}.plate .apt{font-size:30px}}
-@media(max-width:700px){.live-card.dxh{grid-template-columns:1fr;padding:18px}.dx-vf{aspect-ratio:16/9;order:-1;max-height:170px;width:100%}.dxh ul{grid-template-columns:1fr}
+@media(max-width:700px){.live-card.dxh{grid-template-columns:1fr;padding:18px}.dx-vf{aspect-ratio:16/9;order:-1;max-height:170px;width:100%}.dxh ul{grid-template-columns:1fr 1fr;gap:10px}.dxh li{font-size:12.5px;line-height:1.3}.dx-vf{max-height:140px!important}
   .eqb-stats{grid-template-columns:repeat(2,1fr)}.eqp-acts{grid-template-columns:repeat(2,1fr)}.eqb-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:400px){.eqb-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.dx-scan,.dx-rec,.dx-bub,.eqc2,.cap,.live-state.talk,.dx-mic.on{animation:none}.dx-bub{opacity:1}}
@@ -335,8 +335,8 @@ window.drawRecord=(orig=>function(){
   tab.innerHTML=
     '<div class="dx-ctx" id="dxCtx"></div>'+
     '<div class="live-card dxh" id="liveCard"><div><div class="live-copy"><div class="t">Live video <em>diagnosis</em></div><div class="s" id="liveSub"></div></div>'+
-      '<ul>'+feats.map(([i,t])=>'<li>'+i+t+'</li>').join('')+'</ul>'+
       '<button class="btn-live" id="goLive" onclick="startLive()">'+EQ_ACT.live+'Start live video</button>'+
+      '<ul>'+feats.map(([i,t])=>'<li>'+i+t+'</li>').join('')+'</ul>'+
       '<div class="fine">Uses the camera and microphone. Works best on Wi-Fi or a strong LTE signal.</div></div>'+
       '<div class="dx-vf" aria-hidden="true">'+vf+'</div></div>'+
     '<div class="panel dx-txt"><div class="eyebrow eqh">'+EQ_ACT.dx+'Written diagnosis</div>'+

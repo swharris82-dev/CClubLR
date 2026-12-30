@@ -27,15 +27,38 @@ window.SMART={has:v=>!!LOAD[v],html:()=>'<div id="smBody"><div class="panel"><sp
 
 /* ---------- Advisor ---------- */
 async function loadAdv(){try{A=await api('/plant/advisor');drawAdv()}catch(e){err(e)}}
+/* What the change does, drawn as now and after. */
+function flip(o){
+  if(o.kind!=='change')return '';const u=/°F/.test(o.title)?'°F':/%/.test(o.title)?'%':'',bin=/start|stop|turn/i.test(o.title)&&!u,f=v=>v==null?'--':bin?(+v>=.5?'On':'Off'):n1(v)+u;
+  const a=o.action==='release'?(o.prev!=null?'Held at '+f(o.prev):'Held by hand'):f(o.prev),b=o.action==='release'?'Auto':f(o.value);if(a==='--'&&b==='--')return '';
+  return '<div class="sm-fl"><div><small>Now</small><b>'+esc(a)+'</b></div><svg viewBox="0 0 34 14" aria-hidden="true"><path d="M1 7h30M26 2l5 5-5 5"/></svg><div class="to"><small>After</small><b>'+esc(b)+'</b></div></div>';
+}
+/* Small line of the last day, or of a forecast with its margin. */
+function spark(P,o){
+  o=o||{};if(!P||P.length<2)return '';const W=300,H=o.h||46,ys=P.flatMap(p=>[p[1]-(p[2]||0),p[1]+(p[2]||0)]);let lo=Math.min(...ys),hi=Math.max(...ys);if(hi-lo<1){lo-=.5;hi+=.5}
+  const x0=P[0][0],x1=P[P.length-1][0],X=t=>(4+(W-10)*(t-x0)/((x1-x0)||1)).toFixed(1),Y=v=>(5+(H-10)*(1-(v-lo)/(hi-lo))).toFixed(1),e=P[P.length-1],c=o.bad?'var(--rose)':'var(--ice)';
+  return '<svg class="sm-sp" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" aria-hidden="true">'+(o.band?'<polygon fill="'+c+'" opacity=".13" points="'+P.map(p=>X(p[0])+','+Y(p[1]+p[2])).concat(P.slice().reverse().map(p=>X(p[0])+','+Y(p[1]-p[2]))).join(' ')+'"/>':'')+
+    '<polyline vector-effect="non-scaling-stroke" fill="none" stroke="'+c+'" stroke-width="2"'+(o.band?' stroke-dasharray="5 4"':'')+' stroke-linejoin="round" points="'+P.map(p=>X(p[0])+','+Y(p[1])).join(' ')+'"/></svg>';
+}
+const RN={cd:'Supply air',hd:'Hot deck',space:'Space temp',sat:'Discharge air',mat:'Mixed air',chw_vlv:'CHW valve %',hw_vlv:'HW valve %',oa_dmp:'OA damper %',fan_status:'Fan status',fan_cmd:'Fan command',tank:'Tank temp',temp:'Box temp',chws:'CHW supply',hws:'HW supply'};
+async function sparks(){
+  const L=A.open.filter(o=>o.trend),K=[...new Set(L.map(o=>o.trend.split(',')[0]))].slice(0,12);if(!K.length)return;
+  try{const r=await api('/plant/trend?hours=24&keys='+encodeURIComponent(K.join(',')));L.forEach(o=>{const el=$('smSp'+o.id),s=(r.series||{})[o.trend.split(',')[0]]||[];if(!el||s.length<4)return;const v=s.map(p=>p[1]);el.innerHTML=spark(s)+'<div class="sm-sl"><span>'+esc((RN[o.trend.split(',')[0].split('.').pop()]||'Trend')+', last 24 hours')+'</span><span>Low '+n1(Math.min(...v))+' · High '+n1(Math.max(...v))+'</span></div>';el.hidden=false})}catch(e){/* the card stands without it */}
+}
+function advHero(can){
+  const n=k=>A.open.filter(o=>o.level===k).length,c=n('critical'),w=n('warn'),i=n('info'),live=A.last&&A.last.live,au=A.strategies.filter(s=>s.mode==='auto'),on=A.strategies.filter(s=>s.mode!=='off').length;
+  const head=!live?'Waiting for live readings':c?(c===1?'One thing to do first':c+' things to do first'):w?(w===1?'One thing needs attention':w+' things need attention'):i?'Running well. '+(i===1?'One idea':i+' ideas')+' to save':'Nothing to change right now';
+  return '<div class="sm-hero '+(!live?'idle':c?'red':w?'yellow':'green')+'"><div class="k">'+(live?'Checked '+esc(ago(A.last.at)):'Advisor')+'</div><h2>'+esc(head)+'</h2><div class="sm-ct"><div class="c"><b>'+c+'</b><span>Do first</span></div><div class="w"><b>'+w+'</b><span>Attention</span></div><div class="i"><b>'+i+'</b><span>Suggestions</span></div></div>'+
+    '<ul class="sm-ch3"><li>'+on+' of '+A.strategies.length+' checks on</li><li class="'+(A.paused?'bad':'')+'">'+(A.paused?'Automatic changes paused'+(A.paused_by?' by '+esc(A.paused_by):''):au.length?'Automatic: '+esc(au.map(s=>s.name).join(', ')):'Every change waits for a person')+'</li><li class="'+(can?'':'bad')+'">'+(can?'Changes can be sent':'Changes can\'t be sent')+'</li></ul>'+
+    '<div class="sm-b">'+(A.can.decide?'<button class="btn-hero" id="smChk" onclick="smCheck()">Check now</button>':'')+(A.can.set&&(au.length||A.paused)?'<button class="btn-ghost" onclick="smPause('+!A.paused+')">'+(A.paused?'Resume automatic':'Pause automatic')+'</button>':'')+'</div></div>';
+}
 const LV={critical:'Do this first',warn:'Needs attention',info:'Suggestion'};
 function drawAdv(){
   const b=body();if(!b||PLVIEW!=='advisor')return;const g=A.gateway,ch=A.open.filter(o=>o.kind==='change'),ck=A.open.filter(o=>o.kind==='check'),au=A.strategies.filter(s=>s.mode==='auto');
   const can=g.enabled&&g.online&&g.writes_allowed;
-  let h='<div class="panel"><div class="sm-top"><p>'+(A.last&&A.last.at?(A.last.live?'Checked '+esc(ago(A.last.at))+'.':'No live readings, so nothing is being checked.'):'First check runs a few minutes after the app starts.')+' '+
-    (A.paused?'<b style="color:var(--rose)">Automatic changes are paused'+(A.paused_by?' by '+esc(A.paused_by):'')+'.</b>':au.length?'Automatic: '+esc(au.map(s=>s.name).join(', '))+'.':'Every change waits for a person.')+'</p><div class="sm-b" style="margin:0">'+
-    (A.can.decide?'<button class="btn-2" id="smChk" onclick="smCheck()">Check now</button>':'')+(A.can.set&&(au.length||A.paused)?'<button class="btn-2" onclick="smPause('+!A.paused+')">'+(A.paused?'Resume automatic':'Pause automatic')+'</button>':'')+'</div></div>'+
-    (can?'':'<div class="note" style="background:#FBF1DC;color:#6B4A00;margin-top:10px">Changes can\'t be sent right now: '+(!g.enabled?'remote control is off (Plant, Controls).':!g.online?'the HVAC PC is not checking in.':'writes are off on the HVAC PC.')+'</div>')+
-    (A.last&&A.last.errors&&A.last.errors.length?'<div class="note" style="background:#FBEBE9;color:var(--rose);margin-top:10px">Some checks failed: '+esc(A.last.errors.join('; '))+'</div>':'')+'</div>';
+  let h=advHero(can)+
+    (can?'':'<div class="note" style="background:#FBF1DC;color:#6B4A00;margin-bottom:10px">Changes can\'t be sent right now: '+(!g.enabled?'remote control is off (Plant, Controls).':!g.online?'the HVAC PC is not checking in.':'writes are off on the HVAC PC.')+'</div>')+
+    (A.last&&A.last.errors&&A.last.errors.length?'<div class="note" style="background:#FBEBE9;color:var(--rose);margin-bottom:10px">Some checks failed: '+esc(A.last.errors.join('; '))+'</div>':'');
   h+='<div class="sm-h">Suggested changes</div>'+(ch.length?ch.map(o=>item(o,can)).join(''):'<div class="panel dim">'+(A.last&&A.last.live?'Nothing to change right now.':'None.')+'</div>');
   if(ck.length)h+='<div class="sm-h">To look at</div>'+ck.map(o=>item(o,can)).join('');
   if(A.need.length&&A.can.set)h+='<div class="sm-h">Waiting for a BAS point</div><div class="panel">'+A.need.map(n=>'<div class="sm-s"><div><b>'+esc(n.label)+'</b><small>'+esc(n.strategy)+' can\'t suggest this until its Compass object is entered.</small></div><button class="btn-2" onclick="smMap(\''+n.key+'\')">Enter it</button></div>').join('')+'</div>';
@@ -43,14 +66,14 @@ function drawAdv(){
     '<select aria-label="'+esc(s.name)+'" '+(A.can.set?'':'disabled')+' onchange="smMode(\''+s.key+'\',this.value)">'+[['off','Off'],['suggest','Suggest']].concat(s.auto&&(A.can.auto||s.mode==='auto')?[['auto','Automatic']]:[]).map(([k,l])=>'<option value="'+k+'"'+(k===s.mode?' selected':'')+'>'+l+'</option>').join('')+'</select></div>').join('')+'</div>';
   h+='<div class="sm-h">What happened</div><div class="panel">'+(A.history.length?A.history.map(o=>'<div class="sm-s" style="grid-template-columns:1fr"><div><b>'+esc(o.title)+'</b><small>'+esc(({applied:o.cmd_status==='done'?'Written, checking the result':'Sent',done:'Done',reverted:'Put back',worse:'Made it worse',failed:'Not written',dismissed:'Dismissed',wo:'Work order'})[o.status]||o.status)+' · '+esc(o.mode==='auto'?'by itself':o.decided_by||'')+' · '+esc(ago(o.decided_at))+(o.outcome?' · '+esc(o.outcome):'')+'</small>'+
     (o.status==='worse'&&o.action==='write'&&o.prev!=null&&A.can.decide?'<div class="sm-b"><button class="btn-2" onclick="smAdjust('+J({key:o.ctl_key})+','+o.prev+')">Put back to '+esc(n1(o.prev))+'</button></div>':'')+'</div></div>').join(''):'<span class="dim">No decisions yet.</span>')+'</div>';
-  b.innerHTML=h;
+  b.innerHTML=h;sparks();
 }
 function item(o,can){
-  return '<div class="sm-i"><div class="sm-lv '+o.level+'">'+LV[o.level]+'</div><b class="t">'+esc(o.title)+'</b><p>'+esc(o.why)+'</p>'+(o.facts.length?'<ul>'+o.facts.map(f=>'<li>'+esc(f)+'</li>').join('')+'</ul>':'')+(o.expect?'<p>'+esc(o.expect)+'</p>':'')+
+  return '<div class="sm-i '+o.level+'"><div class="sm-hd"><span class="sm-lv '+o.level+'">'+LV[o.level]+'</span>'+(o.unit?'<span class="sm-u" data-noi18n>'+esc(o.unit)+'</span>':'')+'</div><b class="t">'+esc(o.title)+'</b>'+flip(o)+'<p>'+esc(o.why)+'</p>'+(o.facts.length?'<ul>'+o.facts.map(f=>'<li>'+esc(f)+'</li>').join('')+'</ul>':'')+(o.expect?'<p class="sm-ex">'+esc(o.expect)+'</p>':'')+'<div class="sm-spk" id="smSp'+o.id+'" hidden></div>'+
     (o.waiting?'<p><b>Automatic is waiting:</b> '+esc(o.waiting)+'.</p>':'')+
     '<div class="sm-b">'+(A.can.decide?(o.kind==='change'?'<button class="btn" '+(can?'':'disabled')+' onclick="smDo('+o.id+',\'approve\',this)">'+(o.action==='release'?'Release it':o.value===1&&o.prev===0&&/start/i.test(o.title)?'Start it':'Make the change')+'</button>':'')+
-      '<button class="btn-2" onclick="smDo('+o.id+',\'wo\',this)">Work order</button><button class="btn-2" onclick="smDo('+o.id+',\'dismiss\',this)">Dismiss for a week</button>':'')+
-      (o.trend?'<button class="btn-2" onclick="smTrend('+J(o.trend.split(','))+')">See the trend</button>':'')+'</div></div>';
+      '<button class="btn-2" onclick="smDo('+o.id+',\'wo\',this)">Work order</button>':'')+'<span class="sm-q">'+(A.can.decide?'<button onclick="smDo('+o.id+',\'dismiss\',this)">Dismiss for a week</button>':'')+
+      (o.trend?'<button onclick="smTrend('+J(o.trend.split(','))+')">See the trend</button>':'')+'</span></div></div>';
 }
 window.smDo=async(id,what,btn)=>{btn.disabled=true;try{A=await api('/plant/advisor/'+id+'/'+what,{method:'POST',body:{}});toast(what==='approve'?'Sent to the HVAC PC':what==='wo'?'Work order #'+A.wo_id+' made':'Hidden for a week');drawAdv();if(what==='approve')setTimeout(()=>{if(PLVIEW==='advisor')loadAdv()},20000)}catch(e){btn.disabled=false;toast(e.message);loadAdv()}};
 window.smCheck=async()=>{$('smChk').disabled=true;try{A=await api('/plant/advisor/check',{method:'POST',body:{}});drawAdv()}catch(e){toast(e.message);loadAdv()}};
@@ -83,8 +106,10 @@ const chBox=(id,name,x)=>'<div class="sm-ch"><h4><span>'+esc(name)+'</span>'+(x|
 async function loadFc(){try{T=await api('/plant/forecast');drawFc()}catch(e){err(e)}}
 function drawFc(){
   const b=body();if(!b||PLVIEW!=='forecast')return;const P=T.points,ok=P.filter(p=>p.state==='ok'),wn=ok.filter(p=>p.warn),lr=P.filter(p=>p.state==='learning'),old=P.filter(p=>p.state==='stale');
-  const row=p=>{const i=P.indexOf(p),e=p.points[3];return '<button class="sm-p" onclick="smFc('+i+')"><span><b>'+esc(p.tag+' '+p.name)+'</b><small>'+(p.warn?(p.warn.likely?'Likely ':'Could go ')+esc(p.warn.side+' '+p.warn.name+' by '+hm(p.warn.at)):'In 6 hours '+n1(e[1])+'°F, give or take '+n1(e[2]))+'</small></span><span class="v">'+n1(p.now)+'°F<small>now</small></span></button>'};
-  b.innerHTML='<div class="panel"><p style="margin:0;font-size:14.5px;line-height:1.5;color:var(--mid)">The next 12 hours, worked out from each point\'s own history'+(T.weather?' and the weather forecast':'. The weather forecast is not available right now')+'. Tap one to see it with its margin of error.</p></div>'+
+  const row=p=>{const i=P.indexOf(p),e=p.points[3];return '<button class="sm-p sm-fr'+(p.warn?p.warn.likely?' bad':' may':'')+'" onclick="smFc('+i+')"><span><b>'+esc(p.tag+' '+p.name)+'</b><small>'+(p.warn?(p.warn.likely?'Likely ':'Could go ')+esc(p.warn.side+' '+p.warn.name+' by '+hm(p.warn.at)):'In 6 hours '+n1(e[1])+'°F, give or take '+n1(e[2]))+'</small></span><span class="v">'+n1(p.now)+'°F<small>now</small></span><span class="g">'+spark([[Date.now(),p.now,0]].concat(p.points),{band:1,bad:p.warn&&p.warn.likely,h:52})+'<span class="sm-sl"><span>Now</span><span>In 12 hours '+n1(p.points[p.points.length-1][1])+'°F</span></span></span></button>'};
+  const lk=wn.filter(p=>p.warn.likely).length;
+  b.innerHTML=(ok.length?'<div class="sm-hero '+(lk?'red':wn.length?'yellow':'green')+'"><div class="k">Next 12 hours</div><h2>'+(lk?(lk===1?'One is likely to leave its range':lk+' are likely to leave their range'):wn.length?(wn.length===1?'One could leave its range':wn.length+' could leave their range'):'Everything stays in range')+'</h2><div class="sm-ct"><div class="c"><b>'+lk+'</b><span>Likely out</span></div><div class="w"><b>'+(wn.length-lk)+'</b><span>Could go out</span></div><div class="i"><b>'+(ok.length-wn.length)+'</b><span>In range</span></div></div></div>':'')+
+    '<div class="panel"><p style="margin:0;font-size:14.5px;line-height:1.5;color:var(--mid)">The next 12 hours, worked out from each point\'s own history'+(T.weather?' and the weather forecast':'. The weather forecast is not available right now')+'. Tap one to see it with its margin of error.</p></div>'+
     (wn.length?'<div class="sm-h">Headed out of range</div><div class="panel">'+wn.sort((a,c)=>(c.warn.likely?1:0)-(a.warn.likely?1:0)).map(row).join('')+'</div>':'')+
     (ok.length>wn.length?'<div class="sm-h">Staying in range</div><div class="panel">'+ok.filter(p=>!p.warn).map(row).join('')+'</div>':'')+
     (!P.length?'<div class="panel dim">Nothing to forecast yet. It needs about 5 days of readings, and works on them a few minutes after the app starts.</div>':'')+
