@@ -18,7 +18,7 @@
   const T = s => (window.LANG!=='en' && typeof window.T==='function') ? window.T(s) : s;
 
   // One tap asks, for gloved hands or a loud room.
-  const ASK=['What should I check first?','Read this plate','What does this code mean?','Is this safe to touch?'];
+  const ASK=['What should I check first?','Read this plate','What does this code mean?','What should I shut off first?'];
   const STEPS=['Camera','Microphone','Assistant'];
   function wave(v){ const w=q('lvWave'); if(!w) return; const c=w.children, m=(c.length-1)/2;
     for(let i=0;i<c.length;i++){ const f=1-Math.abs(i-m)/(m+1); c[i].style.transform='scaleY('+Math.max(.12,Math.min(1,v*f*(.65+Math.random()*.7))).toFixed(2)+')'; } }
