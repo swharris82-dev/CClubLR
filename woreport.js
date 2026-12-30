@@ -472,10 +472,47 @@ function alarmsIn(win, groups, w) {
   let rows = [];
   try { rows = db.prepare('SELECT id, rule, level, equipment, title, detail, started_at, cleared_at, acked_by, wo_id FROM plant_alarms WHERE (started_at<=? AND (cleared_at IS NULL OR cleared_at>=?)) OR wo_id=? ORDER BY started_at').all(win.end, win.start, w.id); } catch (e) { return []; }
   const ids = new Set(groups.map(g => g.id)), tags = new Set(groups.map(g => String(g.tag || '').toUpperCase()));
-  const plantKinds = groups.some(g => g.kind === 'plant');
+  // A central plant alarm belongs in the report when the points it is about are among the
+  // report's points (outside air alone doesn't count, every plant alarm uses it). Before
+  // 12/30 any plant alarm came in once a plant group matched, and none when the boilers or
+  // Raypak were matched as BAS equipment.
+  const ptKeys = new Set(groups.flatMap(g => g.keys).filter(k => k !== 'oa_db' && k !== 'oa_wb'));
+  const plantAlarmFits = a => {
+    if (/^(ahu|zone|fcu|ef|ref|dev|wd)\./.test(a.rule || '')) return false;
+    let keys = [];
+    try { keys = require('./alarmdetail').keysFor(a); } catch (e) { keys = []; }
+    return keys.some(k => ptKeys.has(k));
+  };
   return rows.filter(a => !alarmOffScope(a, groups.scope)).filter(a => a.wo_id === w.id || [...ids].some(id => String(a.rule || '').startsWith(id + '.')) || tags.has(String(a.equipment || '').toUpperCase()) ||
-    (plantKinds && !/^(ahu|zone|fcu|ef|ref|dev|wd)\./.test(a.rule || ''))).slice(0, 40);
+    plantAlarmFits(a));
 }
+/* Repeats (12/30). The BAS opens a new alarm row each time an alarm clears
+   and comes back, so one flapping alarm could fill the report (and the old
+   40-row cut could push other alarms out). The report now shows each alarm
+   on each unit once: same rule and same equipment is the same alarm. A
+   different alarm, a different unit or a different level stays its own line,
+   and a line with any occurrence still open says so. */
+const LEVEL_RANK = { critical: 0, warn: 1, warning: 1, info: 2 };
+function condenseAlarms(rows, win) {
+  const g = new Map();
+  const t0 = Date.parse(win.start), t1 = Date.parse(win.end);
+  for (const a of rows) {
+    const k = [a.rule || a.title, String(a.equipment || '').toUpperCase(), a.level || ''].join('|');
+    let x = g.get(k);
+    if (!x) g.set(k, x = { rule: a.rule, equipment: a.equipment || '', level: a.level, title: a.title, detail: a.detail, count: 0, first: a.started_at, last: a.started_at, last_cleared: null, active: false, active_since: null, minutes: 0, wo: false, acked_by: null });
+    x.count++;
+    if (a.started_at < x.first) x.first = a.started_at;
+    if (a.started_at >= x.last) { x.last = a.started_at; x.title = a.title; x.detail = a.detail || x.detail; }
+    if (!a.cleared_at) { x.active = true; if (!x.active_since || a.started_at < x.active_since) x.active_since = a.started_at; }
+    else if (!x.last_cleared || a.cleared_at > x.last_cleared) x.last_cleared = a.cleared_at;
+    const s = Math.max(Date.parse(a.started_at), t0), e = Math.min(a.cleared_at ? Date.parse(a.cleared_at) : Date.now(), t1);
+    if (isFinite(s) && isFinite(e) && e > s) x.minutes += (e - s) / 60000;
+    if (a.wo_id) x.wo = true;
+    if (a.acked_by) x.acked_by = a.acked_by;
+  }
+  return [...g.values()].sort((a, b) => (b.active - a.active) || ((LEVEL_RANK[a.level] ?? 3) - (LEVEL_RANK[b.level] ?? 3)) || (b.count - a.count) || (a.first < b.first ? -1 : 1));
+}
+const durText = m => m < 1 ? 'under a minute' : m < 90 ? Math.round(m) + ' min' : m < 48 * 60 ? (Math.round(m / 6) / 10) + ' hr' : (Math.round(m / 144) / 10) + ' days';
 
 /* ---------------- chart (SVG, works in print and in the saved file) ---------------- */
 function chartSvg(key, L, data, win, marks, idx) {
@@ -650,8 +687,16 @@ function build(wid, o, user, ctx = {}) {
   }
   b += sec('Equipment and system information', sys || '<p class="dim">No equipment record or BAS points are linked to this work order. Add an equipment tag to the work order to include them.</p>');
 
-  if (alarms.length) b += sec('BAS alarms during this period', table(['Started', 'Cleared', 'Alarm', 'Level'],
-    alarms.map(a => [escH(fmtWhen(a.started_at)), escH(a.cleared_at ? fmtWhen(a.cleared_at) : 'Still active'), `<b>${escH(a.title)}</b>${a.detail ? `<div class="dim">${escH(clip(a.detail, 220))}</div>` : ''}`, escH(a.level)])));
+  if (alarms.length) {
+    const groups = condenseAlarms(alarms, win), shown = groups.slice(0, 25);
+    const head = `<p class="dim">${alarms.length} alarm${alarms.length > 1 ? 's' : ''}${groups.length < alarms.length ? `, ${groups.length} different` : ''}. Repeats of the same alarm on the same unit are counted on one line.</p>`;
+    b += sec('BAS alarms during this period', head + table(['Alarm', 'Times', 'First', 'Last', 'Now'],
+      shown.map(x => [`<b>${escH(x.title)}</b>${x.equipment && !String(x.title).toUpperCase().includes(String(x.equipment).toUpperCase()) ? ' · ' + escH(x.equipment) : ''} <span class="dim">(${escH(x.level)})</span>${x.detail ? `<div class="dim">${escH(clip(x.detail, 160))}</div>` : ''}`,
+        escH(x.count) + (x.count > 1 ? `<div class="dim">${escH(durText(x.minutes))} in all</div>` : `<div class="dim">${escH(durText(x.minutes))}</div>`),
+        escH(fmtWhen(x.first)), escH(x.count > 1 ? fmtWhen(x.last) : ''),
+        x.active ? `<b style="color:#B3362D">Active</b><div class="dim">since ${escH(fmtWhen(x.active_since))}</div>` : `Cleared<div class="dim">${escH(fmtWhen(x.last_cleared))}</div>`]), [1]) +
+      (groups.length > shown.length ? `<p class="dim">${groups.length - shown.length} more alarm${groups.length - shown.length > 1 ? 's' : ''} not listed, each seen less often.</p>` : ''));
+  }
 
   // Trends
   if (charts.length) {
@@ -718,7 +763,7 @@ async function draft(w, o) {
   if (!ai.ready()) throw Object.assign(new Error('AI writing needs GEMINI_API_KEY or ANTHROPIC_API_KEY set on the server. You can type the summary yourself.'), { kind: 'nokey' });
   const ui = unitInfo(w);
   const trendFacts = o.keys.slice(0, 16).map(k => { const L = pointLabel(k), st = stats(k, o.win); return st.n ? `${L.tag ? L.tag + ' ' : ''}${L.label}: low ${r1(st.min)}, avg ${r1(st.avg)}, high ${r1(st.max)}, start ${r1(st.first)}, end ${r1(st.last)} ${L.units}` : null; }).filter(Boolean);
-  const alarms = alarmsIn(o.win, relevant(w), w).map(a => `${a.title} (${a.level}) started ${fmtWhen(a.started_at)}${a.cleared_at ? ', cleared ' + fmtWhen(a.cleared_at) : ', still active'}`);
+  const alarms = condenseAlarms(alarmsIn(o.win, relevant(w), w), o.win).slice(0, 25).map(x => `${x.title}${x.equipment ? ' on ' + x.equipment : ''} (${x.level}): ${x.count === 1 ? 'once, ' + fmtWhen(x.first) : x.count + ' times, first ' + fmtWhen(x.first) + ', last ' + fmtWhen(x.last)}, ${x.active ? 'still active' : 'cleared'}`);
   const T = TYPES[o.type];
   const facts = {
     report_type: T.label, work_order: { id: w.id, title: w.title, description: w.description, where: [w.building, w.location].filter(Boolean).join(', '), equipment: w.apt || '', status: w.status, priority: w.priority, opened: w.created_at, closed: w.completed_at, hours: w.hours, cost_avoided: w.cost_avoided, resolution: w.resolution, vendor: w.vendor_name || '' },
