@@ -43,7 +43,7 @@ css.textContent=
 '.h3l b{display:block;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}.h3l.sm{font-size:9.5px;padding:2px 6px}.h3l.sm b{font-size:12px}'+
 '.h3l.hot{border-color:rgba(255,140,90,.6)}.h3l.hot b{color:#ffc29a}.h3l.cold{border-color:rgba(120,190,255,.6)}.h3l.cold b{color:#a9d8ff}'+
 '.h3l.bad{border-color:#ff5a47;background:rgba(120,20,12,.82)}.h3l.ok b{color:#7CFF8E}.h3l.pick{pointer-events:auto;cursor:pointer}'+
-'.h3dead canvas.h3c{filter:grayscale(1) brightness(.6)}.h3dead .h3l{filter:grayscale(1);opacity:.6!important}'+
+'.h3dead canvas.h3c{filter:grayscale(1) brightness(.6)}.h3dead .h3l{filter:grayscale(1) brightness(.75)}'+
 '.h3sign{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:3;background:#b3362d;color:#fff;font:800 11.5px Figtree,system-ui,sans-serif;letter-spacing:.3px;padding:4px 10px;border-radius:99px;white-space:nowrap;pointer-events:none}'+
 '.h3l.pick:hover{border-color:#DCC27C}.h3l.sel{border-color:#DCC27C;box-shadow:0 0 0 2px rgba(220,194,124,.5)}'+
 '.h3o{position:absolute;right:8px;bottom:8px;z-index:2;border:1px solid rgba(160,190,230,.35);border-radius:99px;background:rgba(7,15,30,.7);color:#cfe0f5;'+

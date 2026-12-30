@@ -128,9 +128,9 @@ function eqAir(e){
   const a=ahuVals().find(x=>String(x.dev)===String(e.ahu)); return !a||ahuOn(a.v);
 }
 function eqNoAir(e){
-  if(e.kind!=='zone'||(e.v&&e.v.offline)||eqAir(e))return '';
+  if(e.kind!=='zone'||!e.ts||(e.v&&e.v.offline)||eqAir(e))return '';
   const a=ahuVals().find(x=>String(x.dev)===String(e.ahu));
-  return a?'<div class="fanpf f-'+fanState(a.v)+'"><i></i><b>NO AIR</b><em>'+esc(a.tag)+': '+esc(FAN_LBL[fanState(a.v)].toLowerCase())+'</em></div>':'';
+  return a?'<div class="fanpf f-'+fanState(a.v)+'"><i></i><b>'+(/^(unproven|none)$/.test(fanState(a.v))?'AIR NOT PROVEN':'NO AIR')+'</b><em>'+esc(a.tag)+': '+esc(FAN_LBL[fanState(a.v)].toLowerCase())+'</em></div>':'';
 }
 function eqBadge(e,why){
   if(e.kind==='fcu'||e.kind==='ef')return e.ts||e.kind==='ef'?fanBadge(fanX(e),why,e.ts):'';
@@ -143,7 +143,7 @@ function eqState(e,A){
   if(!e.ts) return 'none';
   const x=e.v;
   if(x.offline) return 'dead';
-  if(e.kind==='zone'&&!eqAir(e)) return 'off';
+  if(e.kind==='zone'&&!eqAir(e)) return eqNoAir(e).includes('NOT PROVEN</b>')?'np':'off';
   if(e.kind==='ref') return 'run';
   if(e.kind==='raypak'){ const f=x.fire==null?null:+x.fire, er=x.err==null?null:+x.err;
     if(er!=null&&er>=1&&!(f>2)) return 'bad';
