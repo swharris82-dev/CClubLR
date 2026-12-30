@@ -63,6 +63,14 @@ const TZ = process.env.TZ_NAME || 'America/Chicago';
 const iso = d => (d || new Date()).toISOString();
 const clip = (s, n) => String(s == null ? '' : s).trim().slice(0, n);
 const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const crypto = require('crypto');
+const PDF_TTL = 15 * 60 * 1000;
+const pdfSig = body => crypto.createHmac('sha256', 'wo-pdf:' + (process.env.JWT_SECRET || '')).update(String(body)).digest('base64url');
+const PDF_CACHE = new Map();
+const pdfName = (wo, rid) => `WO-${wo}-report-${rid}.pdf`;
+// Table cells are built as HTML; the PDF wants the words.
+const plainText = h => String(h == null ? '' : h).replace(/<br\s*\/?>|<\/div>|<div[^>]*>|<\/li>|<\/p>/gi, '\n').replace(/<[^>]+>/g, '')
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/[ \t]+\n/g, '\n').replace(/\n{2,}/g, '\n').trim();
 const num = v => (v == null || v === '' || isNaN(+v)) ? null : +v;
 const r1 = v => v == null ? null : Math.round(v * 10) / 10;
 const money = n => '$' + Math.round(+n || 0).toLocaleString('en-US');
@@ -604,10 +612,15 @@ function build(wid, o, user, ctx = {}) {
     charts.push({ key: k, L, st, svg: chartSvg(k, L, data, win, marks, charts.length) });
   });
   const alarms = alarmsIn(win, groups, w);
-  const sec = (title, body) => body ? `<div class="eb">${escH(title)}</div>${body}` : '';
-  const kv = rows => `<table class="kv">${rows.filter(r => r[1] !== '' && r[1] != null).map(r => `<tr><th>${escH(r[0])}</th><td>${r[2] ? r[1] : escH(r[1])}</td></tr>`).join('')}</table>`;
-  const table = (head, rows, right = []) => rows.length ? `<table><tr>${head.map((h, i) => `<th${right.includes(i) ? ' class="r"' : ''}>${escH(h)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map((c, i) => `<td${right.includes(i) ? ' class="r"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</table>` : '';
-  const para = s => s ? `<div class="txt">${escH(s).replace(/\n{2,}/g, '</p><p>').replace(/\n/g, '<br>').replace(/^/, '<p>') + '</p>'}</div>` : '';
+  // M is the same report as plain blocks, for the PDF (woreport-pdf.js). Blocks made
+  // for a section come before its sec() call, so the heading is put in front of them.
+  const M = []; let pend = 0;
+  const sec = (title, body) => { if (!body) { M.length = pend; return ''; } M.splice(pend, 0, { k: 'h', t: title }); pend = M.length; return `<div class="eb">${escH(title)}</div>${body}`; };
+  const kv = rows => { const rr = rows.filter(r => r[1] !== '' && r[1] != null); if (rr.length) M.push({ k: 'kv', rows: rr.map(r => [String(r[0]), r[2] ? plainText(r[1]) : String(r[1])]) }); return `<table class="kv">${rr.map(r => `<tr><th>${escH(r[0])}</th><td>${r[2] ? r[1] : escH(r[1])}</td></tr>`).join('')}</table>`; };
+  const table = (head, rows, right = []) => { if (!rows.length) return ''; M.push({ k: 'table', head, rows: rows.map(r => r.map(plainText)), right }); return `<table><tr>${head.map((h, i) => `<th${right.includes(i) ? ' class="r"' : ''}>${escH(h)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map((c, i) => `<td${right.includes(i) ? ' class="r"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</table>`; };
+  const para = s => { if (!s) return ''; M.push({ k: 'p', t: String(s) }); return `<div class="txt">${escH(s).replace(/\n{2,}/g, '</p><p>').replace(/\n/g, '<br>').replace(/^/, '<p>') + '</p>'}</div>`; };
+  const sub = (t, g) => { M.push({ k: 'sub', t, g: !!g }); return `<div class="sub${g ? ' g' : ''}">${escH(t)}</div>`; };
+  const dim = t => { M.push({ k: 'dim', t }); return `<p class="dim">${escH(t)}</p>`; };
   const fmtVal = (v, u, k) => v == null ? '' : (k && isBinaryKey(k, null) && (v === 0 || v === 1) ? (v ? 'On' : 'Off') : (r1(v) + (u ? ' ' + u : '')));
   const where = [w.building, w.location].filter(Boolean).join(' · ');
   const statusLabel = { new: 'Received', open: 'Scheduled', in_progress: 'In progress', on_hold: 'On hold', done: 'Completed', cancelled: 'Closed' }[w.status] || w.status;
@@ -615,9 +628,11 @@ function build(wid, o, user, ctx = {}) {
   let b = `<div class="hd"><div><div class="club">${escH(clubName())} · Facilities</div><h1>${escH(T.title)}</h1>
     <div class="mo">Work order #${w.id}: ${escH(w.title)}</div><div class="dt">${escH(fmtDay(Date.now()))} · Prepared by ${escH(sig.name)}${sig.title ? ', ' + escH(sig.title) : ''}</div></div>
     ${ctx.crest ? `<img src="${escH(ctx.crest)}" alt="">` : ''}</div>`;
+  M.push({ k: 'head', club: clubName() + ' · Facilities', title: T.title, mo: `Work order #${w.id}: ${w.title}`, dt: `${fmtDay(Date.now())} · Prepared by ${sig.name}${sig.title ? ', ' + sig.title : ''}` });
 
   // At a glance
-  const K = (n, l) => `<div class="k"><div class="n">${escH(n)}</div><div class="l">${escH(l)}</div></div>`;
+  const kpis = { k: 'kpis', items: [] }; M.push(kpis); pend = M.length;
+  const K = (n, l) => { kpis.items.push([String(n), l]); return `<div class="k"><div class="n">${escH(n)}</div><div class="l">${escH(l)}</div></div>`; };
   const itemsTotal = o.items.reduce((a, x) => a + (x.cost != null ? x.cost * x.qty : 0), 0);
   b += `<div class="kp">${K(statusLabel, 'Status')}${K(w.priority || 'normal', 'Priority')}${K(w.apt || (groups[0] ? groups[0].tag : '') || (w.building || 'General'), 'Equipment')}${
     o.type === 'parts' ? K(itemsTotal ? money(itemsTotal) : 'TBD', 'Estimated cost') :
@@ -634,22 +649,22 @@ function build(wid, o, user, ctx = {}) {
   if (o.type === 'status') {
     const last = w.notes.filter(n => n.kind !== 'status').slice(-3);
     b += sec('Where it stands', kv([['Status', statusLabel], ['Assigned to', w.assigned_to || ''], ['Due', w.due_date || ''], ['Started', w.started_at ? fmtWhen(w.started_at, true) : '']]) +
-      (last.length ? `<ul class="flags">${last.map(n => `<li>${escH(n.body)} <span class="dim">(${escH(n.by || '')}, ${escH(fmtWhen(n.at))})</span></li>`).join('')}</ul>` : ''));
+      (last.length ? (M.push({ k: 'list', items: last.map(n => `${n.body} (${n.by || ''}, ${fmtWhen(n.at)})`) }), `<ul class="flags">${last.map(n => `<li>${escH(n.body)} <span class="dim">(${escH(n.by || '')}, ${escH(fmtWhen(n.at))})</span></li>`).join('')}</ul>`) : ''));
   }
   if (o.type === 'vendor') {
     b += sec('Outside work requested', kv([
       ['Recommended contractor', o.vendor.name], ['Contact', o.vendor.contact || [w.vendor_phone, w.vendor_email].filter(Boolean).join(' · ')],
       ['Quote', o.vendor.quote ? money(o.vendor.quote) : ''], ['Timing', o.vendor.when]]) +
-      (o.vendor.scope ? `<div class="sub">Scope of work for the contractor</div>${para(o.vendor.scope)}` : '') +
-      (o.vendor.why ? `<div class="sub">Why this needs outside help</div>${para(o.vendor.why)}` : ''));
+      (o.vendor.scope ? `${sub('Scope of work for the contractor')}${para(o.vendor.scope)}` : '') +
+      (o.vendor.why ? `${sub('Why this needs outside help')}${para(o.vendor.why)}` : ''));
   }
   if (o.type === 'parts') {
     b += sec('Parts and equipment requested', table(['Item', 'Qty', 'Est. each', 'Est. total', 'Source'],
       o.items.map(x => [escH(x.item), escH(x.qty), x.cost != null ? money(x.cost) : '', x.cost != null ? money(x.cost * x.qty) : '', escH(x.source)]), [1, 2, 3]) +
-      (itemsTotal ? `<p class="tot">Estimated total: <b>${money(itemsTotal)}</b></p>` : '') +
-      (o.why ? `<div class="sub">Why it is needed</div>${para(o.why)}` : ''));
+      (itemsTotal ? (M.push({ k: 'tot', t: `Estimated total: ${money(itemsTotal)}` }), `<p class="tot">Estimated total: <b>${money(itemsTotal)}</b></p>`) : '') +
+      (o.why ? `${sub('Why it is needed')}${para(o.why)}` : ''));
   }
-  if (o.ask) b += `<div class="ask"><div class="eb">${escH(T.ask)}</div>${para(o.ask)}</div>`;
+  if (o.ask) { const pp = para(o.ask); M.splice(pend, 0, { k: 'h', t: T.ask, ask: true }); pend = M.length; b += `<div class="ask"><div class="eb">${escH(T.ask)}</div>${pp}</div>`; }
 
   // Work order details
   b += sec('Work order', kv([
@@ -657,8 +672,8 @@ function build(wid, o, user, ctx = {}) {
     ['Category', w.category || ''], ['Priority', w.priority || ''], ['Status', statusLabel], ['Source', w.source === 'request' ? 'Staff request' + (w.requested_by ? ' from ' + w.requested_by + (w.requester_dept ? ', ' + w.requester_dept : '') : '') : w.source === 'pm' ? 'Preventive maintenance' : 'Maintenance'],
     ['Opened', fmtWhen(w.created_at, true) + (w.created_by && w.source !== 'request' ? ' by ' + w.created_by : '')], ['Assigned to', w.assigned_to || ''],
     ['Due', w.due_date || ''], ['Closed', w.completed_at ? fmtWhen(w.completed_at, true) : ''], ['Vendor on file', w.vendor_name || '']]) +
-    (w.description ? `<div class="sub">Description</div>${para(w.description)}` : '') +
-    (w.parts.length ? `<div class="sub">Parts used from stock</div>` + table(['Part', 'Qty', 'Cost'], w.parts.map(p => [escH(p.name), escH(+p.qty + ' ' + (p.uom || '')), p.unit_cost ? money(p.unit_cost * p.qty) : '']), [1, 2]) : ''));
+    (w.description ? `${sub('Description')}${para(w.description)}` : '') +
+    (w.parts.length ? sub('Parts used from stock') + table(['Part', 'Qty', 'Cost'], w.parts.map(p => [escH(p.name), escH(+p.qty + ' ' + (p.uom || '')), p.unit_cost ? money(p.unit_cost * p.qty) : '']), [1, 2]) : ''));
 
   // System information
   let sys = '';
@@ -666,45 +681,46 @@ function build(wid, o, user, ctx = {}) {
     const u = ui.unit, metaRows = Object.entries(ui.meta || {}).filter(([, v]) => v !== '' && v != null && typeof v !== 'object' && typeof v !== 'boolean').slice(0, 14);
     sys += kv([['Equipment tag', u.apt], ['Building', u.building || ''], ['System type', u.system_type || ''], ['Manufacturer', u.manufacturer || ''],
       ...metaRows.map(([k, v]) => [k.replace(/_/g, ' '), String(v)]), ['Notes', u.notes || '']]);
-    if (ui.comps.length) sys += `<div class="sub">Components</div>` + table(['Component', 'Make', 'Model', 'Serial', 'Installed', 'Refrigerant'],
+    if (ui.comps.length) sys += sub('Components') + table(['Component', 'Make', 'Model', 'Serial', 'Installed', 'Refrigerant'],
       ui.comps.map(c => [escH(c.component), escH(c.manufacturer), escH(c.model), escH(c.serial), escH(c.install_date), escH(c.refrigerant)]));
-    if (o.include_history && ui.jobs.length) sys += `<div class="sub">Recent service history on ${escH(u.apt)}</div>` + table(['Date', 'Reported', 'Work done', 'Hrs'],
+    if (o.include_history && ui.jobs.length) sys += sub(`Recent service history on ${u.apt}`) + table(['Date', 'Reported', 'Work done', 'Hrs'],
       ui.jobs.map(j => [escH(j.job_date), escH(clip(j.reported || j.diagnosis, 160)), escH(clip(j.work_performed, 240)) + (j.parts_used ? `<div class="dim">Parts: ${escH(clip(j.parts_used, 160))}</div>` : ''), escH(j.hours || '')]), [3]);
   }
   for (const g of groups) {
     const live = latestFor(g.keys.filter(k => !/sat_calc$/.test(k)));
-    let gb = '';
+    let gb = ''; const gStart = M.length;
     if (live.length) gb += table(['Point', 'Value now', 'Updated'], live.map(r => [escH(r.label), escH(r.text || fmtVal(r.value, r.units, r.key)), escH(fmtWhen(r.ts))]), [1]);
     if (o.include_points) {
       const byDev = equipPoints(g);
       for (const [dev, pts] of Object.entries(byDev)) {
         const d = db.prepare('SELECT name, model FROM bas_devices WHERE dev=?').get(+dev) || {};
-        gb += `<div class="sub">BAS points on controller ${escH(dev)}${d.name ? ' (' + escH(d.name) + ')' : ''}${pts.length >= 150 ? ', first 150' : ''}</div>` +
+        gb += sub(`BAS points on controller ${dev}${d.name ? ' (' + d.name + ')' : ''}${pts.length >= 150 ? ', first 150' : ''}`) +
           table(['Object', 'Name', 'Value', 'Updated'], pts.map(p => [escH(p.obj), escH(p.name), escH(p.text || (p.value == null ? '' : r1(p.value) + (p.units ? ' ' + p.units : ''))), escH(fmtWhen(p.ts))]), [2], 'pts');
       }
     }
-    if (gb) sys += `<div class="sub g">${escH(g.tag)}${g.name && g.name !== g.tag ? ' · ' + escH(g.name) : ''}${g.building ? ' · ' + escH(g.building) : ''}</div>${gb}`;
+    if (gb) { const gt = `${g.tag}${g.name && g.name !== g.tag ? ' · ' + g.name : ''}${g.building ? ' · ' + g.building : ''}`; M.splice(gStart, 0, { k: 'sub', t: gt, g: true }); sys += `<div class="sub g">${escH(gt)}</div>${gb}`; }
   }
-  b += sec('Equipment and system information', sys || '<p class="dim">No equipment record or BAS points are linked to this work order. Add an equipment tag to the work order to include them.</p>');
+  b += sec('Equipment and system information', sys || dim('No equipment record or BAS points are linked to this work order. Add an equipment tag to the work order to include them.'));
 
   if (alarms.length) {
     const groups = condenseAlarms(alarms, win), shown = groups.slice(0, 25);
-    const head = `<p class="dim">${alarms.length} alarm${alarms.length > 1 ? 's' : ''}${groups.length < alarms.length ? `, ${groups.length} different` : ''}. Repeats of the same alarm on the same unit are counted on one line.</p>`;
+    const head = dim(`${alarms.length} alarm${alarms.length > 1 ? 's' : ''}${groups.length < alarms.length ? `, ${groups.length} different` : ''}. Repeats of the same alarm on the same unit are counted on one line.`);
     b += sec('BAS alarms during this period', head + table(['Alarm', 'Times', 'First', 'Last', 'Now'],
       shown.map(x => [`<b>${escH(x.title)}</b>${x.equipment && !String(x.title).toUpperCase().includes(String(x.equipment).toUpperCase()) ? ' · ' + escH(x.equipment) : ''} <span class="dim">(${escH(x.level)})</span>${x.detail ? `<div class="dim">${escH(clip(x.detail, 160))}</div>` : ''}`,
         escH(x.count) + (x.count > 1 ? `<div class="dim">${escH(durText(x.minutes))} in all</div>` : `<div class="dim">${escH(durText(x.minutes))}</div>`),
         escH(fmtWhen(x.first)), escH(x.count > 1 ? fmtWhen(x.last) : ''),
         x.active ? `<b style="color:#B3362D">Active</b><div class="dim">since ${escH(fmtWhen(x.active_since))}</div>` : `Cleared<div class="dim">${escH(fmtWhen(x.last_cleared))}</div>`]), [1]) +
-      (groups.length > shown.length ? `<p class="dim">${groups.length - shown.length} more alarm${groups.length - shown.length > 1 ? 's' : ''} not listed, each seen less often.</p>` : ''));
+      (groups.length > shown.length ? dim(`${groups.length - shown.length} more alarm${groups.length - shown.length > 1 ? 's' : ''} not listed, each seen less often.`) : ''));
   }
 
   // Trends
   if (charts.length) {
-    let tb = `<p class="dim">${escH(fmtWhen(win.start, true))} to ${escH(fmtWhen(win.end, true))} (Central time). Dashed lines mark when the work order was opened and closed.</p>`;
+    let tb = dim(`${fmtWhen(win.start, true)} to ${fmtWhen(win.end, true)} (Central time). Dashed lines mark when the work order was opened and closed.`);
     charts.forEach((c, i) => {
       const st = c.st, u = c.L.units, bin = isBinaryKey(c.key, st);
       const line = st.n ? (bin ? `Start ${fmtVal(st.first, '', c.key) || '?'}, end ${fmtVal(st.last, '', c.key) || '?'}, on ${Math.round((st.avg || 0) * 100)}% of the time` :
         `Low ${fmtVal(st.min, u)} · Avg ${fmtVal(st.avg, u)} · High ${fmtVal(st.max, u)} · Start ${fmtVal(st.first, u)} · End ${fmtVal(st.last, u)}`) : 'No readings stored for this period.';
+      M.push({ k: 'chart', t: (c.L.tag ? c.L.tag + ' ' : '') + c.L.label, line, svg: c.svg || '' });
       tb += `<div class="tr"><div class="trh"><b>${escH((c.L.tag ? c.L.tag + ' ' : '') + c.L.label)}</b><span>${escH(line)}</span></div>${
         c.svg ? (ctx.email ? (ctx.cids && ctx.cids[i] ? `<img src="cid:${ctx.cids[i]}" width="680" style="width:100%;max-width:680px" alt="">` : '') : c.svg) : ''}</div>`;
     });
@@ -717,6 +733,7 @@ function build(wid, o, user, ctx = {}) {
   if (w.photos.length) {
     if (o.include_photos && !ctx.email && ctx.photos !== false) {
       const ph = db.prepare('SELECT id, kind, data FROM wo_photos WHERE wo_id=? ORDER BY id LIMIT 6').all(w.id);
+      M.push({ k: 'photos', items: ph.map(p => ({ data: p.data, kind: p.kind })) });
       b += sec('Photos', `<div class="ph">${ph.map(p => `<figure><img src="data:image/jpeg;base64,${p.data}" alt=""><figcaption>${escH(p.kind)}</figcaption></figure>`).join('')}</div>`);
     } else if (o.include_photos && ctx.email) b += sec('Photos', `<p class="dim">${w.photos.length > 6 ? 'The first 6 of ' + w.photos.length : w.photos.length} photo${w.photos.length > 1 ? 's are' : ' is'} attached.</p>`);
   }
@@ -727,6 +744,8 @@ function build(wid, o, user, ctx = {}) {
     <div class="sn">${escH(sig.name)}</div>${sig.title ? `<div>${escH(sig.title)}</div>` : ''}<div>${escH(clubName())}</div>
     ${[sig.phone, sig.email].filter(Boolean).length ? `<div class="dim">${escH([sig.phone, sig.email].filter(Boolean).join(' · '))}</div>` : ''}
     <div class="dim">${escH(fmtDay(Date.now()))}</div></div>`;
+  M.push({ k: 'sig', image: sig.image || '', name: sig.name, title: sig.title || '', club: clubName(), contact: [sig.phone, sig.email].filter(Boolean).join(' · '), day: fmtDay(Date.now()) });
+  const foot = `Generated by Clubhouse IQ · Report ${ctx.rid ? '#' + ctx.rid + ' ' : ''}for work order #${w.id}`;
   b += `<div class="ft">Generated by Clubhouse IQ · Report ${ctx.rid ? '#' + ctx.rid + ' ' : ''}for work order #${w.id}</div>`;
 
   const css = `
@@ -754,7 +773,7 @@ table.kv th{width:30%;text-transform:none;letter-spacing:0;font-size:12px;color:
 @media print{body{background:#fff}.page{padding:0;max-width:none}.eb{break-after:avoid}tr{break-inside:avoid}}`;
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escH(T.title)} · Work order #${w.id}</title><style>${css}</style></head><body><div class="page">${b}</div></body></html>`;
-  return { html, w, T, charts, sig };
+  return { html, w, T, charts, sig, model: M, foot };
 }
 
 /* ---------------- AI draft ---------------- */
@@ -888,6 +907,57 @@ function mount(app, auth) {
     const r = reportOr404(req, res); if (!r) return;
     const out = build(r.wo_id, r.opts, r.maker, { crest: origin(req) + '/crest.png', rid: r.id });
     res.json({ id: r.id, wo_id: r.wo_id, type: r.type, html: out.html, title: `${out.T.title} · Work order #${r.wo_id}`, sent_to: r.sent_to, sent_at: r.sent_at });
+  });
+
+  /* PDF of a report through a short-lived link (12/30). The link carries no
+     sign-in, so it is signed for one report and one person and dies after 15
+     minutes; a sign-out everywhere or a role change ends it sooner. A plain
+     link works where pop-ups and page-made files don't (iPhone Home Screen
+     icon, the iPhone app's report window, any browser's PDF viewer). */
+  app.post('/api/wo-reports/:rid/pdf-link', auth, (req, res) => {
+    const r = reportOr404(req, res); if (!r) return;
+    const u = db.prepare('SELECT session_no FROM users WHERE id=?').get(req.user.id) || {};
+    const exp = Date.now() + PDF_TTL;
+    const body = `${r.id}.${exp}.${req.user.id}.${u.session_no || 0}`;
+    const token = Buffer.from(body).toString('base64url') + '.' + pdfSig(body);
+    res.json({ url: `/wo-pdf/${token}/${pdfName(r.wo_id, r.id)}`, expires: exp, name: pdfName(r.wo_id, r.id) });
+  });
+
+  app.get('/wo-pdf/:token/:name', async (req, res) => {
+    res.set({ 'Cache-Control': 'no-store, private', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' });
+    const bad = msg => res.status(410).type('html').send(`<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:-apple-system,Arial,sans-serif;padding:24px;color:#1A2436"><h2 style="color:#1F3A63">Clubhouse IQ</h2><p>${escH(msg)}</p></body>`);
+    const [b64, mac] = String(req.params.token).split('.');
+    let body = '';
+    try { body = Buffer.from(b64 || '', 'base64url').toString(); } catch (e) { body = ''; }
+    const want = pdfSig(body);
+    if (!body || !mac || mac.length !== want.length || !crypto.timingSafeEqual(Buffer.from(mac), Buffer.from(want))) return bad('This report link is not valid.');
+    const [rid, exp, uid, sn] = body.split('.').map(Number);
+    if (!(exp > Date.now())) return bad('This report link has expired. Go back to the report in Clubhouse IQ and tap Download or Print again.');
+    const u = db.prepare('SELECT id, role, active, session_no FROM users WHERE id=?').get(uid);
+    if (!u || !u.active || (u.session_no || 0) !== sn || ['staff', 'viewer'].includes(u.role)) return bad('This report link no longer works. Sign in to Clubhouse IQ and open the report again.');
+    const r = db.prepare('SELECT * FROM wo_reports WHERE id=?').get(rid);
+    if (!r) return bad('That report was not found.');
+    let o = {}; try { o = JSON.parse(r.opts_json); } catch (e) { o = {}; }
+    const w = woForReport(r.wo_id); if (!w) return bad('That work order was not found.');
+    o = Object.assign(cleanOpts(w, {}), o);
+    const maker = db.prepare('SELECT id, name, email, role, phone FROM users WHERE id=?').get(r.created_by_id) || { id: r.created_by_id, name: r.created_by, email: '' };
+    try {
+      // The phone fetches the PDF ahead of a tap and again when the link opens: a copy made in the last 90 seconds is reused.
+      const hit = PDF_CACHE.get(r.id);
+      let buf = hit && Date.now() - hit.at < 90000 ? hit.buf : null;
+      if (!buf) {
+        const P = require('./woreport-pdf');
+        buf = await P.queue(() => { const out = build(r.wo_id, o, maker, { rid: r.id }); return P.toBuffer(out.model, { title: `${out.T.title} · Work order #${r.wo_id}`, author: out.sig.name, foot: out.foot }); });
+        PDF_CACHE.delete(r.id); if (buf.length < 5e6) PDF_CACHE.set(r.id, { at: Date.now(), buf });
+        while (PDF_CACHE.size > 3) PDF_CACHE.delete(PDF_CACHE.keys().next().value);
+      }
+      res.set({ 'Content-Type': 'application/pdf', 'Content-Length': buf.length, 'Content-Disposition': `inline; filename="${pdfName(r.wo_id, r.id)}"` });
+      res.end(buf);
+    } catch (e) {
+      if (e.busy) { res.set('Retry-After', '5'); return res.status(503).type('html').send('<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:-apple-system,Arial,sans-serif;padding:24px"><p>Clubhouse IQ is making other PDFs right now. Go back and try again in a few seconds.</p></body>'); }
+      console.error('[woreport] pdf', e.message);
+      bad('The PDF could not be made: ' + clip(e.message, 160));
+    }
   });
 
   app.post('/api/wo-reports/:rid/send', auth, async (req, res) => {

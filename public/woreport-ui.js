@@ -217,6 +217,7 @@ function worView(){
   h+='</div></div>';
   bg.innerHTML=h;
   $('worFrame').srcdoc=WOR_R.html;
+  worPdfPrep();
 }
 function worBack(){ worDraw(); }
 /* Print and Download (12/30). The Android and iPhone apps show a window the
@@ -238,7 +239,44 @@ function worOpenWindow(autoPrint){
   return true;
 }
 const WOR_PDF_HOW=worIsIOS()?'tap Print or save PDF, then the share button, then Save to Files or Mail':'tap Print or save PDF, then pick Save as PDF as the printer';
+/* Real PDF (12/30). The server makes a PDF of the report behind a link that
+   works for 15 minutes for this one report. A plain link opens where pop-ups
+   and page-made files don't: an iPhone Home Screen icon, Safari, the iPhone
+   app's report window, Chrome's PDF viewer. The Android app's window can't
+   show a PDF, so it keeps the full-screen report route below. */
+let WOR_PDF=null;   // {rid,url,exp,name,file}
+let WOR_PDF_WAIT=false;
+function worPdfPrep(){
+  if(window.CIQAndroid||!WOR_R) return;
+  const rid=WOR_R.id; WOR_PDF_WAIT=true;
+  clearTimeout(worPdfPrep.t);
+  api('/wo-reports/'+rid+'/pdf-link',{method:'POST',body:{}}).then(d=>{
+    WOR_PDF_WAIT=false;
+    if(!WOR_R||WOR_R.id!==rid) return;
+    WOR_PDF={rid,url:d.url,exp:d.expires,name:d.name,file:null};
+    // A fresh link before this one runs out, while the report is open.
+    worPdfPrep.t=setTimeout(()=>{ if(WOR_R&&WOR_R.id===rid&&$('worFrame')) worPdfPrep(); },Math.max(60000,d.expires-Date.now()-120000));
+    // Phone browsers share the file itself, so have it ready before the tap.
+    if(worIsPhone()&&!worInApp()) fetch(d.url).then(r=>r.ok&&/pdf/.test(r.headers.get('content-type')||'')?r.blob():null)
+      .then(b=>{ if(b&&WOR_PDF&&WOR_PDF.rid===rid) WOR_PDF.file=new File([b],d.name,{type:'application/pdf'}); }).catch(()=>{});
+  }).catch(()=>{ WOR_PDF_WAIT=false; WOR_PDF=null; });
+}
+const worPdfReady=()=>!window.CIQAndroid&&!!(WOR_PDF&&WOR_R&&WOR_PDF.rid===WOR_R.id&&Date.now()<WOR_PDF.exp-30000);
+function worOpenLink(url){ const a=document.createElement('a'); a.href=url; a.target='_blank'; a.rel='noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+function worPdfOpen(){
+  worOpenLink(WOR_PDF.url);
+  worFileMsg('<span class="dim">'+(worInApp()?'The PDF opened full screen. Tap Print or save PDF at the top to print it, or to save it or email it from the share button.':
+    worIsIOS()?'The PDF opened. Tap the share button there to print it, save it to Files or attach it to an email.':
+    worIsPhone()?'The PDF opened in a new tab. Use the menu there to print or download it.':'The PDF opened in a new tab. Print or save it from there.')+'</span>');
+}
+function worPdfBusy(){
+  if(!WOR_PDF_WAIT||window.CIQAndroid) return false;
+  worFileMsg('<span class="dim">The PDF is still being made. Tap again in a few seconds.</span>');
+  return true;
+}
 function worPrint(){
+  if(worPdfReady()&&(worInApp()||worIsPhone())){ worPdfOpen(); return; }
+  if((worInApp()||worIsPhone())&&worPdfBusy()) return;
   if(worInApp()){
     if(worOpenWindow(false)) worFileMsg('<span class="dim">The report opened full screen. To print or keep a PDF, '+WOR_PDF_HOW+'.</span>');
     else worFileMsg('<span style="color:var(--rose)">The report could not open full screen. Close the app, open it again, and try once more.</span>');
@@ -253,6 +291,23 @@ function worPrint(){
   catch(e){ if(!worOpenWindow(true)) worFileMsg('<span style="color:var(--rose)">Your browser blocked the print window. Allow pop-ups for this site, then try again.</span>'); }
 }
 function worDownload(){
+  if(worPdfReady()){
+    if(worInApp()){ worPdfOpen(); return; }
+    if(worIsPhone()){
+      const f=WOR_PDF.file; let ok=false;
+      try{ ok=!!(f&&navigator.canShare&&navigator.share&&navigator.canShare({files:[f]})); }catch(e){ ok=false; }
+      if(ok){
+        navigator.share({files:[f],title:WOR_R.title}).then(()=>worFileMsg('<span style="color:var(--mint);font-weight:700">Shared '+esc(f.name)+'.</span>'))
+          .catch(e=>{ if(e&&e.name==='AbortError') return; worPdfOpen(); });
+        return;
+      }
+      worPdfOpen(); return;
+    }
+    const a=document.createElement('a'); a.href=WOR_PDF.url; a.download=WOR_PDF.name; document.body.appendChild(a); a.click(); a.remove();
+    worFileMsg('<span class="dim">Downloading '+esc(WOR_PDF.name)+'.</span>');
+    return;
+  }
+  if(worPdfBusy()) return;
   const name=worFileName();
   let file=null;
   try{ file=new File([WOR_R.html],name,{type:'text/html'}); }catch(e){ file=null; }
