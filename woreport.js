@@ -16,7 +16,9 @@
  * After it is made, it can be printed or saved as a PDF, downloaded, or
  * emailed to Bruce, or to Wes and Katie (addresses kept in settings, a
  * manager can change them). Email uses the same SMTP settings as the rest of
- * the app (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM). Alert emails
+ * the app (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM), or Microsoft 365
+ * through Graph when MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET and MAIL_SENDER
+ * are set (see graphSend). Alert emails
  * elsewhere in the app stay off unless ALERT_EMAIL=on. Nothing is
  * sent unless someone presses a Send button.
  *
@@ -124,9 +126,76 @@ function getMailer() {
   mailer = nodemailer.createTransport({ host: process.env.SMTP_HOST, port, secure: port === 465, auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } });
   return mailer;
 }
+/* Microsoft 365 (12/30): send from the club mailbox through Microsoft Graph.
+   Needs an app registration in the club's Microsoft 365 (Entra ID) with the
+   Mail.Send application permission, limited by the club's admin to this one
+   mailbox. Settings on the server:
+     MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET   from the app registration
+     MAIL_SENDER                                    the mailbox, e.g. stephen.harris@cclr1902.org
+   When these are set they are used instead of SMTP. A copy lands in that
+   mailbox's Sent Items. Graph takes up to about 4 MB per message. */
+const graphReady = () => !!(process.env.MS_TENANT_ID && process.env.MS_CLIENT_ID && process.env.MS_CLIENT_SECRET && EMAIL_RE.test(process.env.MAIL_SENDER || ''));
+const mailReady = () => graphReady() || smtpReady();
+let graphTok = null;
+async function graphToken() {
+  if (graphTok && graphTok.exp > Date.now() + 60000) return graphTok.t;
+  const r = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(process.env.MS_TENANT_ID)}/oauth2/v2.0/token`, {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: process.env.MS_CLIENT_ID, client_secret: process.env.MS_CLIENT_SECRET, scope: 'https://graph.microsoft.com/.default', grant_type: 'client_credentials' })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw Object.assign(new Error(j.error_description || j.error || ('token ' + r.status)), { graph: 'token', status: r.status, gcode: j.error });
+  graphTok = { t: j.access_token, exp: Date.now() + (j.expires_in || 3000) * 1000 };
+  return graphTok.t;
+}
+const GRAPH_MAX = 3400000; // base64 bytes of attachments; the request limit is 4 MB
+async function graphSend({ to, cc, subject, html, attachments }) {
+  const sender = process.env.MAIL_SENDER;
+  const b64 = a => Buffer.isBuffer(a.content) ? a.content.toString('base64') : Buffer.from(String(a.content), 'utf8').toString('base64');
+  let list = attachments.map(a => ({ a, data: b64(a) }));
+  const dropped = [];
+  const total = () => list.reduce((n, x) => n + x.data.length, 0) + Buffer.byteLength(html);
+  // Too big for one message: photos go first, then chart pictures.
+  for (const test of [x => /photo/.test(x.a.filename), x => /^trend-/.test(x.a.filename)]) {
+    while (total() > GRAPH_MAX) { const i = list.findIndex(test); if (i < 0) break; dropped.push(list[i].a.filename); list.splice(i, 1); }
+  }
+  const msg = {
+    subject, body: { contentType: 'HTML', content: html },
+    toRecipients: to.map(x => ({ emailAddress: { address: x.email, name: x.name || undefined } })),
+    ccRecipients: (cc || []).map(x => ({ emailAddress: { address: x.email, name: x.name || undefined } })),
+    attachments: list.map(({ a, data }) => Object.assign({ '@odata.type': '#microsoft.graph.fileAttachment', name: a.filename, contentType: a.contentType || (/\.png$/i.test(a.filename) ? 'image/png' : /\.jpe?g$/i.test(a.filename) ? 'image/jpeg' : 'application/octet-stream'), contentBytes: data },
+      a.cid ? { contentId: a.cid, isInline: true } : {}))
+  };
+  const r = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(sender)}/sendMail`, {
+    method: 'POST', headers: { Authorization: 'Bearer ' + await graphToken(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: msg, saveToSentItems: true })
+  });
+  if (r.status !== 202) {
+    const j = await r.json().catch(() => ({}));
+    const er = (j && j.error) || {};
+    throw Object.assign(new Error(er.message || ('Graph ' + r.status)), { graph: 'send', status: r.status, gcode: er.code });
+  }
+  return { dropped };
+}
+// One way out for reports: Microsoft 365 when set up, else SMTP.
+async function deliver({ to, cc, replyTo, from, subject, html, text, attachments }) {
+  if (graphReady()) return Object.assign({ via: 'outlook', from: process.env.MAIL_SENDER }, await graphSend({ to, cc, subject, html, attachments }));
+  await getMailer().sendMail({ from, to: addrText(to), cc: cc && cc.length ? addrText(cc) : undefined, replyTo: replyTo || undefined, subject, html, text, attachments });
+  return { via: 'smtp', from: process.env.SMTP_USER, dropped: [] };
+}
 // Plain words for the usual mail server answers.
 function mailError(e) {
   const m = String(e && e.message || ''), code = e && (e.responseCode || e.code);
+  if (e && e.graph === 'token')
+    return 'Microsoft 365 turned down the app sign-in. Check MS_TENANT_ID, MS_CLIENT_ID and MS_CLIENT_SECRET on Render; the client secret may have expired.';
+  if (e && e.graph === 'send' && (e.status === 401 || e.status === 403 || /AccessDenied|Authorization/i.test(e.gcode || '')))
+    return 'Microsoft 365 did not let the app send from ' + (process.env.MAIL_SENDER || 'that mailbox') + '. The club\'s Microsoft 365 admin needs to grant the Mail.Send permission (admin consent) and allow this mailbox.';
+  if (e && e.graph === 'send' && (e.status === 404 || /MailboxNotEnabled|ResourceNotFound|ErrorInvalidUser/i.test(e.gcode || '')))
+    return 'Microsoft 365 could not find the mailbox ' + (process.env.MAIL_SENDER || '') + '. Check MAIL_SENDER on Render.';
+  if (e && e.graph === 'send' && (e.status === 413 || /TooLarge|Size/i.test(e.gcode || '')))
+    return 'The report is too big for one Microsoft 365 message. Untick photos and send again.';
+  if (/SmtpClientAuthentication is disabled|5\.7\.139|5\.7\.57|basic authentication is disabled/i.test(m))
+    return 'Microsoft 365 has SMTP sign-in turned off for this mailbox. Use the Microsoft 365 app settings (MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET, MAIL_SENDER) instead, or ask the club\'s admin to allow SMTP sign-in.';
   if (code === 535 || /535|Username and Password not accepted|BadCredentials|Invalid login/i.test(m))
     return 'The mail server turned down the sign-in. Check SMTP_USER and SMTP_PASS on Render. For Gmail, SMTP_PASS must be an app password, not your normal password.';
   if (/ETIMEDOUT|ECONNREFUSED|ENOTFOUND|ESOCKET|ECONNECTION/i.test(String(code) + m))
@@ -680,7 +749,7 @@ function mount(app, auth) {
       items: partsPrefill(w), photos: w.photos.length, has_unit: !!w.unit_id,
       signature: { name: sig.name, title: sig.title, phone: sig.phone, email: sig.email, has_image: !!sig.image, saved: sig.saved },
       recipients: { bruce: to.bruce, admin: to.admin }, can_edit_recipients: isMgr(req),
-      email_ready: smtpReady(), ai_ready: (() => { try { return require('./ai').ready(); } catch (e) { return false; } })(),
+      email_ready: mailReady(), email_via: graphReady() ? 'outlook' : smtpReady() ? 'smtp' : '', email_from: graphReady() ? process.env.MAIL_SENDER : smtpReady() ? process.env.SMTP_USER : '', ai_ready: (() => { try { return require('./ai').ready(); } catch (e) { return false; } })(),
       reports, last
     });
   });
@@ -748,7 +817,7 @@ function mount(app, auth) {
     const b = req.body || {};
     const which = b.to === 'admin' ? 'admin' : b.to === 'bruce' ? 'bruce' : b.to === 'me' ? 'me' : null;
     if (!which) return res.status(400).json({ error: 'Pick who gets it' });
-    if (!smtpReady()) return res.status(400).json({ error: 'Email is not set up on the server yet. Use Download or Print and attach it to an email yourself.', nosetup: true });
+    if (!mailReady()) return res.status(400).json({ error: 'Email is not set up on the server yet. Use Download or Print and attach it to an email yourself.', nosetup: true });
     // A test goes only to the person pressing the button.
     const me = fullUser(req), test = which === 'me';
     const myAddr = EMAIL_RE.test(me.email || '') ? me.email : (EMAIL_RE.test(sigFor(me).email || '') ? sigFor(me).email : '');
@@ -776,11 +845,11 @@ function mount(app, auth) {
     const reply = EMAIL_RE.test(maker.email || '') ? maker.email : (EMAIL_RE.test(sig.email || '') ? sig.email : null);
     const text = `${emailOut.T.title} for work order #${r.wo_id}: ${emailOut.w.title}\n\n${r.opts.summary || ''}\n\n${r.opts.ask ? TYPES[r.opts.type].ask + ': ' + r.opts.ask + '\n\n' : ''}The full report with trend charts is attached (${fname}).\n\n${sig.name}${sig.title ? '\n' + sig.title : ''}\n${clubName()}`;
     try {
-      const m = getMailer();
-      await m.sendMail({
+      // From the club mailbox (Microsoft 365) the copy is in Sent Items, so no cc to yourself.
+      const ccMe = !test && !graphReady() && reply && !to.some(a => a.email.toLowerCase() === reply.toLowerCase());
+      const sent = await deliver({
         from: process.env.MAIL_FROM || `${sig.name || 'Clubhouse IQ'} via Clubhouse IQ <${process.env.SMTP_USER}>`,
-        to: addrText(to), cc: !test && reply && !to.some(a => a.email.toLowerCase() === reply.toLowerCase()) ? reply : undefined, replyTo: reply || undefined,
-        subject, html: emailOut.html, text, attachments
+        to, cc: ccMe ? [{ email: reply }] : [], replyTo: reply, subject, html: emailOut.html, text, attachments
       });
       const sentTo = addrText(to);
       if (!test) {
@@ -788,7 +857,7 @@ function mount(app, auth) {
         db.prepare(`INSERT INTO wo_notes (wo_id, kind, body, by) VALUES (?, 'status', ?, ?)`).run(r.wo_id, `Emailed report #${r.id} to ${to.map(a => a.name || a.email).join(' and ')}.`, req.user.name || '');
       }
       logSend(r.id, sentTo, subject, true);
-      res.json({ ok: true, test, sent_to: sentTo, cc: test ? null : reply || null });
+      res.json({ ok: true, test, sent_to: sentTo, cc: ccMe ? reply : null, via: sent.via, from: sent.from, left_out: sent.dropped });
     } catch (e) {
       if (!test) db.prepare('UPDATE wo_reports SET send_error=? WHERE id=?').run(clip(e.message, 300), r.id);
       logSend(r.id, addrText(to), subject, false, e.message);

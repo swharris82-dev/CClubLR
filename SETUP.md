@@ -278,6 +278,19 @@ Email (Gmail works):
   email is used only for work order reports (Send to Bruce, Send to Wes and Katie,
   Send a test to me) and the test alert in your own settings.
 
+Work order reports can also send from a Microsoft 365 (Outlook) mailbox
+through Microsoft Graph instead of SMTP. The club's Microsoft 365 admin
+registers an app in Entra ID, gives it the Mail.Send application permission
+with admin consent, and limits it to the one mailbox. Then set:
+
+- `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET` = from that app registration
+- `MAIL_SENDER` = the mailbox, like `stephen.harris@cclr1902.org`
+
+When these are set, reports go out from that mailbox and a copy lands in its
+Sent Items. Microsoft 365 SMTP (`smtp.office365.com`, port `587`) also works
+with the SMTP settings above while the mailbox allows SMTP sign-in, but
+Microsoft is turning that off by default at the end of January 2027.
+
 Render's paid instances can send on ports 465 and 587 (port 25 is blocked, and
 free instances block all three).
 
