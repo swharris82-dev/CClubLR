@@ -22,6 +22,7 @@ const AHU_FALLBACK=[
 ];
 const AHU_CHECKS={
   fan:['Check the disconnect, starter or VFD, and the overloads.','Look at the belt and sheaves. A broken belt reads as fan commanded with no airflow.','Confirm the fan is really off before chasing the motor. A bad current switch can fake a failure.'],
+  offline:['Is the unit or its control transformer powered? Check the disconnect, breaker and 24V.','Open the unit in Compass. If Compass has no live values either, the controller is down.','Powered but not answering: check the MS/TP network wiring and the controller lights.'],
   fanoff:['Check the unit in Compass: schedule, Disable Unit, and any hold on the supply fan output.','Freezestat, smoke detector or high static can stop the fan with no fan alarm.','If the fan is really running, the status switch or its wiring is bad.'],
   fight:['On the Compass graphic, look at the white entry box beside each valve. A number instead of null means the output is being held. Select NULL and Save.','Find the zone calling 100% heat and check its sensor and setpoint.','Feel the coil leaving pipes. A hot HW return with the valve at 0% means a passing valve.'],
   nocool:['Check chilled water supply at the plant first. Warm CHW means start at the chiller or PHX-1, not the AHU.','Compare CHW coil supply and return pipe temps. Same temperature means no flow: valve, actuator, strainer, or air.','Check the actuator wiring. AH-1 had a disconnected CHW actuator wire on 11/3.','Filters and coil face.'],
@@ -90,7 +91,7 @@ function ahuVals(){
       return Object.assign({},a,{v:{occ:u.occ,fan_cmd:u.cmd,fan_status:u.status,mat:u.mat,cd:u.cd,cd_sp:u.cdsp,hd:a.mz?u.hd:null,hd_sp:u.hdsp,
         chw_vlv:u.chw,hw_vlv:a.mz?u.hw:null,oa_dmp:u.oa,chw_req:u.chw>20?1:0,space:u.space,sf_hours:u.hours,filter_dp:u.dp},ts:'demo'});
     }
-    return Object.assign({},a,{v:typeof ctlLiveAhu==='function'?ctlLiveAhu(a):(a.values||{})});
+    return Object.assign({},a,{v:fanAge(typeof ctlLiveAhu==='function'?ctlLiveAhu(a):(a.values||{}),a.ts)});
   });
 }
 /* Is the supply fan proven running? A command alone is not enough (fan-proof.js). */
@@ -115,6 +116,7 @@ function ahuState(a,A){
   if(mine.some(x=>x.level==='critical')) return 'bad';
   if(mine.length) return 'warn';
   const f=fanState(a.v);
+  if(f==='offline') return 'dead';
   if(f==='failed') return 'bad';
   if(f==='proven') return 'run';
   if(f==='unproven') return 'np';
@@ -200,16 +202,16 @@ function ahuFilter(){
   document.querySelectorAll('#ahF > div').forEach((d,i)=>d.classList.toggle('on',['all','alarm','run','off'][i]===AHFILT));
   ahuRefresh(null,plAlarms());
 }
-const AH_ST_LBL={bad:'ALARM',warn:'CHECK',run:'RUNNING',np:'NOT PROVEN',off:'OFF',none:'NO DATA'};
+const AH_ST_LBL={bad:'ALARM',warn:'CHECK',run:'RUNNING',np:'NOT PROVEN',dead:'OFFLINE',off:'OFF',none:'NO DATA'};
 function ahuRefresh(V,A){
   const list=ahuVals(); let run=0,alm=0,off=0,nd=0,np=0;
   list.forEach(a=>{
     const st=ahuState(a,A), x=a.v, c=$('ac-'+a.dev); if(!c) return;
-    if(st==='run')run++; else if(st==='bad'||st==='warn'){alm++; if(ahuOn(x))run++;} else if(st==='np')np++; else if(st==='off')off++; else nd++;
+    if(st==='run')run++; else if(st==='bad'||st==='warn'||st==='dead'){alm++; if(ahuOn(x))run++;} else if(st==='np')np++; else if(st==='off')off++; else nd++;
     c.className='ahc st-'+st+(c.classList.contains('h3on')?' h3on':'');
-    const show=AHFILT==='all'||(AHFILT==='alarm'&&(st==='bad'||st==='warn'))||(AHFILT==='run'&&ahuOn(x))||(AHFILT==='off'&&!ahuOn(x));
+    const show=AHFILT==='all'||(AHFILT==='alarm'&&(st==='bad'||st==='warn'||st==='dead'))||(AHFILT==='run'&&ahuOn(x))||(AHFILT==='off'&&!ahuOn(x));
     c.style.display=show?'':'none';
-    $('ac-'+a.dev+'-st').textContent=AH_ST_LBL[st]; $('ac-'+a.dev+'-fan').innerHTML=fanBadge(x);
+    $('ac-'+a.dev+'-st').textContent=AH_ST_LBL[st]; $('ac-'+a.dev+'-fan').innerHTML=fanBadge(x,false,a.ts);
     const on=ahuOn(x), fan=$('am-'+a.dev+'-fan'); if(fan) fan.classList.toggle('stop',!on);
     ['fc','fh'].forEach(k=>{ const f=$('am-'+a.dev+'-'+k); if(f) f.classList.toggle('on',on); });
     const ang=x.oa_dmp==null?0:(90-x.oa_dmp*.9); for(let i=0;i<4;i++){ const l=$('am-'+a.dev+'-dmp'+i); if(l) l.style.transform='rotate('+ang+'deg)'; }
@@ -229,7 +231,7 @@ function ahuRefresh(V,A){
 function ahuStripHtml(){ return '<div class="panel" style="cursor:pointer" onclick="PLVIEW=\'ahus\';plBuilt=\'\';drawPlant()"><div class="eyebrow" style="display:flex;justify-content:space-between">Air handlers <span style="color:var(--ice)">Open ›</span></div><div id="plAhuStrip" style="display:flex;flex-wrap:wrap;gap:6px"></div></div>'; }
 function ahuStrip(A){
   const el=$('plAhuStrip'); if(!el) return;
-  const col={bad:'#B3362D',warn:'#9A7B32',run:'#1F7A56',np:'#9A7B32',off:'#737D8C',none:'#BFC9D5'};
+  const col={bad:'#B3362D',warn:'#9A7B32',run:'#1F7A56',np:'#9A7B32',dead:'#B3362D',off:'#737D8C',none:'#BFC9D5'};
   el.innerHTML=ahuVals().map(a=>{ const st=ahuState(a,A); return '<span title="'+esc(a.name)+'" style="font-size:12px;font-weight:800;padding:5px 9px;border-radius:99px;color:#fff;background:'+col[st]+'">'+esc(a.tag)+'</span>'; }).join('');
 }
 
@@ -300,8 +302,8 @@ function ahuDetRefresh(A){
   if($('ab-hc')) $('ab-hc').setAttribute('opacity',x.hw_vlv==null?.3:.3+.7*x.hw_vlv/100);
   const V=plView();
   set('ab-oaT',V.oaDb==null?'--':plF(V.oaDb,0)+'°F'); set('ab-spT',x.space==null?'--':plF(x.space,1)+'°F'); set('ab-matT',x.mat==null?'--':plF(x.mat,1)+'°F');
-  set('ab-dpT',x.filter_dp==null?'--':plF(x.filter_dp,2)+'"'); set('ab-fanT',{proven:'PROVEN',failed:'NOT PROVEN',unproven:'NO PROOF',off:'OFF',none:'--'}[fs]);
-  $('ahDetFan').innerHTML=fanBadge(x,true);
+  set('ab-dpT',x.filter_dp==null?'--':plF(x.filter_dp,2)+'"'); set('ab-fanT',{proven:'PROVEN',failed:'NOT PROVEN',unproven:'NO PROOF',off:'OFF',none:'--',offline:'NO SIGNAL'}[fs]);
+  $('ahDetFan').innerHTML=fanBadge(x,true,a.ts);
   set('ab-cdT',x.cd==null?'--':plF(x.cd,1)+'°F'); set('ab-hdT',x.hd==null?'--':plF(x.hd,1)+'°F');
   set('ab-csp',x.cd_sp==null?'':'setpoint '+plF(x.cd_sp,1)+'°F'); set('ab-hsp',x.hd_sp==null?'':'setpoint '+plF(x.hd_sp,1)+'°F');
   if($('ab-cdT')) $('ab-cdT').setAttribute('fill',x.cd!=null&&x.cd_sp!=null&&x.cd-x.cd_sp>8?'#ffb3a8':'#fff');
@@ -314,7 +316,7 @@ function ahuDetRefresh(A){
   $('ahDetTiles').innerHTML=[
     plTile('Mode',x.occ==null?'?':x.occ?'OCC':'UNOCC',''),
     plTile('Supply fan command',x.fan_cmd==null?'?':x.fan_cmd>=1?'ON':'OFF',''),
-    plTile('Supply fan proven',x.fan_status!=null?(on?'YES':'NO'):fs==='failed'?'NO':'?','',fs==='failed'?'bad':fs==='unproven'?'warn':''),
+    plTile('Supply fan proven',fs==='offline'?'?':x.fan_status!=null?(on?'YES':'NO'):fs==='failed'?'NO':'?','',fs==='failed'?'bad':fs==='unproven'?'warn':''),
     plTile(a.mz?'Cold deck':'Supply air',plF(x.cd),'°F',x.cd!=null&&x.cd_sp!=null&&x.cd-x.cd_sp>8&&on?'warn':''),
     a.mz?plTile('Hot deck',plF(x.hd),'°F',x.hd!=null&&x.hd_sp!=null&&x.hd-x.hd_sp>10&&on?'warn':''):'',
     plTile('Mixed air',plF(x.mat),'°F'),

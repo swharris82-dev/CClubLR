@@ -234,7 +234,7 @@ function fpPins(){
 }
 function fpPinInner(z){
   return fpT(z.space)+'<small>'+(z.sp!=null?'SP '+(+z.sp).toFixed(1)+'°':z.ahu?(z.oa!=null?'OA '+Math.round(z.oa)+'%':'AHU'):z.ctl?'SP --':'')+'</small>'+
-    (z.run!=null?'<span class="ic'+(z.run?' run':'')+(z.fan==='failed'?' fbad':z.fan==='unproven'?' fnp':'')+'" title="'+(z.fan?FAN_LBL[z.fan]:'Fan '+(z.run?'running':'off'))+'">'+FP_FAN+'</span>':'')+
+    (z.run!=null?'<span class="ic'+(z.run?' run':'')+(z.fan==='failed'||z.fan==='offline'?' fbad':z.fan==='unproven'?' fnp':'')+'" title="'+(z.fan?FAN_LBL[z.fan]:'Fan '+(z.run?'running':'off'))+'">'+FP_FAN+'</span>':'')+
     (z.mode?'<span class="md '+z.mode+'" title="'+(z.mode==='heat'?'Heating':'Cooling')+'">'+(z.mode==='heat'?'🔥':'❄')+'</span>':'');
 }
 const fpId=e=>e.replace(/[^\w]/g,'_');

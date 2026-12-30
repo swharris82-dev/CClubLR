@@ -60,4 +60,16 @@ function hits(x, tag, name, kind) {
 const EF_ROLES = ['cmd', 'status', 'fail'];
 const efView = x => ({ fan_cmd: x.cmd, fan_status: x.status, fan_fail: x.fail });
 
-module.exports = { EF_ROLES, efView, state, dropOld, hits, FAN_ROLES };
+/* A controller that stops answering (lost power, lost communication) leaves its
+   last readings behind, so nothing else can alarm on it. Raised after 15
+   minutes, about 3 missed scans, and only while the scan still reaches other
+   units; when everything goes quiet the scanner's own alarm covers it. */
+const OFFLINE_MIN = 15;
+function offline(units) {
+  const now = Date.now(), age = u => (now - Date.parse(u.ts)) / 60000, seen = units.filter(u => u.ts);
+  if (!seen.some(u => age(u) < 10)) return [];
+  return seen.filter(u => age(u) >= OFFLINE_MIN).map(u => ({ id: `${u.id}.offline`, level: u.ahu ? 'critical' : 'warn', eq: u.tag,
+    title: `${u.tag} controller not answering`, detail: `${u.name}. No readings from BAS device ${u.dev} since ${new Date(u.ts).toLocaleString('en-US', { timeZone: process.env.TZ_NAME || 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}. The unit may have lost power, or the controller lost communication.` }));
+}
+
+module.exports = { offline, EF_ROLES, efView, state, dropOld, hits, FAN_ROLES };

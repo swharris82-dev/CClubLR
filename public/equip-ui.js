@@ -7,6 +7,7 @@ const EQ_VIEWS={fcus:'fcu',efs:'ef',refs:'ref',zones:'zone'};
 const EQ_TITLE={fcu:'Fan coils',ef:'Exhaust fans',ref:'Walk-ins and refrigeration',zone:'Zones',other:'Other BAS devices'};
 const EQ_CHECKS={
   fan:['Is it spinning? No: disconnect, breaker, motor, belt, starter or relay (RIB). Yes: bad status switch or current sensor.','Check the HOA switch at the fan. EF-5 was found in Auto, not running, and had to go to Hand.','After the fix, reset the fan alarm on the Compass page.'],
+  offline:['Is the unit or its control transformer powered? Check the disconnect, breaker and 24V.','Open the unit in Compass. If Compass has no live values either, the controller is down.','Powered but not answering: check the MS/TP network wiring.'],
   fanoff:['Check Command Mode, the schedule and any hold on the fan output in Compass.','If the fan is really running, the status switch or its wiring is bad.','Water through a coil with no air moving can sweat or overheat the cabinet.'],
   sensor:['A reading like -148°F is an open or unplugged sensor, not the room.','Check the wall sensor and its wiring at the controller.','Until it is fixed the unit runs blind. Look for overrides people set to compensate (FCU-13 had its CHW valve held at 100%).'],
   temp:['Compare the wall sensor with a thermometer.','Check Command Mode for a manual override and the schedule.','Check the valve outputs for a held override (a number instead of null in the entry box).'],
@@ -75,7 +76,7 @@ function eqSimStep(s){
 function eqVals(){
   return eqList().map(e=>{
     if(PLMODE==='demo'){ const u=EQSIM&&EQSIM[e.id]; return Object.assign({},e,{v:u&&u.vals?u.vals:{},ts:u&&u.vals?'demo':null}); }
-    return Object.assign({},e,{v:typeof ctlLiveEq==='function'?ctlLiveEq(e):(e.values||{})});
+    return Object.assign({},e,{v:fanAge(typeof ctlLiveEq==='function'?ctlLiveEq(e):(e.values||{}),e.ts)});
   });
 }
 function plEqRules(V){
@@ -129,7 +130,7 @@ function eqState(e,A){
     if(er!=null&&er>=1&&!(f>2)) return 'bad';
     if(f!=null) return f>2?'run':'off';
     return x.pump==null?'run':(+x.pump>=1?'run':'off'); }
-  if(e.kind==='fcu'||e.kind==='ef') return {proven:'run',failed:'bad',unproven:'np',off:'off',none:'none'}[fanState(fanX(e))];
+  if(e.kind==='fcu'||e.kind==='ef') return {proven:'run',failed:'bad',unproven:'np',off:'off',none:'none',offline:'dead'}[fanState(fanX(e))];
   return 'run';
 }
 
@@ -200,7 +201,7 @@ function eqSvg(e,big){
     // blower
     s+='<circle cx="56" cy="60" r="18" fill="#0b1a33" stroke="#8DB8E0" stroke-width="2"/>';
     s+='<g class="eq-wheel'+(on?'':' stop')+'">'+Array.from({length:12},(_,i)=>'<line x1="56" y1="60" x2="'+(56+14*Math.cos(i*Math.PI/6)).toFixed(1)+'" y2="'+(60+14*Math.sin(i*Math.PI/6)).toFixed(1)+'" stroke="#8DB8E0" stroke-width="2"/>').join('')+'<circle cx="56" cy="60" r="13.5" fill="none" stroke="#8DB8E0" stroke-width="1.4"/></g><circle cx="56" cy="60" r="3.5" fill="#e6eef8"/>';
-    s+='<text x="56" y="86" text-anchor="middle" font-size="7.5" fill="#cfe0f5">'+({proven:'PROVEN',failed:'NOT PROVEN',unproven:'NO PROOF',off:'FAN OFF',none:'FAN --'}[fanState(x)])+(on&&n(x.fan_speed)!=null?' '+eqSpeedText(x):'')+'</text>';
+    s+='<text x="56" y="86" text-anchor="middle" font-size="7.5" fill="#cfe0f5">'+({proven:'PROVEN',failed:'NOT PROVEN',unproven:'NO PROOF',off:'FAN OFF',none:'FAN --',offline:'NO SIGNAL'}[fanState(x)])+(on&&n(x.fan_speed)!=null?' '+eqSpeedText(x):'')+'</text>';
     // chilled water coil (blue) and hot water coil (red), tinted by their valves
     s+='<rect x="90" y="36" width="20" height="48" fill="url(#eqFins)" stroke="#5d7aa3"/><rect x="90" y="36" width="20" height="48" fill="#3d8fd6" opacity="'+(.12+cw*.65).toFixed(2)+'"/>';
     s+='<rect x="114" y="36" width="20" height="48" fill="url(#eqFins)" stroke="#5d7aa3"/><rect x="114" y="36" width="20" height="48" fill="#e2603a" opacity="'+(.08+hw*.65).toFixed(2)+'"/>';
@@ -306,12 +307,12 @@ function eqReadout(e){
   if(e.kind==='raypak') return [['Supply',T(x.sys_supply)],['Firing',P(x.fire)],['Error',x.err==null?'--':+x.err>=1?String(Math.round(x.err)):'none']];
   return [['Space',T(x.space)],['Supply',(x.sat==null&&x.sat_calc!=null?'≈'+T(x.sat_calc):T(x.sat))],['Damper',P(x.damper)]];
 }
-const EQ_ST={bad:'ALARM',warn:'CHECK',run:'RUNNING',np:'NOT PROVEN',off:'OFF',none:'NO DATA'};
+const EQ_ST={bad:'ALARM',warn:'CHECK',run:'RUNNING',np:'NOT PROVEN',dead:'OFFLINE',off:'OFF',none:'NO DATA'};
 function eqCard(e,i){
   return '<div class="eqc" id="eq-'+e.id.replace(/[^\w]/g,'_')+'" style="animation-delay:'+(i*40)+'ms" onclick="eqOpen(\''+e.id+'\')"></div>';
 }
 function eqCardInner(e,st){
-  return '<div class="hd"><span class="tg">'+esc(e.tag)+'</span><span class="chip">'+(e.kind==='ref'&&st==='run'?'OK':EQ_ST[st])+'</span></div><div class="nm">'+esc(e.name)+'</div>'+(window.H3?H3.holder('eq',e.id):'')+eqSvg(e,false)+((e.kind==='fcu'&&e.ts)||e.kind==='ef'?fanBadge(fanX(e)):'')+
+  return '<div class="hd"><span class="tg">'+esc(e.tag)+'</span><span class="chip">'+(e.kind==='ref'&&st==='run'?'OK':EQ_ST[st])+'</span></div><div class="nm">'+esc(e.name)+'</div>'+(window.H3?H3.holder('eq',e.id):'')+eqSvg(e,false)+((e.kind==='fcu'&&e.ts)||e.kind==='ef'?fanBadge(fanX(e),false,e.ts):'')+
     '<div class="rd">'+eqReadout(e).map(([l,v])=>'<div>'+l+'<b>'+v+'</b></div>').join('')+'</div>'+(e.verify?'<span class="vf">dev # to verify</span>':'');
 }
 
@@ -327,7 +328,7 @@ function eqRefresh(view,A){
   if(view==='bas') return;
   const kind=EQ_VIEWS[view]; const list=eqVals().filter(e=>e.kind===kind); let c={run:0,alarm:0,off:0,none:0};
   list.forEach(e=>{ const st=eqState(e,A), el=$('eq-'+e.id.replace(/[^\w]/g,'_')); if(!el) return;
-    if(st==='bad'||st==='warn')c.alarm++; else c[st]=(c[st]||0)+1;
+    if(st==='bad'||st==='warn'||st==='dead')c.alarm++; else c[st]=(c[st]||0)+1;
     el.className='eqc st-'+st+(el.classList.contains('h3on')?' h3on':''); el.innerHTML=eqCardInner(e,st); });
   const sm=$('eqSum'); if(sm) sm.innerHTML='<div><b>'+list.length+'</b><span>'+esc(EQ_TITLE[kind])+'</span></div><div><b>'+c.run+'</b><span>'+(kind==='ref'?'In range':kind==='fcu'||kind==='ef'?'Fans proven':'Running')+'</span></div><div><b style="color:'+(c.alarm?'var(--rose)':'var(--mint)')+'">'+c.alarm+'</b><span>Need a look</span></div><div><b>'+(c.off+c.none+(c.np||0))+'</b><span>Off'+(c.np?' / not proven':'')+(c.none?' / no data':'')+'</span></div>';
   if($('eqGap')) $('eqGap').innerHTML=(kind==='fcu'||kind==='ef')&&PLMODE!=='demo'?fanGapHtml(list):'';
@@ -403,7 +404,7 @@ async function eqOpen(id){
 function eqDetRefresh(A){
   const e=eqVals().find(x=>x.id===EQSEL); if(!e||!$('eqDetTiles')) return;
   const big=$('eqBigSvg'); if(big){ big.outerHTML=eqSvg(e,true).replace('<svg ','<svg id="eqBigSvg" '); }
-  if($('eqDetFan')) $('eqDetFan').innerHTML=fanBadge(fanX(e),true);
+  if($('eqDetFan')) $('eqDetFan').innerHTML=fanBadge(fanX(e),true,e.ts);
   const mine=A.filter(a=>String(a.rule||'').startsWith(e.id+'.'));
   $('eqDetAlm').innerHTML=mine.length?mine.map(r=>'<div class="plalm '+(r.level==='critical'?'':'pl-warn')+'"><h4>'+esc(r.title)+'</h4><p>'+esc(r.detail)+'</p><ul>'+(plEqChecks(r.rule)||[]).map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul></div>').join(''):'<div class="dim" style="font-size:14px">No alarms.</div>';
   const roles=eqRoles(e.kind), x=e.v;

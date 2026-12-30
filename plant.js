@@ -262,6 +262,8 @@ function evaluate() {
     if (ts && (Date.now() - Date.parse(ts)) < STALE_MIN * 60000) hits.push(...ahuHits(a, ax, x));
   }
   hits.push(...bas.hits(v));
+  hits.push(...fanproof.offline(AHUS.map(a => ({ id: `ahu.${a.dev}`, ahu: true, dev: a.dev, tag: a.tag, name: a.name, ts: ahuValues(v, a).ts }))
+    .concat(bas.equipment(v).filter(e => e.kind === 'fcu'))));
   try { hits.push(...watchdog.hits(x)); } catch (e) { console.log('Watchdog check failed: ' + e.message); }
   try { hits.push(...require('./faults').ahuChecks(v, AHUS, ahuValues, x)); } catch (e) { console.log('AHU fault checks failed: ' + e.message); }
   try { hits.push(...require('./plantwx').hits(x)); } catch (e) { console.log('Plant weather checks failed: ' + e.message); }
