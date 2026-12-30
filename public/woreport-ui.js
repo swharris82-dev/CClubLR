@@ -219,15 +219,67 @@ function worView(){
   $('worFrame').srcdoc=WOR_R.html;
 }
 function worBack(){ worDraw(); }
+/* Print and Download (12/30). The Android and iPhone apps show a window the
+   page opens as a full-screen report with their own "Print or save PDF"
+   button, which is the way to a real PDF there; window.print() and file links
+   do nothing inside the apps. Phones with a share sheet share the report file
+   itself. Desktop browsers print the frame and download the file. */
+const worInApp=()=>!!(window.CIQAndroid||(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.ciq));
+const worIsPhone=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const worIsIOS=()=>/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function worFileName(){ return 'WO-'+WOR.wo+'-report-'+WOR_R.id+'.html'; }
+function worFileMsg(h){ const m=$('worSendMsg'); if(m) m.innerHTML=h; }
+function worOpenWindow(autoPrint){
+  let w=null;
+  try{ w=window.open('','_blank'); }catch(e){ w=null; }
+  if(!w) return false;
+  try{ w.document.open(); w.document.write(WOR_R.html); w.document.close(); }catch(e){ return false; }
+  if(autoPrint) setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){} },600);
+  return true;
+}
+const WOR_PDF_HOW=worIsIOS()?'tap Print or save PDF, then the share button, then Save to Files or Mail':'tap Print or save PDF, then pick Save as PDF as the printer';
 function worPrint(){
-  const f=$('worFrame');
-  try{ f.contentWindow.focus(); f.contentWindow.print(); }
-  catch(e){ const w=window.open('','_blank'); if(w){ w.document.write(WOR_R.html); w.document.close(); setTimeout(()=>w.print(),400); } }
+  if(worInApp()){
+    if(worOpenWindow(false)) worFileMsg('<span class="dim">The report opened full screen. To print or keep a PDF, '+WOR_PDF_HOW+'.</span>');
+    else worFileMsg('<span style="color:var(--rose)">The report could not open full screen. Close the app, open it again, and try once more.</span>');
+    return;
+  }
+  if(worIsPhone()){
+    if(worOpenWindow(true)) worFileMsg('<span class="dim">The report opened in a new tab with the print screen. '+(worIsIOS()?'To keep a PDF, tap the share button there, then Save to Files or Mail.':'To keep a PDF, pick Save as PDF as the printer.')+'</span>');
+    else worFileMsg('<span style="color:var(--rose)">Your browser blocked the new tab. Allow pop-ups for this site, then try again.</span>');
+    return;
+  }
+  try{ const f=$('worFrame'); f.contentWindow.focus(); f.contentWindow.print(); }
+  catch(e){ if(!worOpenWindow(true)) worFileMsg('<span style="color:var(--rose)">Your browser blocked the print window. Allow pop-ups for this site, then try again.</span>'); }
 }
 function worDownload(){
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([WOR_R.html],{type:'text/html'}));
-  a.download='WO-'+WOR.wo+'-report-'+WOR_R.id+'.html'; document.body.appendChild(a); a.click(); a.remove();
+  const name=worFileName();
+  let file=null;
+  try{ file=new File([WOR_R.html],name,{type:'text/html'}); }catch(e){ file=null; }
+  // Phone browsers with a share sheet: share the file itself. In the apps the PDF route below is better.
+  if(file&&!worInApp()&&worIsPhone()&&navigator.canShare&&navigator.share){
+    let ok=false; try{ ok=navigator.canShare({files:[file]}); }catch(e){ ok=false; }
+    if(ok){
+      navigator.share({files:[file],title:WOR_R.title}).then(()=>worFileMsg('<span style="color:var(--mint);font-weight:700">Shared '+esc(name)+'.</span>'))
+        .catch(e=>{ if(e&&e.name==='AbortError') return; worDownloadFallback(name); });
+      return;
+    }
+  }
+  worDownloadFallback(name);
+}
+function worDownloadFallback(name){
+  if(worInApp()){
+    // No file saving inside the apps: open the report where the app's own button makes a PDF.
+    if(worOpenWindow(false)) worFileMsg('<span class="dim">The app can\'t save the file directly. The report opened full screen instead: '+WOR_PDF_HOW+', and you can attach that PDF to an email.</span>');
+    else worFileMsg('<span style="color:var(--rose)">The app can\'t save the file directly, and the report could not open full screen. Open Clubhouse IQ in your phone\'s browser to download it.</span>');
+    return;
+  }
+  try{
+    const url=URL.createObjectURL(new Blob([WOR_R.html],{type:'text/html'}));
+    const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    worFileMsg('<span class="dim">Downloading '+esc(name)+'. It opens in any browser, where you can print it or save it as a PDF.</span>');
+  }catch(e){ worFileMsg('<span style="color:var(--rose)">The download did not start: '+esc(e.message)+'. Try Print or save PDF instead.</span>'); }
 }
 async function worRecips(){
   const b=prompt('Send to Bruce goes to:',WOR.recipients.bruce); if(b===null) return;
