@@ -645,7 +645,7 @@ const S={
     const ov=typeof CTL_DEMO_DMP!=='undefined'&&typeof PLMODE!=='undefined'&&PLMODE==='demo'?CTL_DEMO_DMP:{};
     zones.forEach(z=>{ if(ov[z.id]!=null) z.v=Object.assign({},z.v,{damper:ov[z.id]}); });
     let oa=null; try{ oa=plView().oaDb; }catch(e){}
-    return {a,x:a.v||{},zones,oa,on:typeof ahuOn==='function'?ahuOn(a.v||{}):false};
+    return {a,x:a.v||{},zones,oa,on:typeof ahuOn==='function'?ahuOn(a.v||{}):false,called:typeof fanCalled==='function'?fanCalled(a.v||{}):false};
   },
   eq:id=>()=>{ const e=typeof eqVals==='function'?eqVals().find(x=>x.id===id):null; if(!e) return null; let oa=null; try{ oa=plView().oaDb; }catch(er){} return {e,x:e.v||{},oa,on:typeof eqFanOn==='function'?eqFanOn(e):false,stale:typeof blrStale==='function'&&e.kind==='raypak'&&blrStale(e.ts)}; },
   blr:id=>()=>{ if(typeof blrVals!=='function') return null; const r=blrVals(id==='dhw'?'dhw':'blr.heat'); let oa=null; try{ oa=plView().oaDb; }catch(e){} return {x:r.v||{},oa,stale:!!r.stale}; }
@@ -789,14 +789,14 @@ function mountAhu(host,id,big){
   const tmp=new THREE.Color();
   v.update=(s,dt,t)=>{
     if(s.zones.length!==nz){ v.reset(); C=buildAhu(v,s.a,s.zones); nz=s.zones.length; v.finish(); }
-    const x=s.x, on=s.on, MV=x._moving||{}, mvTag=r=>MV[r]?' <i>moving</i>':'';
+    const x=s.x, on=s.on, run=s.called, MV=x._moving||{}, mvTag=r=>MV[r]?' <i>moving</i>':'';
     C.spd+=((on?1:0)-C.spd)*(dt?Math.min(1,dt*.7):1);
     C.wheel.rotation.z+=dt*24*C.spd; C.pul.rotation.z+=dt*24*C.spd; C.mpul.rotation.z+=dt*40*C.spd;
     C.mled.set(0x4ee08f,on);
-    const oa=num(x.oa_dmp), ra=num(x.ra_dmp)!=null?num(x.ra_dmp):(oa==null?(on?70:100):100-oa);
-    C.oad.set(on?(oa==null?20:oa):0); C.rad.set(on?ra:100);
+    const oa=num(x.oa_dmp), ra=num(x.ra_dmp)!=null?num(x.ra_dmp):(oa==null?(run?70:100):100-oa);
+    C.oad.set(run?(oa==null?20:oa):0); C.rad.set(run?ra:100);
     C.oaFrac=on?clamp(C.oad.pos/100,0,1):0;
-    if(C.oad.led) C.oad.led.set(0xffb347,on&&(oa||0)>2);
+    if(C.oad.led) C.oad.led.set(0xffb347,run&&(oa||0)>2);
     const chw=num(x.chw_vlv), hw=num(x.hw_vlv);
     [[C.cc,chw],[C.hc,hw]].forEach(([c,p])=>{ if(!c) return; const k=p==null?0:clamp(p/100,0,1);
       c.vv.set(p==null?0:p); c.vv.led.set(c.hot?0xff8a3d:0x5fb4ff,k>.03);
@@ -833,11 +833,11 @@ function mountAhu(host,id,big){
       v.setLabel(C.lab.cc,'CHW valve<b>'+f0(chw)+'%'+mvTag('chw_vlv')+'</b>','sm cold');
       if(C.lab.hc){ C.lab.hc.hide=!v.big||hw==null; v.setLabel(C.lab.hc,'HW valve<b>'+f0(hw)+'%'+mvTag('hw_vlv')+'</b>','sm hot'); }
     }
-    v.setLabel(C.lab.oa,'OA damper<b>'+f0(on?oa:0)+'%'+mvTag('oa_dmp')+'</b>'+(oat!=null?f0(oat)+'° outside':''),'sm');
-    v.setLabel(C.lab.ra,'Return damper<b>'+f0(on?ra:100)+'%</b>'+f1(sp)+'° return','sm');
+    v.setLabel(C.lab.oa,'OA damper<b>'+f0(run?oa:0)+'%'+mvTag('oa_dmp')+'</b>'+(oat!=null?f0(oat)+'° outside':''),'sm');
+    v.setLabel(C.lab.ra,'Return damper<b>'+f0(run?ra:100)+'%</b>'+f1(sp)+'° return','sm');
     v.setLabel(C.lab.mat,'Mixed air<b>'+f1(mat)+'°</b>','sm');
     v.setLabel(C.lab.fil,'Filter<b>'+(dp==null?'--':dp.toFixed(2)+'"')+'</b>','sm'+(dp!=null&&dp>.9?' bad':''));
-    v.setLabel(C.lab.fan,'Supply fan<b>'+(on?'RUNNING':'OFF')+'</b>','sm '+(on?'ok':''));
+    v.setLabel(C.lab.fan,'Supply fan<b>'+({proven:'PROVEN',failed:'NOT PROVEN',unproven:'NO PROOF',off:'OFF',none:'NO DATA'}[fanState(x)])+'</b>','sm '+({proven:'ok',failed:'bad',unproven:'bad'}[fanState(x)]||''));
   };
   return v;
 }
@@ -888,7 +888,7 @@ function buildFcu(v,s0,big){
     v.setLabel(lab,'Supply<b>'+f1(num(x.sat))+'°</b>','sm '+(x.sat!=null&&x.space!=null&&x.sat<x.space?'cold':'hot'));
     const hs=num(x.htg_sp), cs=num(x.clg_sp), hwt=num(x.hwst), cwt=num(x.chwst);
     v.setLabel(lr,'Room<b>'+f1(num(x.space))+'°</b>'+(hs!=null&&cs!=null?'Heat '+f1(hs)+'° · Cool '+f1(cs)+'°':x.space_sp!=null?'SP '+f1(num(x.space_sp))+'°':''),'sm');
-    v.setLabel(lv,'CHW '+f0(chw)+'%'+(cwt!=null?' '+f0(cwt)+'°':'')+' · HW '+f0(hw)+'%'+(hwt!=null?' '+f0(hwt)+'°':'')+'<b>'+(on?'FAN ON':'FAN OFF')+'</b>','sm '+(on?'ok':'')); };
+    v.setLabel(lv,'CHW '+f0(chw)+'%'+(cwt!=null?' '+f0(cwt)+'°':'')+' · HW '+f0(hw)+'%'+(hwt!=null?' '+f0(hwt)+'°':'')+'<b>'+({proven:'FAN PROVEN',failed:'FAN NOT PROVEN',unproven:'NO FAN PROOF',off:'FAN OFF',none:'NO FAN DATA'}[fanState(x)])+'</b>','sm '+({proven:'ok',failed:'bad',unproven:'bad'}[fanState(x)]||'')); };
 }
 function buildEf(v,s0,big){
   const MT=mats(), root=v.root;
@@ -916,10 +916,10 @@ function buildEf(v,s0,big){
     P.push([[c*.18,-1.9,s*.18],[c*.15,-1.0,s*.15],[c*.15,.4,s*.15],[c*.2,.66,s*.2],[c*.7,.7,s*.7],[c*1.05,.55,s*1.05],[c*1.5,.05,s*1.5]]); }
   const fl=v.stream(root,P,big?140:70,{w:.075,len:.36,jit:.08,bend:.18});
   let spd=0;
-  return (s,dt)=>{ const x=s.x, on=s.on, alarm=num(x.cmd)===1&&num(x.status)===0; spd+=((on?1:0)-spd)*(dt?Math.min(1,dt*.8):1);
+  return (s,dt)=>{ const x=s.x, on=s.on, fs=fanState(fanX(s.e)), alarm=fs==='failed'; spd+=((on?1:0)-spd)*(dt?Math.min(1,dt*.8):1);
     wh.rotation.y+=dt*20*spd; flaps.forEach(f=>{ const tg=on?f.s*1.25:0; f.pv.rotation.z+=(tg-f.pv.rotation.z)*(dt?Math.min(1,dt*2.5):1); });
     fl.on=spd>.06; fl.speed=1.8*spd+.2; const tt=num(x.temp); fl.color=(k,st,u,c)=>tt!=null?tcol(tt,c):c.set(0xd7e2ef);
-    v.setLabel(lab,(alarm?'NOT PROVEN':on?'RUNNING':'OFF')+(tt!=null?'<b>'+f1(tt)+'°</b>':''),'sm '+(alarm?'bad':on?'ok':'')); lab.hide=!v.big&&!alarm; };
+    v.setLabel(lab,({proven:'PROVEN',failed:'NOT PROVEN',unproven:'NO PROOF',off:'OFF',none:'NO DATA'}[fs])+(tt!=null?'<b>'+f1(tt)+'°</b>':''),'sm '+(alarm?'bad':on?'ok':'')); lab.hide=!v.big&&!alarm; };
 }
 function buildZone(v,s0,big){
   const MT=mats(), root=v.root;

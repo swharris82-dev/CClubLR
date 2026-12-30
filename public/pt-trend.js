@@ -62,7 +62,7 @@ async function ptxChart(ctx,s,col){
 }
 
 /* ---------- Air handler point check ---------- */
-const PTX_ROLE_N={fan_cmd:'Supply fan command',fan_status:'Supply fan status',cd:'Cold deck / supply air',cd_sp:'Cold deck / supply setpoint',hd:'Hot deck',hd_sp:'Hot deck setpoint',
+const PTX_ROLE_N={fan_cmd:'Supply fan command',fan_status:'Supply fan status (proof)',fan_fail:'Supply fan failure (BAS)',cd:'Cold deck / supply air',cd_sp:'Cold deck / supply setpoint',hd:'Hot deck',hd_sp:'Hot deck setpoint',
   mat:'Mixed air',chw_vlv:'CHW valve',hw_vlv:'HW valve',oa_dmp:'OA damper',oa_min:'OA damper minimum',space:'Space / return air',occ:'Occupied',chw_req:'CHW request',hw_req:'HW request',
   oat:'Outside air (unit)',sf_hours:'Fan runtime',filter_dp:'Filter pressure drop',clg_sig:'Highest cooling signal',htg_sig:'Highest heating signal'};
 async function ahuAudit(){
@@ -84,7 +84,7 @@ async function ahuAudit(){
     h+='<div style="font-size:14px;margin-bottom:6px"><b>OA damper control:</b> '+(oa&&oa.obj?esc(oa.obj)+' '+esc(oa.point)+(oa.current?' · now '+esc(Math.round(oa.current.value))+'%':''):'<span style="color:var(--rose)">no damper output found</span>')+'</div>';
     h+='<details><summary style="cursor:pointer;font-weight:700;font-size:13.5px">Readings and the points they use</summary><table class="rpkpts"><tbody>'+
       Object.keys(PTX_ROLE_N).filter(k=>a.roles[k]||miss.includes(k)).map(k=>{const r=a.roles[k];return '<tr><td>'+esc(PTX_ROLE_N[k])+'</td><td>'+(r?esc(r.obj)+' '+esc(r.name)+(r.manual?' <span class="rpkrole">set by hand</span>':''):'<b style="color:var(--rose)">not found</b>')+'</td><td class="n">'+(r&&r.value!=null?esc(Math.round(r.value*10)/10):'--')+'</td></tr>'}).join('')+'</tbody></table></details>';
-    if((a.unused||[]).length)h+='<details><summary style="cursor:pointer;font-weight:700;font-size:13.5px">Deck, damper and valve points not used ('+a.unused.length+')</summary><table class="rpkpts"><tbody>'+a.unused.map(p=>'<tr><td>'+esc(p.obj)+'</td><td>'+esc(p.name)+'</td><td class="n">'+(p.value!=null?esc(Math.round(p.value*10)/10):'--')+'</td></tr>').join('')+'</tbody></table><div class="dim" style="font-size:12px">If one of these is the missing reading, open the unit and pick it next to that point under BAS points and mapping.</div></details>';
+    if((a.unused||[]).length)h+='<details><summary style="cursor:pointer;font-weight:700;font-size:13.5px">Fan, deck, damper and valve points not used ('+a.unused.length+')</summary><table class="rpkpts"><tbody>'+a.unused.map(p=>'<tr><td>'+esc(p.obj)+'</td><td>'+esc(p.name)+'</td><td class="n">'+(p.value!=null?esc(Math.round(p.value*10)/10):'--')+'</td></tr>').join('')+'</tbody></table><div class="dim" style="font-size:12px">If one of these is the missing reading, open the unit and pick it next to that point under BAS points and mapping.</div></details>';
     h+='<div style="margin-top:8px"><button class="btn-2" onclick="closeSheet();ahuOpen('+a.dev+')">Open '+esc(a.tag)+'</button></div></div>';
   }
   $('ahAud').innerHTML=h;

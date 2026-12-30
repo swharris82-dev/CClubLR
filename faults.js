@@ -27,7 +27,7 @@ const SCORES = {
   phx: [8, 4, 4], boiler: [9, 3, 7], stale: [0, 0, 8],
   'wd.gateway': [0, 0, 7], 'wd.scanner': [0, 0, 6], 'wd.control': [0, 0, 4], 'wd.stuck': [3, 4, 5],
   // air handlers (ahu.<dev>.<rule>)
-  fan: [9, 1, 8], fight: [3, 9, 3], nocool: [8, 3, 4], hothd: [5, 6, 2], nooa: [6, 2, 2],
+  fan: [9, 1, 8], fanoff: [7, 2, 3], fight: [3, 9, 3], nocool: [8, 3, 4], hothd: [5, 6, 2], nooa: [6, 2, 2],
   g36matlo: [2, 4, 5], g36mathi: [2, 4, 4], g36chwleak: [3, 7, 3], g36hwleak: [4, 8, 3], g36econhot: [4, 7, 2], g36noecon: [0, 6, 1],
   // equipment off the BAS scanner (fcu./ef./ref./zone./dev.<id>.<rule>)
   'ref.': [3, 3, 9],

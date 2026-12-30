@@ -7,6 +7,7 @@ const EQ_VIEWS={fcus:'fcu',efs:'ef',refs:'ref',zones:'zone'};
 const EQ_TITLE={fcu:'Fan coils',ef:'Exhaust fans',ref:'Walk-ins and refrigeration',zone:'Zones',other:'Other BAS devices'};
 const EQ_CHECKS={
   fan:['Is it spinning? No: disconnect, breaker, motor, belt, starter or relay (RIB). Yes: bad status switch or current sensor.','Check the HOA switch at the fan. EF-5 was found in Auto, not running, and had to go to Hand.','After the fix, reset the fan alarm on the Compass page.'],
+  fanoff:['Check Command Mode, the schedule and any hold on the fan output in Compass.','If the fan is really running, the status switch or its wiring is bad.','Water through a coil with no air moving can sweat or overheat the cabinet.'],
   sensor:['A reading like -148°F is an open or unplugged sensor, not the room.','Check the wall sensor and its wiring at the controller.','Until it is fixed the unit runs blind. Look for overrides people set to compensate (FCU-13 had its CHW valve held at 100%).'],
   temp:['Compare the wall sensor with a thermometer.','Check Command Mode for a manual override and the schedule.','Check the valve outputs for a held override (a number instead of null in the entry box).'],
   nocool:['Look for an override holding the valve.','Feel the CHW pipes at the coil. Both warm: no flow (isolation valves, strainer, actuator, air-bound coil).','Confirm the plant chilled water supply temperature.'],
@@ -84,7 +85,8 @@ function plEqRules(V){
     const x=e.v, add=(r,level,title,detail)=>out.push({rule:e.id+'.'+r,level,equipment:e.tag,title,detail});
     const bad=t=>t!=null&&(t<10||t>120);
     if(e.kind==='fcu'||e.kind==='zone'){
-      if(x.fan_cmd===1&&x.fan_status===0) add('fan','critical',e.tag+' fan commanded on but not running',e.name+'. Fan status off with the command on.');
+      if(e.kind==='fcu'&&fanState(x)==='failed') add('fan','critical',e.tag+' fan not proven',e.name+'. '+(x.fan_fail>=1?'The BAS fan failure point is active':'Commanded on, but the fan status is off')+'. The fan is not running, or its status switch is bad.');
+      else if(e.kind==='fcu'&&x.fan_status===0&&x.occ>=1&&Math.max(x.chw_vlv||0,x.hw_vlv||0)>=20) add('fanoff','warn',e.tag+' fan off with a valve open',e.name+'. Occupied, valve at '+Math.round(Math.max(x.chw_vlv||0,x.hw_vlv||0))+'%, fan status off.');
       if(bad(x.space)) add('sensor','warn',e.tag+' space sensor reads '+plF(x.space)+'°F',e.name+'. A reading like this is a failed or open wall sensor, not the room.');
       else if(x.space!=null&&x.occ!==0){
         const band=x.htg_sp!=null&&x.clg_sp!=null&&x.htg_sp<=x.clg_sp?[x.htg_sp,x.clg_sp,4]:x.space_sp!=null?[x.space_sp,x.space_sp,5]:null;
@@ -96,7 +98,7 @@ function plEqRules(V){
         add('hwleak','warn',e.tag+' supply air '+plF(x.sat)+'°F with the HW valve closed',e.name+'. The HW valve reads '+Math.round(x.hw_vlv)+'%'+(x.chw_vlv!=null?' and the CW valve '+Math.round(x.chw_vlv)+'%':'')+'. Hot water is getting through: the HW valve may be passing or stuck open, its actuator may not be closing, or it is held open by hand. Feel the HW return at the coil; hot means flow. Also check the supply air sensor.');
       if(e.kind==='fcu'&&x.hw_vlv>=95&&x.sat!=null&&x.sat<75&&x.fan_status!==0&&x.occ!==0&&!(x.dehum>=1)&&!(x.chw_vlv>20)) add('noheat','warn',e.tag+' HW valve wide open, supply '+plF(x.sat)+'°F',x.hwst!=null&&x.hwst<100?e.name+'. Heating water reaching the unit is '+plF(x.hwst)+'°F: check the boilers and the HW pump.':e.name+". The coil isn't heating: check HW flow, isolation valves, the actuator, air in the coil, or an override holding the valve.");
     }
-    if(e.kind==='ef'&&x.cmd===1&&x.status===0) add('fan','warn',e.tag+' commanded on but not proven',e.name+'. Fan status off with the command on.');
+    if(e.kind==='ef'&&fanState(fanX(e))==='failed') add('fan','warn',e.tag+' fan not proven',e.name+'. '+(x.fail>=1?'The BAS fan failure point is active':'Commanded on, but the fan status is off')+'. The fan is not running, or its status switch is bad.');
     if(e.kind==='ref'&&x.temp!=null&&e.hi!=null){
       if(x.temp>e.hi+10) add('hot','critical',e.tag+' at '+plF(x.temp)+'°F',e.name+' is '+Math.round(x.temp-e.hi)+'°F over its '+e.hi+'°F limit.');
       else if(x.temp>e.hi) add('hot','warn',e.tag+' at '+plF(x.temp)+'°F',e.name+' is over its '+e.hi+'°F limit. Could be defrost; check again in 30 minutes.');
@@ -105,18 +107,16 @@ function plEqRules(V){
   return out;
 }
 /* One running test for every fan on the Air side, used by the cards, the
-   drawings and the counts so they always agree. A proof point wins; with no
-   proof point the command decides; with neither, airflow evidence (supply air
-   well off the room, or a valve working) or an occupied schedule. */
+   drawings and the counts so they always agree. Fan coils and
+   exhaust fans run only when proven. Zones have
+   no fan of their own, so airflow evidence decides. */
 function eqFanOn(e){
   const x=(e&&e.v)||{};
-  if(e.kind==='ef'){if(x.status!=null&&x.status>=1)return true;if(x.status!=null)return false;return x.cmd!=null?x.cmd>=1:false}
-  if(x.fan_status!=null&&x.fan_status>=1)return true;
-  if(x.fan_status!=null)return false;
+  if(e.kind==='fcu'||e.kind==='ef')return fanState(fanX(e))==='proven'; // proof only (fan-proof.js)
   if(x.fan_cmd!=null)return x.fan_cmd>=1;
   if(x.sat!=null&&x.space!=null&&Math.abs(x.sat-x.space)>5)return true;
   if((x.chw_vlv||0)>5||(x.hw_vlv||0)>5||(x.clg||0)>5||(x.htg||0)>5)return true;
-  return e.kind==='fcu'&&x.occ!=null&&x.occ>=1;
+  return false;
 }
 function eqState(e,A){
   const mine=A.filter(a=>String(a.rule||'').startsWith(e.id+'.'));
@@ -129,7 +129,7 @@ function eqState(e,A){
     if(er!=null&&er>=1&&!(f>2)) return 'bad';
     if(f!=null) return f>2?'run':'off';
     return x.pump==null?'run':(+x.pump>=1?'run':'off'); }
-  if(e.kind==='ef'||e.kind==='fcu') return eqFanOn(e)?'run':(x.status==null&&x.cmd==null&&x.fan_status==null&&x.fan_cmd==null&&e.kind==='ef')?'none':'off';
+  if(e.kind==='fcu'||e.kind==='ef') return {proven:'run',failed:'bad',unproven:'np',off:'off',none:'none'}[fanState(fanX(e))];
   return 'run';
 }
 
@@ -200,7 +200,7 @@ function eqSvg(e,big){
     // blower
     s+='<circle cx="56" cy="60" r="18" fill="#0b1a33" stroke="#8DB8E0" stroke-width="2"/>';
     s+='<g class="eq-wheel'+(on?'':' stop')+'">'+Array.from({length:12},(_,i)=>'<line x1="56" y1="60" x2="'+(56+14*Math.cos(i*Math.PI/6)).toFixed(1)+'" y2="'+(60+14*Math.sin(i*Math.PI/6)).toFixed(1)+'" stroke="#8DB8E0" stroke-width="2"/>').join('')+'<circle cx="56" cy="60" r="13.5" fill="none" stroke="#8DB8E0" stroke-width="1.4"/></g><circle cx="56" cy="60" r="3.5" fill="#e6eef8"/>';
-    s+='<text x="56" y="86" text-anchor="middle" font-size="7.5" fill="#cfe0f5">'+(on?'FAN ON':'FAN OFF')+(n(x.fan_speed)!=null?' '+eqSpeedText(x):'')+'</text>';
+    s+='<text x="56" y="86" text-anchor="middle" font-size="7.5" fill="#cfe0f5">'+({proven:'PROVEN',failed:'NOT PROVEN',unproven:'NO PROOF',off:'FAN OFF',none:'FAN --'}[fanState(x)])+(on&&n(x.fan_speed)!=null?' '+eqSpeedText(x):'')+'</text>';
     // chilled water coil (blue) and hot water coil (red), tinted by their valves
     s+='<rect x="90" y="36" width="20" height="48" fill="url(#eqFins)" stroke="#5d7aa3"/><rect x="90" y="36" width="20" height="48" fill="#3d8fd6" opacity="'+(.12+cw*.65).toFixed(2)+'"/>';
     s+='<rect x="114" y="36" width="20" height="48" fill="url(#eqFins)" stroke="#5d7aa3"/><rect x="114" y="36" width="20" height="48" fill="#e2603a" opacity="'+(.08+hw*.65).toFixed(2)+'"/>';
@@ -216,7 +216,7 @@ function eqSvg(e,big){
     s+='<text x="230" y="64" text-anchor="middle" font-size="16" font-weight="800" fill="'+(sat==null?'#9fb3cc':room!=null&&sat>room+3?'#ffb39a':room!=null&&sat<room-3?'#8fc0ee':'#fff')+'">'+(sat==null?'--':plF(sat,0)+'°')+'</text>';
     s+='<text x="230" y="80" text-anchor="middle" font-size="8" fill="#a9bdd6">'+(sat==null?'no sensor':room!=null&&sat>room+3?'heating':room!=null&&sat<room-3?'cooling':'neutral')+'</text>';
   }else if(e.kind==='ef'){
-    const on=eqFanOn(e), alarm=x.cmd===1&&x.status===0;
+    const on=eqFanOn(e), alarm=fanState(fanX(e))==='failed';
     s+='<rect x="0" y="92" width="260" height="18" fill="#2a3e5c"/><line x1="0" y1="92" x2="260" y2="92" stroke="#5d7aa3"/>';
     s+='<path d="M86 92 L94 70 L166 70 L174 92 Z" fill="url(#eqMetal2)" stroke="#7f9cc4"/>';
     s+='<path d="M80 70 Q130 22 180 70 Z" fill="url(#eqMetal)" stroke="#8DB8E0" stroke-width="1.5"/>';
@@ -306,12 +306,12 @@ function eqReadout(e){
   if(e.kind==='raypak') return [['Supply',T(x.sys_supply)],['Firing',P(x.fire)],['Error',x.err==null?'--':+x.err>=1?String(Math.round(x.err)):'none']];
   return [['Space',T(x.space)],['Supply',(x.sat==null&&x.sat_calc!=null?'≈'+T(x.sat_calc):T(x.sat))],['Damper',P(x.damper)]];
 }
-const EQ_ST={bad:'ALARM',warn:'CHECK',run:'RUNNING',off:'OFF',none:'NO DATA'};
+const EQ_ST={bad:'ALARM',warn:'CHECK',run:'RUNNING',np:'NOT PROVEN',off:'OFF',none:'NO DATA'};
 function eqCard(e,i){
   return '<div class="eqc" id="eq-'+e.id.replace(/[^\w]/g,'_')+'" style="animation-delay:'+(i*40)+'ms" onclick="eqOpen(\''+e.id+'\')"></div>';
 }
 function eqCardInner(e,st){
-  return '<div class="hd"><span class="tg">'+esc(e.tag)+'</span><span class="chip">'+(e.kind==='ref'&&st==='run'?'OK':EQ_ST[st])+'</span></div><div class="nm">'+esc(e.name)+'</div>'+(window.H3?H3.holder('eq',e.id):'')+eqSvg(e,false)+
+  return '<div class="hd"><span class="tg">'+esc(e.tag)+'</span><span class="chip">'+(e.kind==='ref'&&st==='run'?'OK':EQ_ST[st])+'</span></div><div class="nm">'+esc(e.name)+'</div>'+(window.H3?H3.holder('eq',e.id):'')+eqSvg(e,false)+((e.kind==='fcu'&&e.ts)||e.kind==='ef'?fanBadge(fanX(e)):'')+
     '<div class="rd">'+eqReadout(e).map(([l,v])=>'<div>'+l+'<b>'+v+'</b></div>').join('')+'</div>'+(e.verify?'<span class="vf">dev # to verify</span>':'');
 }
 
@@ -319,7 +319,7 @@ function eqCardInner(e,st){
 function eqViewHtml(view){
   if(view==='bas') return '<div id="eqBas"><div class="dim">Loading BAS devices…</div></div>';
   const kind=EQ_VIEWS[view], list=eqList().filter(e=>e.kind===kind);
-  return '<div class="ahsum" id="eqSum"></div>'+(kind==='fcu'&&PLMODE!=='demo'?'<div class="acts" style="margin:0 0 10px"><button class="btn-2" onclick="eqFcuAudit()">Point check</button></div>':'')+'<div class="ahgrid" id="eqGrid">'+list.map(eqCard).join('')+'</div>'+
+  return '<div class="ahsum" id="eqSum"></div><div id="eqGap"></div>'+(kind==='fcu'&&PLMODE!=='demo'?'<div class="acts" style="margin:0 0 10px"><button class="btn-2" onclick="eqFcuAudit()">Point check</button></div>':kind==='ef'&&PLMODE!=='demo'?'<div class="acts" style="margin:0 0 10px"><button class="btn-2" onclick="eqEfAudit()">Point check and mapping</button></div>':'')+'<div class="ahgrid" id="eqGrid">'+list.map(eqCard).join('')+'</div>'+
     '<div class="dim" style="font-size:12.5px;margin-top:10px">'+(PLMODE==='demo'?'Demo values start from the Compass findings in October and November.':'Values come from the BAS scanner on the plant gateway.')+
     (list.some(e=>e.verify)?' "Dev # to verify" means the BAS device number came from the numbering pattern and should be checked on its Compass page.':'')+'</div>';
 }
@@ -329,7 +329,8 @@ function eqRefresh(view,A){
   list.forEach(e=>{ const st=eqState(e,A), el=$('eq-'+e.id.replace(/[^\w]/g,'_')); if(!el) return;
     if(st==='bad'||st==='warn')c.alarm++; else c[st]=(c[st]||0)+1;
     el.className='eqc st-'+st+(el.classList.contains('h3on')?' h3on':''); el.innerHTML=eqCardInner(e,st); });
-  const sm=$('eqSum'); if(sm) sm.innerHTML='<div><b>'+list.length+'</b><span>'+esc(EQ_TITLE[kind])+'</span></div><div><b>'+c.run+'</b><span>'+(kind==='ref'?'In range':'Running')+'</span></div><div><b style="color:'+(c.alarm?'var(--rose)':'var(--mint)')+'">'+c.alarm+'</b><span>Need a look</span></div><div><b>'+(c.off+c.none)+'</b><span>Off'+(c.none?' / no data':'')+'</span></div>';
+  const sm=$('eqSum'); if(sm) sm.innerHTML='<div><b>'+list.length+'</b><span>'+esc(EQ_TITLE[kind])+'</span></div><div><b>'+c.run+'</b><span>'+(kind==='ref'?'In range':kind==='fcu'||kind==='ef'?'Fans proven':'Running')+'</span></div><div><b style="color:'+(c.alarm?'var(--rose)':'var(--mint)')+'">'+c.alarm+'</b><span>Need a look</span></div><div><b>'+(c.off+c.none+(c.np||0))+'</b><span>Off'+(c.np?' / not proven':'')+(c.none?' / no data':'')+'</span></div>';
+  if($('eqGap')) $('eqGap').innerHTML=(kind==='fcu'||kind==='ef')&&PLMODE!=='demo'?fanGapHtml(list):'';
   if(EQSEL&&$('eqDet')) eqDetRefresh(A);
 }
 async function eqBasLoad(){
@@ -367,7 +368,7 @@ function eqFmtPt(p){ if(p.value==null) return '<span class="dim">'+esc(p.text||'
 async function eqFcuAudit(){
   let d; try{ d=await api('/plant/fcu-audit'); }catch(e){ toast(e.message); return; }
   const roles=d.roles||[], lab=k=>(roles.find(r=>r[0]===k)||[,k])[1], unit=k=>(roles.find(r=>r[0]===k)||[,,''])[2];
-  const fv=(k,v)=>v==null?'--':/^(occ|fan_cmd|fan_status|dehum)$/.test(k)?(+v>=1?'ON':'OFF'):plF(v,unit(k)==='%'?0:1)+(unit(k)&&!/^(occ|fan)/.test(k)?unit(k):'');
+  const fv=(k,v)=>v==null?'--':/^(occ|fan_cmd|fan_status|fan_fail|dehum)$/.test(k)?(+v>=1?'ON':'OFF'):plF(v,unit(k)==='%'?0:1)+(unit(k)&&!/^(occ|fan)/.test(k)?unit(k):'');
   const fc=d.fcus||[], nOdd=fc.filter(f=>f.odd.length||f.name_mismatch).length, nNone=fc.filter(f=>!f.points).length;
   let h='<div class="panel"><p style="font-size:14px;margin-top:0">'+fc.length+' fan coils. '+(nNone?nNone+' with no points from the BAS yet. ':'')+(nOdd?nOdd+' with a reading to check.':'Every mapped reading looks believable.')+'</p>'+
     '<p class="dim" style="font-size:12.5px">A wrong or blank reading is fixed on the unit: tap it, then under BAS points pick the reading next to the right point.</p></div>';
@@ -390,7 +391,7 @@ async function eqOpen(id){
   EQSEL=id; const e=eqVals().find(x=>x.id===id); if(!e) return;
   const wr=!(ME&&(ME.role==='viewer'||ME.role==='staff'));
   sheet(e.tag+' · '+e.name,[e.building,e.dev!=null?'BAS '+e.dev:'found by name on the BAS',e.verify?'device number to verify':''].filter(Boolean).join(' · '),
-    '<div class="eqbig">'+(window.H3?H3.holder('eq',e.id,true):'')+eqSvg(e,true).replace('<svg ','<svg id="eqBigSvg" ')+'</div>'+
+    '<div class="eqbig">'+(window.H3?H3.holder('eq',e.id,true):'')+eqSvg(e,true).replace('<svg ','<svg id="eqBigSvg" ')+(e.kind==='fcu'||e.kind==='ef'?'<div id="eqDetFan"></div>':'')+'</div>'+
     '<div class="panel"><div class="eyebrow">Alarms</div><div id="eqDetAlm"></div></div>'+
     '<div class="panel"><div class="eyebrow">Readings</div><div class="pltiles" id="eqDetTiles"></div></div>'+
     '<div class="panel"><div class="plbar" style="justify-content:space-between;margin-bottom:6px"><div class="eyebrow" style="margin:0">Trend</div>'+plRangeHtml('eqChart')+'</div><div class="pllegend" id="eqLeg"></div><div class="plstats" id="eqStats"></div><div class="plchart" style="height:200px"><svg id="eqChart"></svg></div></div>'+
@@ -402,21 +403,32 @@ async function eqOpen(id){
 function eqDetRefresh(A){
   const e=eqVals().find(x=>x.id===EQSEL); if(!e||!$('eqDetTiles')) return;
   const big=$('eqBigSvg'); if(big){ big.outerHTML=eqSvg(e,true).replace('<svg ','<svg id="eqBigSvg" '); }
+  if($('eqDetFan')) $('eqDetFan').innerHTML=fanBadge(fanX(e),true);
   const mine=A.filter(a=>String(a.rule||'').startsWith(e.id+'.'));
   $('eqDetAlm').innerHTML=mine.length?mine.map(r=>'<div class="plalm '+(r.level==='critical'?'':'pl-warn')+'"><h4>'+esc(r.title)+'</h4><p>'+esc(r.detail)+'</p><ul>'+(plEqChecks(r.rule)||[]).map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul></div>').join(''):'<div class="dim" style="font-size:14px">No alarms.</div>';
   const roles=eqRoles(e.kind), x=e.v;
-  $('eqDetTiles').innerHTML=(x.sat==null&&x.sat_calc!=null?plTile('Supply air (calculated)','≈'+plF(x.sat_calc,1),'°F'):'')+roles.map(([k,l,u])=>{ const v=x[k]; const onoff=/^(occ|fan_cmd|fan_status|cmd|status|pump|dehum)$/.test(k); let t=v==null?'?':(onoff?(+v>=1?'ON':'OFF'):k==='err'?(+v>=1?String(Math.round(v)):'none'):k==='fan_speed'?eqSpeedText(x):plF(v,u==='%'?0:1)); return plTile(e.sp_calc&&(k==='htg_sp'||k==='clg_sp')?l+(k==='htg_sp'?' (occupied − offset)':' (occupied + offset)'):l,t,u&&v!=null&&!onoff?u:''); }).join('');
+  $('eqDetTiles').innerHTML=(x.sat==null&&x.sat_calc!=null?plTile('Supply air (calculated)','≈'+plF(x.sat_calc,1),'°F'):'')+roles.map(([k,l,u])=>{ const v=x[k]; const onoff=/^(occ|fan_cmd|fan_status|fan_fail|cmd|status|fail|pump|dehum)$/.test(k); let t=v==null?'?':(onoff?(+v>=1?'ON':'OFF'):k==='err'?(+v>=1?String(Math.round(v)):'none'):k==='fan_speed'?eqSpeedText(x):plF(v,u==='%'?0:1)); return plTile(e.sp_calc&&(k==='htg_sp'||k==='clg_sp')?l+(k==='htg_sp'?' (occupied − offset)':' (occupied + offset)'):l,t,u&&v!=null&&!onoff?u:''); }).join('');
   if(PLMODE==='demo') eqChart();
 }
+/* Exhaust fan point check: what feeds each fan, and a tap to map it. */
+async function eqEfAudit(){
+  sheet('Exhaust fan points','Which BAS point feeds each fan. Tap a fan to map it.','<div id="efAud"><span class="spin"></span></div>');
+  const L=eqVals().filter(e=>e.kind==='ef'), R=await Promise.all(L.map(e=>api('/plant/equip/'+encodeURIComponent(e.id)).catch(()=>null)));
+  if(!$('efAud')) return;
+  $('efAud').innerHTML=L.map((e,i)=>{ const d=R[i]; return '<div class="panel" style="cursor:pointer" onclick="eqOpen(\''+e.id+'\')"><div class="eyebrow">'+esc(e.tag)+' · '+esc(e.name)+'</div>'+
+    (d?'<table class="eqpts"><tbody>'+[['cmd','Command'],['status','Status (proof)'],['fail','BAS fan failure']].map(([k,l])=>{ const m=d.map[k], p=m&&d.points.find(q=>q.dev===m.dev&&q.obj===m.obj);
+      return '<tr><td>'+l+'</td><td class="ob">'+(m?m.dev+' '+esc(m.obj):'--')+'</td><td>'+(p?esc(p.name):m?'':'<b style="color:var(--rose)">not mapped</b>')+'</td><td class="n">'+(p&&p.value!=null?(p.value>=1?'ON':'OFF'):'--')+'</td></tr>'; }).join('')+'</tbody></table>':'<div class="dim">Could not load.</div>')+'</div>'; }).join('');
+}
+let EQPTDEV={};
 async function eqPts(id){
   const el=$('eqDetPts'); if(!el) return;
-  let d; try{ d=await api('/plant/equip/'+encodeURIComponent(id)); }catch(e){ el.textContent=e.message; return; }
+  let d; try{ d=await api('/plant/equip/'+encodeURIComponent(id)+(EQPTDEV[id]?'?dev='+EQPTDEV[id]:'')); }catch(e){ el.textContent=e.message; return; }
   const pts=d.points||[], map=d.map||{}, roles=d.roles||(id.startsWith('ahu.')?((PL&&PL.ahu_points)||[]).map(p=>[p.key,p.label,p.units]):eqRoles((eqList().find(x=>x.id===id)||{}).kind||'zone'));
   if(!pts.length){ el.textContent='No points from this device yet. It shows up after the BAS scanner reaches it.'; return; }
   const roleOf={}; Object.entries(map).forEach(([r,ref])=>{ if(ref) roleOf[ref.dev+':'+ref.obj]=r; });
   const mgr=typeof isMgr==='function'&&isMgr();
   const ctx=id, tr=typeof ptxStar==='function';
-  el.className=''; el.innerHTML='<table class="eqpts"><tbody>'+pts.map(p=>{ const r=roleOf[p.dev+':'+p.obj]||'';
+  el.className=''; el.innerHTML=(d.devices?'<label style="display:block;margin-bottom:8px">Controller <select style="max-width:100%" onchange="EQPTDEV[\''+id+'\']=this.value;eqPts(\''+id+'\')">'+d.devices.map(z=>'<option value="'+z.dev+'"'+(z.dev===d.dev?' selected':'')+'>'+z.dev+(z.name?' · '+esc(z.name):'')+'</option>').join('')+'</select></label>':'')+'<table class="eqpts"><tbody>'+pts.map(p=>{ const r=roleOf[p.dev+':'+p.obj]||'';
     const tk=r?id+'.'+r:(typeof ptxKeyOf==='function'?ptxKeyOf(p.dev,p.obj):''), rn=r?(roles.find(z=>z[0]===r)||[])[2]:'';
     return '<tr><td class="ob">'+esc(p.obj)+'</td><td>'+esc(p.name)+'</td><td class="n">'+eqFmtPt(p)+'</td>'+(tr?'<td style="width:46px">'+ptxStar(ctx,tk,p.name||p.obj,rn||p.units||'')+'</td>':'')+(mgr?'<td><select onchange="eqMap(\''+id+'\','+p.dev+',\''+p.obj+'\',this.value,\''+r+'\')"><option value="">—</option>'+roles.map(([k,l])=>'<option value="'+k+'"'+(k===r?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select></td>':(r?'<td class="dim">'+esc((roles.find(z=>z[0]===r)||[,r])[1])+'</td>':'<td></td>'))+'</tr>'; }).join('')+'</tbody></table>'+
     (mgr?'<p class="dim" style="font-size:12px">Clubhouse IQ picks the points by name. If one is wrong, choose the right role next to the right point.</p>':'')+

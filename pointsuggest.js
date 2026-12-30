@@ -20,7 +20,7 @@ const ai = require('./ai');
 
 const isMgr = u => u && ['admin', 'manager'].includes(u.role);
 const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
-const BINARY = /^(occ|fan_cmd|fan_status|cmd|status|pump|hw_pump|recirc|lead|b\d_cmd|b\d_status|b\d_alarm|chw_req|hw_req)$/;
+const BINARY = /^(occ|fan_cmd|fan_status|fan_fail|cmd|status|pump|hw_pump|recirc|lead|b\d_cmd|b\d_status|b\d_alarm|chw_req|hw_req)$/;
 
 // What a point has to look like to fill a role.
 function fits(role, units, p) {

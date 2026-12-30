@@ -79,7 +79,7 @@ const AHUS = [
 ];
 // point, label, units. cd/cd_sp double as supply air on single-path units.
 const AHU_PTS = [
-  ['occ', 'Occupied', ''], ['fan_cmd', 'Supply fan command', ''], ['fan_status', 'Supply fan status', ''],
+  ['occ', 'Occupied', ''], ['fan_cmd', 'Supply fan command', ''], ['fan_status', 'Supply fan status', ''], ['fan_fail', 'Supply fan failure (BAS)', ''],
   ['mat', 'Mixed air', '°F'], ['cd', 'Cold deck / supply air', '°F'], ['cd_sp', 'Cold deck / supply setpoint', '°F'],
   ['hd', 'Hot deck', '°F'], ['hd_sp', 'Hot deck setpoint', '°F'], ['chw_vlv', 'CHW valve', '%'], ['hw_vlv', 'HW valve', '%'],
   ['oa_dmp', 'OA damper', '%'], ['oa_min', 'OA damper minimum', '%'], ['chw_req', 'Chilled water request', ''], ['space', 'Space / return air', '°F'],
@@ -89,14 +89,14 @@ const AHU_PTS = [
 const AHU_KEYS = new Set();
 AHUS.forEach(a => AHU_PTS.forEach(p => AHU_KEYS.add(`ahu.${a.dev}.${p.key}`)));
 const bas = require('./bas');
+const fanproof = require('./fanproof');
 const watchdog = require('./watchdog');
 const validKey = k => KEYS.has(k) || AHU_KEYS.has(k) || bas.validKey(k);
 
 // Same rules run in the browser demo (public/plant-ui.js plAhuRules).
 function ahuHits(a, x, plant) {
   const out = [], on = x.fan_status != null ? x.fan_status >= 1 : x.fan_cmd != null && x.fan_cmd >= 1, sp = x.cd_sp, dk = a.mz ? 'cold deck' : 'supply air';
-  if (x.fan_cmd === 1 && x.fan_status === 0)
-    out.push({ r: 'fan', level: 'critical', title: `${a.tag} supply fan commanded on but not running`, detail: `${a.name}. Fan status off with the command on.` });
+  out.push(...fanproof.hits(x, a.tag, a.name, 'ahu'));
   if (on && x.chw_vlv >= 40 && x.hw_vlv >= 40)
     out.push({ r: 'fight', level: 'warn', title: `${a.tag} heating and cooling at the same time`, detail: `CHW valve ${Math.round(x.chw_vlv)}%, HW valve ${Math.round(x.hw_vlv)}%. Look for an override on one of the valve outputs.` });
   if (on && x.chw_vlv >= 95 && x.cd != null && sp != null && x.cd - sp > 8)
@@ -110,6 +110,7 @@ function ahuHits(a, x, plant) {
 function ahuValues(v, a) {
   const x = {}; let ts = '';
   AHU_PTS.forEach(p => { const r = v[`ahu.${a.dev}.${p.key}`]; x[p.key] = r ? num(r.value) : null; if (r && r.ts > ts) ts = r.ts; });
+  fanproof.dropOld(x, k => (v[`ahu.${a.dev}.${k}`] || {}).ts, ts);
   return { x, ts };
 }
 

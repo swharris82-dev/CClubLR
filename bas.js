@@ -79,6 +79,7 @@ const iso = d => (d || new Date()).toISOString();
 const num = v => (v == null || v === '' || isNaN(+v)) ? null : +v;
 const f1 = v => v == null ? '?' : (+v).toFixed(1);
 const STALE_MIN = 15;
+const fanproof = require('./fanproof');
 
 /* ---------------- roles by kind ---------------- */
 const ROLES = {
@@ -87,14 +88,14 @@ const ROLES = {
   // use, unoccupied setpoints, both valves, the water to the coils, fan
   // status and speed, and discharge air. Listed in the order the sheet shows them.
   fcu: [
-    ['occ', 'Occupied', ''], ['fan_cmd', 'Fan command', ''], ['fan_status', 'Fan status', ''], ['fan_speed', 'Fan speed', ''], ['dehum', 'Dehumidification', ''],
+    ['occ', 'Occupied', ''], ['fan_cmd', 'Fan command', ''], ['fan_status', 'Fan status', ''], ['fan_fail', 'Fan failure (BAS)', ''], ['fan_speed', 'Fan speed', ''], ['dehum', 'Dehumidification', ''],
     ['space', 'Space temp', '°F'], ['space_sp', 'Occupied setpoint', '°F'], ['htg_off', 'Heating offset', '°F'], ['clg_off', 'Cooling offset', '°F'], ['htg_sp', 'Heating setpoint', '°F'], ['clg_sp', 'Cooling setpoint', '°F'],
     ['unocc_htg_sp', 'Unoccupied heating setpoint', '°F'], ['unocc_clg_sp', 'Unoccupied cooling setpoint', '°F'],
     ['sat', 'Discharge air', '°F'], ['sa_htg_sp', 'Heating supply air setpoint', '°F'], ['sa_clg_sp', 'Cooling supply air setpoint', '°F'], ['hw_vlv', 'HW valve', '%'], ['chw_vlv', 'CHW valve', '%'],
     ['hwst', 'HW supply temp', '°F'], ['chwst', 'CHW supply temp', '°F'], ['ewt', 'Coil water temp', '°F'],
     ['htg', 'Heating signal', '%'], ['clg', 'Cooling signal', '%'], ['rh', 'Space humidity', '%']
   ],
-  ef: [['cmd', 'Fan command', ''], ['status', 'Fan status', ''], ['temp', 'Room temp', '°F']],
+  ef: [['cmd', 'Fan command', ''], ['status', 'Fan status', ''], ['fail', 'Fan failure (BAS)', ''], ['temp', 'Room temp', '°F']],
   ref: [['temp', 'Box temp', '°F'], ['sp', 'Setpoint', '°F']],
   zone: [
     ['occ', 'Occupied', ''], ['space_sp', 'Space setpoint', '°F'], ['space', 'Space temp', '°F'],
@@ -141,18 +142,28 @@ const unoccPat = w => [new RegExp(`(unocc(upied)?|un-occ|\\bunoc|night|setback|n
 const UNOCC_JUNK = /limit|offset|alarm|attained|bias|differential|dehum|\bhi\b|\blo\b|high|low|min(imum)?\b|max(imum)?\b/i;
 const VLV_JUNK = /status|feedback|\bfb\b|alarm|request|\breq\b|max(imum)?\b|min(imum)?\b|limit|stroke|time|dehum|override|\bman(ual)?\b|enable|position limit|end switch/i;
 const WATER_JUNK = /set\s*point|stpt|\bsp\b|limit|alarm|offset|valve|vlv|return|\bhwr\b|\bchwr\b|dhw|domestic|differential|reset|delta|\bdt\b/i;
+/* Fan proof (12/30). Controllers name the status input many ways: Supply Fan
+   Status, SF-STS, SF_S, Fan Proof, Airflow Switch, Current Switch. A command
+   echoed as a status is not proof, so names with "command" are left out. */
+const FAN_PROOF_RE = /(fan|\bs\.?f)[\s._-]*\d*[\s._-]*(status|sts|stat\b|s\b|proof|proven|proving|feedback|fb\b)|air\s*flow[\s._-]*(status|switch|sw\b|proof|proven|proving)|current[\s._-]*(switch|sw\b)/i;
+const FAN_PROOF_NOT = /alarm|fail|fault|delay|speed|hours|runtime|run time|cmd|command|enable|reset|exh|return|relief|\bef\b|\brf\b|pump/i;
+// The controller's own "fan failed to prove" point (FCU-4: BV 26, Supply Fan Status Failure).
+const FAN_FAIL_RE = /(fan|\bs\.?f[\s._-]).*(fail|fault|alarm|not proven)/i;
+const FAN_FAIL_NOT = /delay|reset|enable|disable|limit|time|count|hours|speed|ack|inhibit|exh|return|relief|\bef\b|\brf\b|pump|cmd|command/i;
 const PAT = {
   occ: { re: [/^\s*(occ(upied)?|occupancy)\s*(status|state|mode)?\s*$/i, /\bocc(upied|upancy)?\b|command mode|system mode|occ(upancy)? mode/i], types: ['BV', 'BI', 'MSV'], prefer: ['BI', 'BV', 'MSV'],
     not: /set\s*point|stpt|offset|\bsp\b|override|bypass|after\s*hours|timer|time\b|alarm|limit|enable|sensor|button|\bpb\b|unocc/i },
   fan_cmd: { re: /fan.*(cmd|command|start|enable|s\/s)|\bsf\b.*(cmd|c\/s)/i, types: ['BO', 'BV'], prefer: ['BO', 'BV'], not: /speed|alarm|delay|fail|override|enable.*(in-?room|wall|occupant)/i },
-  fan_status: { re: /fan.*(status|sts|proof|proven)|\bsf\b.*(sts|status)/i, types: ['BI', 'BV'], prefer: ['BI', 'BV'], not: /alarm|fail|delay|speed/i },
+  fan_status: { re: [/fan.*(status|sts|proof|proven|proving)|\bsf\b.*(sts|status)/i, FAN_PROOF_RE], types: ['BI', 'BV'], prefer: ['BI', 'BV'], not: FAN_PROOF_NOT },
+  fan_fail: { re: FAN_FAIL_RE, types: ['BI', 'BV'], prefer: ['BV', 'BI'], not: FAN_FAIL_NOT },
   fan_speed: { re: [/fan\s*speed\s*(cmd|command|output|out\b|signal|%|level|select(ion)?)?\s*$/i, /fan\s*speed|speed\s*(cmd|command|output|signal)|\bfan\s*(%|output|signal)/i], types: ['AO', 'MSV', 'MSO', 'AV'], prefer: ['AO', 'MSO', 'MSV', 'AV'],
     not: /control|enable|allow|limit|min(imum)?\b|max(imum)?\b|alarm|occupant|in-?room|wall|setting|delay|time/i },
   // Running in dehumidification: both valves open at once (cool to wring out water, reheat with HW).
   dehum: { re: [/^\s*(running in )?dehum(idif(y|ication|ying))?\s*(mode|status|active|on)?\s*$/i, /dehum(idif(y|ication|ying))?/i], types: ['BV', 'BI', 'BO'], prefer: ['BI', 'BV', 'BO'],
     not: /enable|allow|available|set\s*point|stpt|\bsp\b|limit|offset|max(imum)?\b|min(imum)?\b|alarm|lockout|delay/i },
-  cmd: { re: /(cmd|command|start|enable|s\/s)/i, types: ['BO', 'BV'] },
-  status: { re: /(status|sts|proof|proven)/i, types: ['BI', 'BV'] },
+  cmd: { re: /(cmd|command|start|enable|s\/s)/i, types: ['BO', 'BV'], prefer: ['BO', 'BV'], not: /alarm|fail|fault|delay|status|proof|proven|hours|runtime|reset|sched/i },
+  status: { re: /(status|sts|proof|proven|proving|current\s*sw)/i, types: ['BI', 'BV'], prefer: ['BI', 'BV'], not: /alarm|fail|fault|delay|cmd|command|hours|runtime|reset|sched|occ/i },
+  fail: { re: /fail|fault|alarm/i, types: ['BI', 'BV'], prefer: ['BV', 'BI'], not: /delay|reset|enable|disable|limit|time|count|hours|ack|inhibit|temp|cmd|command/i },
   htg_sp: { re: spPat(HTG), types: ['AV', 'AI'], prefer: ['AV', 'AI'], not: SP_JUNK, range: [45, 95] },
   clg_sp: { re: spPat(CLG), types: ['AV', 'AI'], prefer: ['AV', 'AI'], not: SP_JUNK, range: [45, 95] },
   unocc_htg_sp: { re: unoccPat(HTG), types: ['AV'], not: UNOCC_JUNK, range: [40, 95] },
@@ -289,7 +300,10 @@ const SP_WORD = /set\s*point|stpt|\bsp\b|\bspt\b|setpt/i;
 const AHU_PAT = [
   ['occ', /^(?!.*(set\s*point|stpt|offset)).*(\bocc(upied)?\b|system mode)/i, ['BV', 'BI', 'MSV']],
   ['fan_cmd', /^(?!.*(alarm|fail|delay|hours|runtime)).*(supply fan.*(cmd|command|start|enable|s\/s)|\bsf\b.*(cmd|enable|s\/s)|^\s*(supply fan|sf)\s*$)/i, ['BO', 'BV']],
-  ['fan_status', /^(?!.*(alarm|fail|delay|hours|runtime|exh|return|\bef\b|\brf\b)).*(supply fan.*(status|sts|proof|proven)|\bsf\b.*(sts|status|proof)|\bsfs\b|^\s*fan (status|proof))/i, ['BI', 'BV']],
+  ['fan_status', /^(?!.*(cmd|command|alarm|fail|delay|hours|runtime|exh|return|\bef\b|\brf\b)).*(supply fan.*(status|sts|proof|proven)|\bsf\b.*(sts|status|proof)|\bsfs\b|^\s*fan (status|proof))/i, ['BI', 'BV']],
+  ['fan_status', FAN_PROOF_RE, ['BI'], false, FAN_PROOF_NOT],
+  ['fan_status', FAN_PROOF_RE, ['BV'], false, FAN_PROOF_NOT],
+  ['fan_fail', FAN_FAIL_RE, ['BI', 'BV'], false, FAN_FAIL_NOT],
   ['hd_sp', new RegExp(`(${HOT_DECK.source}).*(${SP_WORD.source})|(${SP_WORD.source}).*(${HOT_DECK.source})`, 'i'), ['AV'], false, /reset|limit|\bhi\b|\blo\b|warm\s*up|warmup|manual|startup/i],
   ['cd_sp', new RegExp(`(${COLD_DECK.source}).*(${SP_WORD.source})|(${SP_WORD.source}).*(${COLD_DECK.source})|(supply|discharge|\bsa\b|\bda\b).*(${SP_WORD.source})|clg.*sat.*sp|current supply temp.*\\bsp\\b`, 'i'), ['AV'], false, new RegExp(`${HOT_DECK.source}|reset|limit|\\bhi\\b|\\blo\\b|warm\\s*up|warmup|manual|startup|low limit`, 'i')],
   ['hd', new RegExp(`${HOT_DECK.source}`, 'i'), ['AI', 'AV'], true],
@@ -376,6 +390,7 @@ function pickPoint(pat, cands, used) {
 function mapAhu(dev, pts) {
   const m = {}, used = new Set();
   for (const [key, re, types, isVal, not] of AHU_PAT) {
+    if (m[key]) continue; // a more specific name already matched
     const hit = pts.find(p => !used.has(p.obj) && types.includes(p.obj.split(' ')[0]) && re.test(p.name) && !(not && not.test(p.name)) && !(isVal && NOT_VALUE.test(p.name)));
     if (hit) { m[key] = hit.obj; used.add(hit.obj); }
   }
@@ -716,6 +731,8 @@ function equipment(v) {
   return allEquip().map(e => {
     const roles = ROLES[e.kind] || ROLES.other, x = {}; let ts = '';
     roles.forEach(([r]) => { const rd = v[`${e.id}.${r}`]; x[r] = rd ? num(rd.value) : null; if (rd && rd.ts > ts) ts = rd.ts; });
+    if (e.kind === 'ef') fanproof.dropOld(x, r => (v[`${e.id}.${r}`] || {}).ts, ts, fanproof.EF_ROLES);
+    if (e.kind === 'fcu') fanproof.dropOld(x, r => (v[`${e.id}.${r}`] || {}).ts, ts);
     // Discharge air: the unit's own sensor when one is mapped, else the calculated mix.
     let sat_src = null, sat_ts = null, sp_calc = false;
     // Fan coils with no heating or cooling setpoint point of their own: worked
@@ -769,7 +786,7 @@ function hits(v) {
     const x = e.values, add = (r, level, title, detail) => out.push({ id: `${e.id}.${r}`, level, eq: e.tag, title, detail });
     const sensorBad = t => t != null && (t < 10 || t > 120);
     if (e.kind === 'fcu' || e.kind === 'zone') {
-      if (x.fan_cmd === 1 && x.fan_status === 0) add('fan', 'critical', `${e.tag} fan commanded on but not running`, `${e.name}. Fan status off with the command on.`);
+      if (e.kind === 'fcu') fanproof.hits(x, e.tag, e.name, 'fcu').forEach(h => out.push({ id: `${e.id}.${h.r}`, level: h.level, eq: e.tag, title: h.title, detail: h.detail, persist: h.persist }));
       if (sensorBad(x.space)) add('sensor', 'warn', `${e.tag} space sensor reads ${f1(x.space)}°F`, `${e.name}. A reading like this is a failed or open wall sensor, not the room.`);
       else if (x.space != null && x.occ !== 0) {
         // Against the heating and cooling setpoints in use when the unit has them, else the one setpoint.
@@ -795,7 +812,7 @@ function hits(v) {
     if (e.kind === 'raypak' && x.err >= 1 && !(x.fire > 2)) add('err', 'critical', `Commons Raypak error ${Math.round(x.err)}`, `Boiler holding off with error ${Math.round(x.err)}${x.flow != null ? `, flow ${f1(x.flow)} gpm` : ''}. Error 59 on this boiler was a flow error (broken pump coupler, Nov 14).`);
     if (e.kind === 'raypak') { const c = raypakCycles(e.id); const lim = c && c.src === 'counter' ? CYCLE_MAX : 3; if (c && c.n > lim) add('cycling', 'warn', `${e.tag} short cycling: ${c.n} ${c.src === 'counter' ? 'cycles' : 'starts seen'} in the last hour`,
       `${e.name}. ${c.src === 'counter' ? 'The VERSA cycle counter shows' : 'Firing rate samples show'} more than ${lim} burner starts an hour${c.peak != null ? `; boiler outlet peaked at ${f1(c.peak)}°F` : ''}. Check boiler flow and outlet minus inlet while firing (over 25-30°F is low flow), whether it modulates down before shutting off, and the on/off differential.`); }
-    if (e.kind === 'ef' && x.cmd === 1 && x.status === 0) add('fan', 'warn', `${e.tag} commanded on but not proven`, `${e.name}. Fan status off with the command on.`);
+    if (e.kind === 'ef') fanproof.hits(fanproof.efView(x), e.tag, e.name, 'ef').forEach(h => out.push({ id: `${e.id}.${h.r}`, level: 'warn', eq: e.tag, title: h.title, detail: h.detail, persist: h.persist }));
     if (e.kind === 'ref' && x.temp != null && e.hi != null) {
       if (sensorBad(x.temp) && x.temp > 120) add('sensor', 'warn', `${e.tag} sensor reads ${f1(x.temp)}°F`, `${e.name}. Check the sensor.`);
       else if (x.temp > e.hi + 10) add('hot', 'critical', `${e.tag} at ${f1(x.temp)}°F`, `${e.name} is ${Math.round(x.temp - e.hi)}°F over its ${e.hi}°F limit. Check the box and move product if it's real.`);
@@ -844,7 +861,7 @@ function mount(app, auth, { keyOk, evaluate, prune }) {
     let ctl = []; try { ctl = require('./controls').ahuControls(); } catch (e) {}
     const byDev = pointsByDev(), ov = overridesAll();
     const want = mz => ['fan_cmd', 'fan_status', 'cd', 'cd_sp', 'mat', 'chw_vlv', 'oa_dmp', 'oa_min', 'space'].concat(mz ? ['hd', 'hd_sp', 'hw_vlv'] : []);
-    const LOOKS = /deck|supply|discharge|damper|dmpr|valve|vlv|mixed|\bsat\b|\bdat\b|\bmat\b|econ/i;
+    const LOOKS = /deck|supply|discharge|damper|dmpr|valve|vlv|mixed|\bsat\b|\bdat\b|\bmat\b|econ|fan|\bsf|status|proof|proven|air\s*flow|current\s*sw/i;
     const out = AH.map(a => {
       const pts = byDev[a.dev] || [], am = mapAhu(a.dev, pts), o = ov['ahu.' + a.dev] || {}, roles = {};
       for (const k of new Set([...Object.keys(am), ...Object.keys(o)])) {
@@ -870,7 +887,7 @@ function mount(app, auth, { keyOk, evaluate, prune }) {
   app.get('/api/plant/fcu-audit', auth, (req, res) => {
     if (!canSee(req)) return res.status(403).json({ error: 'Not available for department staff' });
     const byDev = pointsByDev(), ov = overridesAll();
-    const LOOKS = /set\s*point|stpt|\bsp\b|temp|valve|vlv|fan|water|occ|mode|speed|humid|\brh\b|discharge|supply|output|signal|demand/i;
+    const LOOKS = /set\s*point|stpt|\bsp\b|temp|valve|vlv|fan|\bsf|status|proof|proven|current\s*sw|air\s*flow|water|occ|mode|speed|humid|\brh\b|discharge|supply|output|signal|demand/i;
     const ODD = { '°F': [30, 120], '%': [-1, 101] };
     const out = allEquip().filter(e => e.kind === 'fcu').map(e => {
       const m = mapEquip(e, byDev, ov), pts = byDev[e.dev] || [], roles = {}, odd = [];
@@ -925,7 +942,21 @@ function mount(app, auth, { keyOk, evaluate, prune }) {
     else for (const r of Object.values(map)) if (r) { const p = (byDev[r.dev] || []).find(x => x.obj === r.obj); if (p) pts.push(Object.assign({ dev: r.dev }, p)); }
     if (e.only || e.exclude) pts = pts.filter(p => ((!e.only || e.only.test(p.name)) && (!e.exclude || !e.exclude.test(p.name))) || Object.values(map).some(r => r && r.dev === p.dev && r.obj === p.obj));
     if (e.dev != null && e.match) pts = pts.filter(p => e.match.test(p.name) || Object.values(map).some(r => r && r.obj === p.obj));
-    if (e.fixed && e.dev === 120) pts = pts.filter(p => Object.values(e.fixed).includes(p.obj));
+    if (e.fixed && e.dev === 120 && e.kind !== 'ef') pts = pts.filter(p => Object.values(e.fixed).includes(p.obj));
+    // Exhaust fans (12/30): the controller names many points generically, so
+    // matching on "EF-9" can find nothing. List a whole controller and let a
+    // manager choose which one, or the fan could never be mapped by hand.
+    if (e.kind === 'ef') {
+      const used = Object.values(map).filter(Boolean), on = (r, p) => r.dev === p.dev && r.obj === p.obj;
+      const dev = parseInt(req.query.dev, 10) || (used[0] && used[0].dev) || e.dev || 201099;
+      const all = Object.entries(byDev).flatMap(([d, l]) => l.map(p => Object.assign({}, p, { dev: +d })));
+      const hint = p => (e.match && e.match.test(p.name || '') ? 0 : /exh|\bef\b|ef[-_ ]?\d|fan/i.test(p.name || '') ? 1 : 2);
+      const mine = all.filter(p => used.some(r => on(r, p)));
+      const rest = all.filter(p => p.dev === dev && /^(BI|BO|BV|AI)\b/.test(p.obj) && !mine.includes(p)).sort((a, b) => hint(a) - hint(b));
+      const names = Object.fromEntries(db.prepare('SELECT dev, name FROM bas_devices').all().map(d => [d.dev, d.name]));
+      return res.json({ id, map, roles: ROLES.ef, dev, points: mine.concat(rest).slice(0, 1500),
+        devices: Object.keys(byDev).map(Number).sort((a, b) => a - b).map(d => ({ dev: d, name: names[d] || '' })) });
+    }
     res.json({ id, map, roles: ROLES[e.kind] || ROLES.other, points: pts.slice(0, 400) });
   });
   app.post('/api/plant/bas/map', auth, (req, res) => {

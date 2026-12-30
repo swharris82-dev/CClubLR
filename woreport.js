@@ -282,7 +282,7 @@ function cleanWindow(w, o) {
   if (e - s > 90 * 86400e3) s = e - 90 * 86400e3;
   return { start: iso(new Date(s)), end: iso(new Date(e)) };
 }
-const isBinaryKey = (k, st) => /(_on|_cmd|_status|_pump|occ|comp_running|fan_cmd|fan_status|_req|recirc|lead|_alarm|_err)$/.test(k) || (st && st.n > 2 && st.min >= 0 && st.max <= 1 && Number.isInteger(st.min) && Number.isInteger(st.max));
+const isBinaryKey = (k, st) => /(_on|_cmd|_status|_pump|occ|comp_running|fan_cmd|fan_status|fan_fail|_req|recirc|lead|_alarm|_err)$/.test(k) || (st && st.n > 2 && st.min >= 0 && st.max <= 1 && Number.isInteger(st.min) && Number.isInteger(st.max));
 function stats(key, win) {
   if (/^zone\.\d+\.sat_calc$/.test(key)) {
     const s = bas.satCalcSeries(+key.split('.')[1], win.start, win.end, 300).map(p => p[1]);

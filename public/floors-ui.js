@@ -41,7 +41,7 @@ try{FPLAYER=localStorage.getItem('ciq_fp_layer')||'rooms'}catch(e){}
   '.fprooms .draft{fill:rgba(224,168,59,.25);stroke:#e0a83b;stroke-dasharray:6 4}.fprooms circle{fill:#e0a83b;stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}'+
   '.fpstage.drawing{cursor:crosshair;outline:3px solid #e0a83b;outline-offset:-3px}.fpstage.drawing .fppin{pointer-events:none;opacity:.45}'+
   '.fppin .b{position:relative}.fppin .ic{position:absolute;top:-8px;left:-8px;width:20px;height:20px;border-radius:50%;background:#0b1a33;border:1.5px solid rgba(255,255,255,.8);display:flex;align-items:center;justify-content:center}'+
-  '.fppin .ic svg{width:13px;height:13px}.fppin .ic.run svg{animation:fpfan .9s linear infinite}@keyframes fpfan{to{transform:rotate(360deg)}}'+
+  '.fppin .ic.fbad{color:#fff!important;background:#b3362d!important}.fppin .ic.fnp{color:#3a2a00!important;background:#ffc53d!important}.fppin .ic svg{width:13px;height:13px}.fppin .ic.run svg{animation:fpfan .9s linear infinite}@keyframes fpfan{to{transform:rotate(360deg)}}'+
   '.fppin .md{position:absolute;top:-8px;right:-8px;font-size:12px;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1.5px solid rgba(255,255,255,.8)}'+
   '.fppin .md.heat{background:#c2410c}.fppin .md.cool{background:#1d4ed8}.fpstage.edit .fppin .md{display:none}'+
   '.fpsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin-bottom:10px}.fpsum div{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:8px 10px;box-shadow:var(--shadow)}'+
@@ -63,11 +63,11 @@ function fpZones(){
     if(PLMODE==='demo'&&FPDEMO_SP[e.id]!=null){v.space_sp=FPDEMO_SP[e.id];}
     const run=typeof eqFanOn==='function'?eqFanOn(Object.assign({},e,{v})):null;
     const ht=(v.hw_vlv||0)>10||(v.htg||0)>10, cl=(v.chw_vlv||0)>10||(v.clg||0)>10;
-    out.push({eid:e.id,tag:e.tag,name:e.name,building:e.building||'Other',space:v.space,sp:v.space_sp,occ:v.occ,ts:e.ts,ctl:true,run:e.ts?run:null,mode:ht&&!cl?'heat':cl&&!ht?'cool':null});
+    out.push({eid:e.id,tag:e.tag,name:e.name,building:e.building||'Other',space:v.space,sp:v.space_sp,occ:v.occ,ts:e.ts,ctl:true,run:e.ts?run:null,fan:e.kind==='fcu'&&e.ts?fanState(v):null,mode:ht&&!cl?'heat':cl&&!ht?'cool':null});
   });
   (typeof ahuVals==='function'?ahuVals():[]).forEach(a=>{
     const v=a.v||{},ht=(v.hw_vlv||0)>10,cl=(v.chw_vlv||0)>10;
-    out.push({eid:'ahu.'+a.dev,dev:a.dev,tag:a.tag,name:a.name,building:a.building||'Clubhouse',space:v.space,sp:null,occ:v.occ,ts:a.ts,ctl:false,ahu:true,
+    out.push({eid:'ahu.'+a.dev,dev:a.dev,tag:a.tag,name:a.name,building:a.building||'Clubhouse',space:v.space,sp:null,occ:v.occ,ts:a.ts,ctl:false,ahu:true,fan:a.ts||PLMODE==='demo'?fanState(v):null,
       run:a.ts||PLMODE==='demo'?(typeof ahuOn==='function'?ahuOn(v):null):null,mode:a.mz?null:(ht&&!cl?'heat':cl&&!ht?'cool':null),oa:v.oa_dmp});
   });
   return out;
@@ -234,7 +234,7 @@ function fpPins(){
 }
 function fpPinInner(z){
   return fpT(z.space)+'<small>'+(z.sp!=null?'SP '+(+z.sp).toFixed(1)+'°':z.ahu?(z.oa!=null?'OA '+Math.round(z.oa)+'%':'AHU'):z.ctl?'SP --':'')+'</small>'+
-    (z.run!=null?'<span class="ic'+(z.run?' run':'')+'" title="Fan '+(z.run?'running':'off')+'">'+FP_FAN+'</span>':'')+
+    (z.run!=null?'<span class="ic'+(z.run?' run':'')+(z.fan==='failed'?' fbad':z.fan==='unproven'?' fnp':'')+'" title="'+(z.fan?FAN_LBL[z.fan]:'Fan '+(z.run?'running':'off'))+'">'+FP_FAN+'</span>':'')+
     (z.mode?'<span class="md '+z.mode+'" title="'+(z.mode==='heat'?'Heating':'Cooling')+'">'+(z.mode==='heat'?'🔥':'❄')+'</span>':'');
 }
 const fpId=e=>e.replace(/[^\w]/g,'_');
@@ -254,7 +254,7 @@ function fpListHtml(){
   const zs=fpZones(),blds=[...new Set(zs.map(z=>z.building))];
   return '<div id="fpList">'+blds.map(b=>'<div class="panel"><div class="eyebrow">'+esc(b)+'</div><div class="fplist">'+zs.filter(z=>z.building===b).map(z=>{
     const c=fpCls(z),col={ok:'#1F7A56',cool:'#2b6cb0',cold:'#1e4f9a',warm:'#c97a12',hot:'#B8322A',nd:'#5d6b7d'}[c];
-    return '<div class="r" onclick="fpOpen(\''+z.eid+'\')"><div><div class="t">'+esc(z.tag)+' · '+esc(z.name)+'</div><div class="s">'+(z.ctl?(z.sp!=null?'Setpoint '+(+z.sp).toFixed(1)+'°F':'No setpoint reading'):'Air handler · tap for OA damper and setpoints')+(z.run!=null?' · fan '+(z.run?'running':'off'):'')+(fpPend(z.eid)?' · change pending':'')+'</div></div>'+
+    return '<div class="r" onclick="fpOpen(\''+z.eid+'\')"><div><div class="t">'+esc(z.tag)+' · '+esc(z.name)+'</div><div class="s">'+(z.ctl?(z.sp!=null?'Setpoint '+(+z.sp).toFixed(1)+'°F':'No setpoint reading'):'Air handler · tap for OA damper and setpoints')+(z.fan?' · '+FAN_LBL[z.fan].toLowerCase():z.run!=null?' · fan '+(z.run?'running':'off'):'')+(fpPend(z.eid)?' · change pending':'')+'</div></div>'+
       '<span class="fpdot" style="background:'+col+'"></span><b>'+fpT(z.space)+'</b></div>';
   }).join('')+'</div></div>').join('')+'</div>';
 }
