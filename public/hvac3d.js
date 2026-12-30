@@ -43,6 +43,8 @@ css.textContent=
 '.h3l b{display:block;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}.h3l.sm{font-size:9.5px;padding:2px 6px}.h3l.sm b{font-size:12px}'+
 '.h3l.hot{border-color:rgba(255,140,90,.6)}.h3l.hot b{color:#ffc29a}.h3l.cold{border-color:rgba(120,190,255,.6)}.h3l.cold b{color:#a9d8ff}'+
 '.h3l.bad{border-color:#ff5a47;background:rgba(120,20,12,.82)}.h3l.ok b{color:#7CFF8E}.h3l.pick{pointer-events:auto;cursor:pointer}'+
+'.h3dead canvas.h3c{filter:grayscale(1) brightness(.6)}.h3dead .h3l{filter:grayscale(1);opacity:.6!important}'+
+'.h3sign{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:3;background:#b3362d;color:#fff;font:800 11.5px Figtree,system-ui,sans-serif;letter-spacing:.3px;padding:4px 10px;border-radius:99px;white-space:nowrap;pointer-events:none}'+
 '.h3l.pick:hover{border-color:#DCC27C}.h3l.sel{border-color:#DCC27C;box-shadow:0 0 0 2px rgba(220,194,124,.5)}'+
 '.h3o{position:absolute;right:8px;bottom:8px;z-index:2;border:1px solid rgba(160,190,230,.35);border-radius:99px;background:rgba(7,15,30,.7);color:#cfe0f5;'+
   'font:700 11.5px Figtree,system-ui,sans-serif;padding:5px 11px;pointer-events:none;opacity:.85;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:opacity .3s}'+
@@ -609,10 +611,13 @@ class View{
     const sz=w+'x'+h; if(sz!==this.sz){ this.sz=sz; this.fit(w,h,true); this.fa=this.az; this.fe=this.el; }
     if(this.orbit) this.orbitStep(dt,w,h);
     let S; try{ S=this.state(); }catch(e){ S=null; }
-    const d=RM.matches?0:dt;
-    if(S) try{ this.update(S,d,this.t); }catch(e){ console.warn('3D update',e); }
+    /* Controller not answering: nothing here is known to be moving, so freeze
+       every part, clear the air and water, gray it out and say so. */
+    const dead=!!(S&&S.x&&S.x.offline), d=RM.matches||dead?0:dt; this.showDead(dead,S);
+    if(S) try{ this.update(S,d,dead?0:this.t); }catch(e){ console.warn('3D update',e); }
+    if(dead) this.flows.forEach(f=>f.on=false);
     this.ticks.forEach(c=>c.step(d));
-    this.flows.forEach(f=>f.step(d,this.camera)); this.puffs.forEach(f=>f.step(d,this.camera));
+    this.flows.forEach(f=>f.step(d,this.camera)); this.puffs.forEach(f=>{ f.step(d,this.camera); if(dead) f.mesh.visible=false; });
     const dpr=Math.min(window.devicePixelRatio||1,this.big?(HQ?2.5:2):1.5), pw=Math.round(w*dpr), ph=Math.round(h*dpr);
     if(this.cv.width!==pw||this.cv.height!==ph){ this.cv.width=pw; this.cv.height=ph; }
     if(R.domElement.width!==pw||R.domElement.height!==ph) R.setSize(pw,ph,false);
@@ -622,6 +627,13 @@ class View{
     const v=new THREE.Vector3();
     this.labels.forEach(l=>{ l.a.getWorldPosition(v); v.project(this.camera); const on=v.z<1&&v.z>-1&&!l.hide;
       l.el.style.opacity=on?'1':'0'; l.el.style.left=((v.x+1)/2*w).toFixed(1)+'px'; l.el.style.top=((1-v.y)/2*h).toFixed(1)+'px'; });
+  }
+  showDead(dead,S){
+    this.host.classList.toggle('h3dead',dead);
+    if(!dead){ if(this.sign){ this.sign.remove(); this.sign=null; } return; }
+    if(!this.sign){ this.sign=document.createElement('div'); this.sign.className='h3sign'; }
+    if(this.sign.parentNode!==this.host) this.host.appendChild(this.sign);
+    const o=S.e||S.a||{}, t=(window.LANG==='es'?'SIN SEÑAL':'NO SIGNAL')+(o.ts&&typeof plTime==='function'?' · '+plTime(o.ts):''); if(this.sign.textContent!==t) this.sign.textContent=t;
   }
   dispose(){ try{ this.io&&this.io.disconnect(); }catch(e){} this.scene.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); }
 }
@@ -647,7 +659,7 @@ const S={
     let oa=null; try{ oa=plView().oaDb; }catch(e){}
     return {a,x:a.v||{},zones,oa,on:typeof ahuOn==='function'?ahuOn(a.v||{}):false,called:typeof fanCalled==='function'?fanCalled(a.v||{}):false};
   },
-  eq:id=>()=>{ const e=typeof eqVals==='function'?eqVals().find(x=>x.id===id):null; if(!e) return null; let oa=null; try{ oa=plView().oaDb; }catch(er){} return {e,x:e.v||{},oa,on:typeof eqFanOn==='function'?eqFanOn(e):false,stale:typeof blrStale==='function'&&e.kind==='raypak'&&blrStale(e.ts)}; },
+  eq:id=>()=>{ const e=typeof eqVals==='function'?eqVals().find(x=>x.id===id):null; if(!e) return null; let oa=null; try{ oa=plView().oaDb; }catch(er){} return {e,x:e.v||{},oa,on:typeof eqFanOn==='function'?eqFanOn(e):false,air:typeof eqAir==='function'?eqAir(e):true,stale:typeof blrStale==='function'&&e.kind==='raypak'&&blrStale(e.ts)}; },
   blr:id=>()=>{ if(typeof blrVals!=='function') return null; const r=blrVals(id==='dhw'?'dhw':'blr.heat'); let oa=null; try{ oa=plView().oaDb; }catch(e){} return {x:r.v||{},oa,stale:!!r.stale}; }
 };
 
@@ -815,7 +827,8 @@ function mountAhu(host,id,big){
         zz.cur=zz.cur==null?(dp2==null?50:dp2):zz.cur+((dp2==null?50:dp2)-zz.cur)*(dt?Math.min(1,dt*1.1):1);
         zz.hd.set(zz.cur); zz.cd.set(100-zz.cur); zz.hd.step(dt); zz.cd.step(dt);
         if(zz.crank){ const a=(zz.cur/100-.5)*1.6; zz.crank.rotation.z=a; zz.rod.position.x=.2+Math.sin(a)*.07; }
-        if(zz.z){
+        if(zz.z&&zv.offline) v.setLabel(zz.lab,esc3(zz.z.tag.replace(/^Z-/,''))+'<b>no signal</b>','sm bad');
+        else if(zz.z){
           const sat=num(zv.sat)!=null?num(zv.sat):(cd!=null&&hd!=null?cd+(hd-cd)*zz.cur/100:null), spz=num(zv.space_sp), sp0=num(zv.space);
           const cls=sp0!=null&&spz!=null?(sp0-spz>2?'hot':spz-sp0>2?'cold':'ok'):'';
           v.setLabel(zz.lab,esc3(zz.z.tag.replace(/^Z-/,''))+'<b>'+(dp2==null?'--':Math.round(dp2)+'%')+(zv._moving&&zv._moving.damper?' <i>moving</i>':'')+'</b>'+(sp0!=null?f1(sp0)+'°':''),'sm '+cls);
@@ -938,7 +951,7 @@ function buildZone(v,s0,big){
   let cur=50; fl.pick=()=>(Math.floor(Math.random()*(P.length/2))*2)+(Math.random()<cur/100?0:1);
   const lab=v.label('',[0,1.75,0],'sm',null,root), lr=v.label('',[2.2,-.6,0],'sm',null,root); if(!big){ lab.hide=lr.hide=true; }
   return (s,dt)=>{ const x=s.x, dp=num(x.damper)==null?50:clamp(num(x.damper),0,100); cur+=(dp-cur)*(dt?Math.min(1,dt*2.5):1);
-    hd.set(cur); cd.set(100-cur); fl.on=true; fl.speed=1.3;
+    hd.set(cur); cd.set(100-cur); fl.on=s.air; fl.speed=1.3;
     fl.color=(k,st,u,c)=>st===0?c.set(k&1?0x5fb4ff:0xff8a5a):tcol(num(x.sat),c);
     v.setLabel(lab,'Hot deck damper<b>'+(x.damper==null?'--':Math.round(x.damper)+'%')+'</b>Cold deck '+(x.damper==null?'--':Math.round(100-x.damper)+'%'),'sm');
     v.setLabel(lr,'Room<b>'+f1(num(x.space))+'°</b>'+(x.space_sp!=null?'SP '+f1(num(x.space_sp))+'°':''),'sm'); };

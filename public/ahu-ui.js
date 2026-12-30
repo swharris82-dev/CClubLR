@@ -208,7 +208,7 @@ function ahuRefresh(V,A){
   list.forEach(a=>{
     const st=ahuState(a,A), x=a.v, c=$('ac-'+a.dev); if(!c) return;
     if(st==='run')run++; else if(st==='bad'||st==='warn'||st==='dead'){alm++; if(ahuOn(x))run++;} else if(st==='np')np++; else if(st==='off')off++; else nd++;
-    c.className='ahc st-'+st+(c.classList.contains('h3on')?' h3on':'');
+    c.className='ahc st-'+st+(x.offline?' sigdead':'')+(c.classList.contains('h3on')?' h3on':'');
     const show=AHFILT==='all'||(AHFILT==='alarm'&&(st==='bad'||st==='warn'||st==='dead'))||(AHFILT==='run'&&ahuOn(x))||(AHFILT==='off'&&!ahuOn(x));
     c.style.display=show?'':'none';
     $('ac-'+a.dev+'-st').textContent=AH_ST_LBL[st]; $('ac-'+a.dev+'-fan').innerHTML=fanBadge(x,false,a.ts);
@@ -303,6 +303,7 @@ function ahuDetRefresh(A){
   const V=plView();
   set('ab-oaT',V.oaDb==null?'--':plF(V.oaDb,0)+'°F'); set('ab-spT',x.space==null?'--':plF(x.space,1)+'°F'); set('ab-matT',x.mat==null?'--':plF(x.mat,1)+'°F');
   set('ab-dpT',x.filter_dp==null?'--':plF(x.filter_dp,2)+'"'); set('ab-fanT',{proven:'PROVEN',failed:'NOT PROVEN',unproven:'NO PROOF',off:'OFF',none:'--',offline:'NO SIGNAL'}[fs]);
+  const dh=document.querySelector('.ahdet'); if(dh) dh.classList.toggle('sigdead',!!x.offline);
   $('ahDetFan').innerHTML=fanBadge(x,true,a.ts);
   set('ab-cdT',x.cd==null?'--':plF(x.cd,1)+'°F'); set('ab-hdT',x.hd==null?'--':plF(x.hd,1)+'°F');
   set('ab-csp',x.cd_sp==null?'':'setpoint '+plF(x.cd_sp,1)+'°F'); set('ab-hsp',x.hd_sp==null?'':'setpoint '+plF(x.hd_sp,1)+'°F');

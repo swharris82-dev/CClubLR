@@ -61,12 +61,13 @@ function fpZones(){
   (typeof eqVals==='function'?eqVals():[]).filter(e=>e.kind==='fcu'||e.kind==='zone').forEach(e=>{
     const v=Object.assign({},e.v||{});
     if(PLMODE==='demo'&&FPDEMO_SP[e.id]!=null){v.space_sp=FPDEMO_SP[e.id];}
-    const run=typeof eqFanOn==='function'?eqFanOn(Object.assign({},e,{v})):null;
+    const run=v.offline?false:e.kind==='zone'&&!eqAir(e)?false:typeof eqFanOn==='function'?eqFanOn(Object.assign({},e,{v})):null;
+    if(v.offline)['space','hw_vlv','chw_vlv','htg','clg'].forEach(k=>v[k]=null); // old readings, not the room now
     const ht=(v.hw_vlv||0)>10||(v.htg||0)>10, cl=(v.chw_vlv||0)>10||(v.clg||0)>10;
-    out.push({eid:e.id,tag:e.tag,name:e.name,building:e.building||'Other',space:v.space,sp:v.space_sp,occ:v.occ,ts:e.ts,ctl:true,run:e.ts?run:null,fan:e.kind==='fcu'&&e.ts?fanState(v):null,mode:ht&&!cl?'heat':cl&&!ht?'cool':null});
+    out.push({eid:e.id,tag:e.tag,name:e.name,building:e.building||'Other',space:v.space,sp:v.space_sp,occ:v.occ,ts:e.ts,ctl:true,run:e.ts?run:null,fan:e.ts&&(e.kind==='fcu'||v.offline)?fanState(v):null,mode:ht&&!cl?'heat':cl&&!ht?'cool':null});
   });
   (typeof ahuVals==='function'?ahuVals():[]).forEach(a=>{
-    const v=a.v||{},ht=(v.hw_vlv||0)>10,cl=(v.chw_vlv||0)>10;
+    const v=Object.assign({},a.v||{}); if(v.offline)['space','hw_vlv','chw_vlv','oa_dmp'].forEach(k=>v[k]=null); const ht=(v.hw_vlv||0)>10,cl=(v.chw_vlv||0)>10;
     out.push({eid:'ahu.'+a.dev,dev:a.dev,tag:a.tag,name:a.name,building:a.building||'Clubhouse',space:v.space,sp:null,occ:v.occ,ts:a.ts,ctl:false,ahu:true,fan:a.ts||PLMODE==='demo'?fanState(v):null,
       run:a.ts||PLMODE==='demo'?(typeof ahuOn==='function'?ahuOn(v):null):null,mode:a.mz?null:(ht&&!cl?'heat':cl&&!ht?'cool':null),oa:v.oa_dmp});
   });

@@ -1400,7 +1400,7 @@ Object.assign(window.ES_DICT, {
 "Clean strainer if DP is high": "Limpiar el filtro si la presión diferencial está alta",
 "Rotate lead and lag pumps": "Rotar bombas principal y de respaldo",
 "Swap lead pump": "Cambiar la bomba principal",
-"CONTROLLER NOT ANSWERING": "EL CONTROLADOR NO RESPONDE", "OFFLINE": "SIN CONEXIÓN", "NO SIGNAL": "SIN SEÑAL",
+"CONTROLLER NOT ANSWERING": "EL CONTROLADOR NO RESPONDE", "OFFLINE": "SIN CONEXIÓN", "NO SIGNAL": "SIN SEÑAL", "NO AIR": "SIN AIRE",
 "FAN PROVEN": "VENTILADOR CONFIRMADO", "FAN NOT PROVEN": "VENTILADOR NO CONFIRMADO", "FAN OFF": "VENTILADOR APAGADO", "NO FAN PROOF": "SIN CONFIRMACIÓN", "NO FAN DATA": "SIN DATOS",
 "NOT PROVEN": "NO CONFIRMADO", "PROVEN": "CONFIRMADO", "Fans proven": "Ventiladores confirmados",
 "The fan status input reads on.": "La entrada de estado del ventilador indica encendido.",

@@ -46,6 +46,7 @@ function fanGapHtml(list){
   '.fanpf i{width:10px;height:10px;border-radius:50%;background:#8592a3;flex:none}.fanpf b{font-weight:800;letter-spacing:.3px}.fanpf em{font-style:normal;margin-left:auto;opacity:.85}.fanpf span{flex-basis:100%;font-size:12.5px;line-height:1.4}'+
   '.fanpf.f-proven i{background:#4ee08f;box-shadow:0 0 7px #4ee08f}.fanpf.f-proven b{color:#8ff0b9}'+
   '.fanpf.f-offline{background:#b3362d;color:#fff}.fanpf.f-offline i{background:#fff}.ahc.st-dead,.eqc.st-dead{border-color:#ff5a47}.ahc.st-dead .chip,.eqc.st-dead .chip{background:#b3362d;color:#fff}'+
+  'svg.sigdead,.sigdead svg{filter:grayscale(1) brightness(.75)}svg.sigdead *,.sigdead svg *{animation-play-state:paused!important}svg.sigdead .ah-flow,.sigdead svg .ah-flow,svg.sigdead .blr-flow,svg.sigdead .eq-up{opacity:0!important}'+
   '.fanpf.f-failed{background:#b3362d;color:#fff}.fanpf.f-failed i{background:#fff;animation:fanpf 1s steps(2) infinite}'+
   '.fanpf.f-unproven i{background:#ffc53d}.fanpf.f-unproven b{color:#ffd77a}'+
   '.ahdet .fanpf,.eqbig .fanpf{margin:8px}'+

@@ -119,12 +119,31 @@ function eqFanOn(e){
   if((x.chw_vlv||0)>5||(x.hw_vlv||0)>5||(x.clg||0)>5||(x.htg||0)>5)return true;
   return false;
 }
+/* Is air moving through it? A zone box has no fan, so it depends on the air
+   handler that feeds it being proven. */
+function eqAir(e){
+  if(!e||(e.v&&e.v.offline))return false;
+  if(e.kind!=='zone')return eqFanOn(e);
+  if(!e.ahu||typeof ahuVals!=='function')return true;
+  const a=ahuVals().find(x=>String(x.dev)===String(e.ahu)); return !a||ahuOn(a.v);
+}
+function eqNoAir(e){
+  if(e.kind!=='zone'||(e.v&&e.v.offline)||eqAir(e))return '';
+  const a=ahuVals().find(x=>String(x.dev)===String(e.ahu));
+  return a?'<div class="fanpf f-'+fanState(a.v)+'"><i></i><b>NO AIR</b><em>'+esc(a.tag)+': '+esc(FAN_LBL[fanState(a.v)].toLowerCase())+'</em></div>':'';
+}
+function eqBadge(e,why){
+  if(e.kind==='fcu'||e.kind==='ef')return e.ts||e.kind==='ef'?fanBadge(fanX(e),why,e.ts):'';
+  return e.v&&e.v.offline?fanBadge(e.v,why,e.ts):eqNoAir(e);
+}
 function eqState(e,A){
   const mine=A.filter(a=>String(a.rule||'').startsWith(e.id+'.'));
   if(mine.some(a=>a.level==='critical')) return 'bad';
   if(mine.length) return 'warn';
   if(!e.ts) return 'none';
   const x=e.v;
+  if(x.offline) return 'dead';
+  if(e.kind==='zone'&&!eqAir(e)) return 'off';
   if(e.kind==='ref') return 'run';
   if(e.kind==='raypak'){ const f=x.fire==null?null:+x.fire, er=x.err==null?null:+x.err;
     if(er!=null&&er>=1&&!(f>2)) return 'bad';
@@ -174,7 +193,8 @@ function eqSpText(x){
 }
 // A fan speed output reads in percent; a multistate speed point reads 1, 2, 3.
 function eqSpeedText(x){ const v=+x.fan_speed; return isNaN(v)?'':(v>3||v!==Math.round(v))?Math.round(v)+'%':'speed '+Math.round(v); }
-function eqSvg(e,big){
+function eqSvg(e,big){ const h=eqSvg0(e,big); return e.v&&e.v.offline?h.replace('<svg ','<svg class="sigdead" '):h; }
+function eqSvg0(e,big){
   const id=(big?'b':'c')+'-'+e.id.replace(/[^\w]/g,'_'), x=e.v||{};
   let s='<svg viewBox="0 0 260 110" aria-hidden="true">'+EQG;
   if(e.kind==='raypak') return s+'<g'+(typeof blrStale==='function'&&PLMODE!=='demo'&&blrStale(e.ts)?' class="blrstale"':'')+'>'+eqRaypakSvg(x)+'</g></svg>';
@@ -247,7 +267,7 @@ function eqSvg(e,big){
     s+='<rect x="18" y="28" width="60" height="18" rx="3" fill="#e2603a" opacity=".55"/><text x="48" y="41" text-anchor="middle" font-size="9" fill="#fff">HOT DECK</text>';
     s+='<rect x="18" y="74" width="60" height="18" rx="3" fill="#3d8fd6" opacity=".55"/><text x="48" y="87" text-anchor="middle" font-size="9" fill="#fff">COLD DECK</text>';
     if(dmp!=null){ const ang=-60+120*(1-dmp); s+='<g transform="rotate('+ang.toFixed(0)+' 96 60)" style="transition:transform .8s"><rect x="94" y="40" width="4" height="40" rx="2" fill="#cfe0f5"/></g><circle cx="96" cy="60" r="4" fill="#fff"/>'; }
-    s+='<path class="ah-flow on" style="stroke:'+(x.sat!=null&&x.sat>80?'#ffb39a':'#bfe0ff')+'" d="M100 60 L156 60"/>';
+    s+='<path class="ah-flow'+(eqAir(e)?' on':'')+'" style="stroke:'+(x.sat!=null&&x.sat>80?'#ffb39a':'#bfe0ff')+'" d="M100 60 L156 60"/>';
     s+='<rect x="172" y="20" width="78" height="80" rx="6" fill="#18325a" stroke="#5d7aa3"/><text x="211" y="40" text-anchor="middle" font-size="9" fill="#a9bdd6">ROOM</text>';
     s+='<text x="211" y="64" text-anchor="middle" font-size="20" font-weight="800" fill="#fff">'+(x.space==null?'--':plF(x.space,0)+'°')+'</text>';
     s+='<text x="211" y="82" text-anchor="middle" font-size="9" fill="#a9bdd6">'+(x.space_sp==null?'':'set '+plF(x.space_sp,0)+'°')+'</text>';
@@ -312,7 +332,7 @@ function eqCard(e,i){
   return '<div class="eqc" id="eq-'+e.id.replace(/[^\w]/g,'_')+'" style="animation-delay:'+(i*40)+'ms" onclick="eqOpen(\''+e.id+'\')"></div>';
 }
 function eqCardInner(e,st){
-  return '<div class="hd"><span class="tg">'+esc(e.tag)+'</span><span class="chip">'+(e.kind==='ref'&&st==='run'?'OK':EQ_ST[st])+'</span></div><div class="nm">'+esc(e.name)+'</div>'+(window.H3?H3.holder('eq',e.id):'')+eqSvg(e,false)+((e.kind==='fcu'&&e.ts)||e.kind==='ef'?fanBadge(fanX(e),false,e.ts):'')+
+  return '<div class="hd"><span class="tg">'+esc(e.tag)+'</span><span class="chip">'+(e.kind==='ref'&&st==='run'?'OK':e.kind==='zone'&&st==='off'?'NO AIR':EQ_ST[st])+'</span></div><div class="nm">'+esc(e.name)+'</div>'+(window.H3?H3.holder('eq',e.id):'')+eqSvg(e,false)+eqBadge(e,false)+
     '<div class="rd">'+eqReadout(e).map(([l,v])=>'<div>'+l+'<b>'+v+'</b></div>').join('')+'</div>'+(e.verify?'<span class="vf">dev # to verify</span>':'');
 }
 
@@ -392,7 +412,7 @@ async function eqOpen(id){
   EQSEL=id; const e=eqVals().find(x=>x.id===id); if(!e) return;
   const wr=!(ME&&(ME.role==='viewer'||ME.role==='staff'));
   sheet(e.tag+' · '+e.name,[e.building,e.dev!=null?'BAS '+e.dev:'found by name on the BAS',e.verify?'device number to verify':''].filter(Boolean).join(' · '),
-    '<div class="eqbig">'+(window.H3?H3.holder('eq',e.id,true):'')+eqSvg(e,true).replace('<svg ','<svg id="eqBigSvg" ')+(e.kind==='fcu'||e.kind==='ef'?'<div id="eqDetFan"></div>':'')+'</div>'+
+    '<div class="eqbig">'+(window.H3?H3.holder('eq',e.id,true):'')+eqSvg(e,true).replace('<svg ','<svg id="eqBigSvg" ')+'<div id="eqDetFan"></div>'+'</div>'+
     '<div class="panel"><div class="eyebrow">Alarms</div><div id="eqDetAlm"></div></div>'+
     '<div class="panel"><div class="eyebrow">Readings</div><div class="pltiles" id="eqDetTiles"></div></div>'+
     '<div class="panel"><div class="plbar" style="justify-content:space-between;margin-bottom:6px"><div class="eyebrow" style="margin:0">Trend</div>'+plRangeHtml('eqChart')+'</div><div class="pllegend" id="eqLeg"></div><div class="plstats" id="eqStats"></div><div class="plchart" style="height:200px"><svg id="eqChart"></svg></div></div>'+
@@ -404,7 +424,7 @@ async function eqOpen(id){
 function eqDetRefresh(A){
   const e=eqVals().find(x=>x.id===EQSEL); if(!e||!$('eqDetTiles')) return;
   const big=$('eqBigSvg'); if(big){ big.outerHTML=eqSvg(e,true).replace('<svg ','<svg id="eqBigSvg" '); }
-  if($('eqDetFan')) $('eqDetFan').innerHTML=fanBadge(fanX(e),true,e.ts);
+  if($('eqDetFan')) $('eqDetFan').innerHTML=eqBadge(e,true);
   const mine=A.filter(a=>String(a.rule||'').startsWith(e.id+'.'));
   $('eqDetAlm').innerHTML=mine.length?mine.map(r=>'<div class="plalm '+(r.level==='critical'?'':'pl-warn')+'"><h4>'+esc(r.title)+'</h4><p>'+esc(r.detail)+'</p><ul>'+(plEqChecks(r.rule)||[]).map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul></div>').join(''):'<div class="dim" style="font-size:14px">No alarms.</div>';
   const roles=eqRoles(e.kind), x=e.v;
