@@ -208,7 +208,16 @@ function relevant(w) {
     if (keys.length) add({ id: 'alarm.' + a.id, kind: 'plant', tag: a.equipment || 'Plant', name: a.title, building: 'Central Plant', devs: pg ? pg[1].devs : [], keys });
   }
   // 2. Air handlers by tag ("AHU-5", "AHU 5"), and "AHU-5 zone 3".
-  for (const a of plant.AHUS) { const re = tagRe(a.tag); if (re && re.test(text)) add(ahuGroup(a)); }
+  // The unit the work order is about (linked equipment, title, description, location) wins.
+  // Air handlers only named in notes count only when none is named there, so a note that
+  // lists other units (for a recommendation, say) does not change what the report is about.
+  const pos = (re, s) => { re.lastIndex = 0; const m = re.exec(s || ''); return m ? m.index : -1; };
+  const ahuHits = plant.AHUS.map(a => ({ a, re: tagRe(a.tag) })).filter(x => x.re)
+    .map(x => ({ a: x.a, apt: pos(x.re, w.apt) >= 0, head: pos(x.re, head), any: x.re.test(text) }))
+    .filter(x => x.any);
+  const inHead = ahuHits.filter(x => x.apt || x.head >= 0)
+    .sort((p, q) => (q.apt - p.apt) || (p.head - q.head));
+  for (const x of (inHead.length ? inHead : ahuHits)) add(ahuGroup(x.a));
   const zr = /\bAHU[\s-]*0?(\d{1,2})[\s,]*zone[\s#-]*(\d{1,2})\b/gi; let zm;
   while ((zm = zr.exec(text))) { const e = equipAll.find(x => x.tag === `Z-${+zm[1]}-${+zm[2]}`); if (e) add(equipGroup(e)); }
   // 3. BAS equipment by tag, then by name in the title and description.
