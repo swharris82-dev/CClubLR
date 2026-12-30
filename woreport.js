@@ -265,39 +265,55 @@ function relevant(w) {
     if (e.kind === 'zone' && e.ahu) roles.push(`zone.${e.dev}.sat_calc`);
     return { id: e.id, kind: e.kind, tag: e.tag, name: e.name, building: e.building || '', equip: e, ahu: e.ahu || null, devs: e.devs || (e.dev != null ? [e.dev] : []), keys: roles };
   };
-  // 1. Alarms tied to this work order.
+  /* 12/30: what the work order is about comes from the most specific place
+     that names something, in this order: the linked equipment, the title, the
+     description and location, and only then the notes. A note that mentions
+     other units (a comparison, a recommendation) no longer brings them in, and
+     once the work order names air handlers, anything on another air handler
+     (its zones, its alarms, its deck points) is left out. */
+  const tiers = [w.apt || '', w.title || '', [w.description, w.location].filter(Boolean).join(' '), text];
+  const zr = /\bAHU[\s-]*0?(\d{1,2})[\s,]*zone[\s#-]*(\d{1,2})\b/gi;
+  const zonesIn = s => { const out = []; let zm; zr.lastIndex = 0; while ((zm = zr.exec(s))) { const e = equipAll.find(x => x.tag === `Z-${+zm[1]}-${+zm[2]}`); if (e) out.push(e); } return out; };
+  const equipTagIn = s => equipAll.filter(e => {
+    if (!e.tag || e.discovered) return false;
+    const re = /^[A-Z]{1,4}-[A-Z0-9]+(-\d+)?$/i.test(e.tag) ? tagRe(e.tag) : null;
+    return !!(re && re.test(s));
+  });
+  const ahusIn = s => plant.AHUS.filter(a => { const re = tagRe(a.tag); return re && re.test(s); });
+  // The first tier that names an air handler, zone or tagged BAS unit sets the scope.
+  let scopeAhus = [], zoneHits = [], tagHits = [];
+  for (const t of tiers) {
+    const ah = ahusIn(t), zs = zonesIn(t), eq = equipTagIn(t);
+    if (ah.length || zs.length || eq.length) { scopeAhus = ah; zoneHits = zs; tagHits = eq; break; }
+  }
+  // An air handler named through one of its zones counts as named.
+  const ahuDevs = new Set(scopeAhus.map(a => a.dev));
+  zoneHits.forEach(e => { if (e.ahu) ahuDevs.add(e.ahu); });
+  tagHits.forEach(e => { if (e.ahu) ahuDevs.add(e.ahu); });
+  const inScope = dev => !ahuDevs.size || dev == null || ahuDevs.has(dev);
+
+  // 1. Alarms tied to this work order, unless they are on another air handler.
   for (const a of linkedAlarms(w)) {
     let keys = [];
     try { keys = require('./alarmdetail').keysFor(a); } catch (e) { keys = []; }
     const m = /^ahu\.(\d+)\./.exec(a.rule || '');
-    if (m) { const h = plant.AHUS.find(x => String(x.dev) === m[1]); if (h) { add(ahuGroup(h)); continue; } }
+    if (m) { const h = plant.AHUS.find(x => String(x.dev) === m[1]); if (h) { if (inScope(h.dev)) add(ahuGroup(h)); continue; } }
     const e = equipAll.find(x => String(a.rule || '').startsWith(x.id + '.'));
-    if (e) { add(equipGroup(e)); continue; }
+    if (e) { if (inScope(e.ahu)) add(equipGroup(e)); continue; }
     const pg = Object.entries(PLANT_GROUPS).find(([, g]) => keys.length && keys.every(k => g.keys.includes(k)));
     if (keys.length) add({ id: 'alarm.' + a.id, kind: 'plant', tag: a.equipment || 'Plant', name: a.title, building: 'Central Plant', devs: pg ? pg[1].devs : [], keys });
   }
-  // 2. Air handlers by tag ("AHU-5", "AHU 5"), and "AHU-5 zone 3".
-  // The unit the work order is about (linked equipment, title, description, location) wins.
-  // Air handlers only named in notes count only when none is named there, so a note that
-  // lists other units (for a recommendation, say) does not change what the report is about.
-  const pos = (re, s) => { re.lastIndex = 0; const m = re.exec(s || ''); return m ? m.index : -1; };
-  const ahuHits = plant.AHUS.map(a => ({ a, re: tagRe(a.tag) })).filter(x => x.re)
-    .map(x => ({ a: x.a, apt: pos(x.re, w.apt) >= 0, head: pos(x.re, head), any: x.re.test(text) }))
-    .filter(x => x.any);
-  const inHead = ahuHits.filter(x => x.apt || x.head >= 0)
-    .sort((p, q) => (q.apt - p.apt) || (p.head - q.head));
-  for (const x of (inHead.length ? inHead : ahuHits)) add(ahuGroup(x.a));
-  const zr = /\bAHU[\s-]*0?(\d{1,2})[\s,]*zone[\s#-]*(\d{1,2})\b/gi; let zm;
-  while ((zm = zr.exec(text))) { const e = equipAll.find(x => x.tag === `Z-${+zm[1]}-${+zm[2]}`); if (e) add(equipGroup(e)); }
-  // 3. BAS equipment by tag, then by name in the title and description.
+  // 2. Air handlers, zones and tagged BAS units from the scope tier.
+  scopeAhus.forEach(a => add(ahuGroup(a)));
+  zoneHits.forEach(e => add(equipGroup(e)));
+  tagHits.forEach(e => add(equipGroup(e)));
+  // 3. BAS equipment by name in the title and description, on the same air handler.
   for (const e of equipAll) {
-    if (!e.tag || e.discovered) continue;
-    const re = /^[A-Z]{1,4}-[A-Z0-9]+(-\d+)?$/i.test(e.tag) ? tagRe(e.tag) : null;
-    if (re && re.test(text)) { add(equipGroup(e)); continue; }
+    if (!e.tag || e.discovered || !inScope(e.ahu)) continue;
     const nm = String(e.name || '').replace(/\(.*?\)/g, '').replace(/"/g, '').trim();
     if (nm.length >= 9 && !/^AHU-\d+ zone \d+$/i.test(nm) && head.toLowerCase().includes(nm.toLowerCase())) add(equipGroup(e));
   }
-  for (const [re, id] of EQUIP_WORDS) if (re.test(head)) { const e = equipAll.find(x => x.id === id); if (e) add(equipGroup(e)); }
+  for (const [re, id] of EQUIP_WORDS) if (re.test(head)) { const e = equipAll.find(x => x.id === id); if (e && inScope(e.ahu)) add(equipGroup(e)); }
   // 4. Central plant by word.
   for (const [id, g] of Object.entries(PLANT_GROUPS)) {
     if (!g.re.test(head) || (g.not && g.not.test(head))) continue;
@@ -305,10 +321,24 @@ function relevant(w) {
     if (e) { const eg = equipGroup(e); eg.keys = g.keys.concat(eg.keys); add(eg); }
     else add({ id: 'plant.' + id, kind: 'plant', tag: g.tag, name: g.name, building: 'Central Plant', devs: g.devs, keys: g.keys.slice() });
   }
+  // Last check: nothing on another air handler, and no deck points of one.
+  const out = groups.filter(g => inScope(g.ahu)).map(g => ahuDevs.size ? Object.assign({}, g, { keys: g.keys.filter(k => { const m = /^ahu\.(\d+)\./.exec(k); return !m || ahuDevs.has(+m[1]); }) }) : g);
   // Outside air helps read almost any HVAC trend.
-  if (groups.some(g => ['ahu', 'zone', 'fcu', 'plant', 'hwplant', 'raypak', 'dhw', 'ef'].includes(g.kind)) && !groups.some(g => g.keys.includes('oa_db')))
-    add({ id: 'plant.oa', kind: 'weather', tag: 'Weather', name: 'Outside air', building: '', devs: [], keys: ['oa_db'] });
-  return groups;
+  if (out.some(g => ['ahu', 'zone', 'fcu', 'plant', 'hwplant', 'raypak', 'dhw', 'ef'].includes(g.kind)) && !out.some(g => g.keys.includes('oa_db')))
+    out.push({ id: 'plant.oa', kind: 'weather', tag: 'Weather', name: 'Outside air', building: '', devs: [], keys: ['oa_db'] });
+  out.scope = [...ahuDevs];
+  return out;
+}
+// Is this alarm on an air handler (or a zone or unit on one) outside the work order's scope?
+function alarmOffScope(a, scope) {
+  if (!scope || !scope.length) return false;
+  const rule = String(a.rule || '');
+  let m = /^ahu\.(\d+)\./.exec(rule);
+  if (m) return !scope.includes(+m[1]);
+  const e = safeEquip().find(x => rule.startsWith(x.id + '.'));
+  if (e && e.ahu) return !scope.includes(e.ahu);
+  const h = plant.AHUS.find(x => String(x.tag).toUpperCase() === String(a.equipment || '').toUpperCase());
+  return !!(h && !scope.includes(h.dev));
 }
 
 /* ---------------- point labels ---------------- */
@@ -443,7 +473,7 @@ function alarmsIn(win, groups, w) {
   try { rows = db.prepare('SELECT id, rule, level, equipment, title, detail, started_at, cleared_at, acked_by, wo_id FROM plant_alarms WHERE (started_at<=? AND (cleared_at IS NULL OR cleared_at>=?)) OR wo_id=? ORDER BY started_at').all(win.end, win.start, w.id); } catch (e) { return []; }
   const ids = new Set(groups.map(g => g.id)), tags = new Set(groups.map(g => String(g.tag || '').toUpperCase()));
   const plantKinds = groups.some(g => g.kind === 'plant');
-  return rows.filter(a => a.wo_id === w.id || [...ids].some(id => String(a.rule || '').startsWith(id + '.')) || tags.has(String(a.equipment || '').toUpperCase()) ||
+  return rows.filter(a => !alarmOffScope(a, groups.scope)).filter(a => a.wo_id === w.id || [...ids].some(id => String(a.rule || '').startsWith(id + '.')) || tags.has(String(a.equipment || '').toUpperCase()) ||
     (plantKinds && !/^(ahu|zone|fcu|ef|ref|dev|wd)\./.test(a.rule || ''))).slice(0, 40);
 }
 
@@ -511,6 +541,7 @@ function cleanOpts(w, b) {
   })).filter(x => x.item);
   return {
     type, win: cleanWindow(w, b.window || {}), keys: [...new Set(keys)].slice(0, 30),
+    manual_keys: (Array.isArray(b.manual_keys) ? b.manual_keys : []).map(String).filter(k => keys.includes(k)).slice(0, 30),
     summary: clip(b.summary, 4000), ask: clip(b.ask, 3000),
     vendor: { name: clip(b.vendor && b.vendor.name, 120) || w.vendor_name || '', contact: clip(b.vendor && b.vendor.contact, 160), scope: clip(b.vendor && b.vendor.scope, 3000), why: clip(b.vendor && b.vendor.why, 2000), when: clip(b.vendor && b.vendor.when, 200), quote: num(b.vendor && b.vendor.quote) },
     items, why: clip(b.why, 2000),
@@ -737,7 +768,9 @@ function mount(app, auth) {
     const lr = db.prepare('SELECT opts_json FROM wo_reports WHERE wo_id=? ORDER BY id DESC LIMIT 1').get(w.id);
     if (lr) { try { last = JSON.parse(lr.opts_json); } catch (e) { last = null; } }
     // Points picked by hand last time come back with their names.
-    if (last && Array.isArray(last.keys)) for (const k of last.keys) {
+    // Only points added by hand last time come back; automatic picks are made fresh,
+    // so a report made before a fix doesn't carry another unit's points forward.
+    if (last && Array.isArray(last.manual_keys)) for (const k of last.manual_keys) {
       if (!validKey(k) || s.points.some(p => p.key === k)) continue;
       const L = pointLabel(k), st = stats(k, win);
       s.points.push({ key: k, label: L.label, units: L.units, tag: L.tag, group: 'Added by hand', n: st.n, min: r1(st.min), max: r1(st.max), avg: r1(st.avg), score: 0 });

@@ -33,8 +33,10 @@ async function worOpen(){
       vendor:Object.assign({name:WOR.vendor.name,contact:WOR.vendor.contact,scope:'',why:'',when:'',quote:''},L.vendor||{}),
       items:(L.items&&L.items.length?L.items:WOR.items).map(x=>Object.assign({},x)), why:L.why||'',
       keys:new Set(WOR.points.filter(p=>p.pick).map(p=>p.key)),
-      include_points:L.include_points!==false, include_photos:L.include_photos!==false, include_history:L.include_history!==false };
-    if(L.keys&&L.keys.length) WOR.f.keys=new Set(L.keys.filter(k=>WOR.points.some(p=>p.key===k)));
+      include_points:L.include_points!==false, include_photos:L.include_photos!==false, include_history:L.include_history!==false, manual:new Set() };
+    // Points picked automatically are picked fresh each time; ones added by hand carry over.
+    WOR.f.manual=new Set((L.manual_keys||[]).filter(k=>WOR.points.some(p=>p.key===k)));
+    if(L.keys&&L.keys.length) WOR.f.keys=new Set(L.keys.filter(k=>WOR.points.some(p=>p.key===k)).concat([...WOR.f.manual]));
     worDraw();
   }catch(e){ bg.innerHTML='<div class="sheet"><div class="sheet-bd"><div class="panel"><div class="note n-safe"><b>Could not start the report</b>'+esc(e.message)+'</div><button class="btn-2 full" style="margin-top:10px" onclick="worClose()">Close</button></div></div></div>'; }
 }
@@ -136,7 +138,7 @@ function worSearch(q){
 function worAdd(p){
   worSave();
   if(!WOR.points.some(x=>x.key===p.key)) WOR.points.push({key:p.key,label:p.label,units:p.units,tag:p.tag,group:'Added by hand',n:null});
-  WOR.f.keys.add(p.key); worDraw();
+  WOR.f.keys.add(p.key); WOR.f.manual.add(p.key); worDraw();
 }
 async function worDraft(){
   worSave();
@@ -153,7 +155,7 @@ async function worDraft(){
 }
 function worBody(){
   const f=WOR.f;
-  return { type:f.type, window:f.window, keys:[...f.keys], summary:f.summary, ask:f.ask, vendor:f.vendor, items:f.items, why:f.why,
+  return { type:f.type, window:f.window, keys:[...f.keys], manual_keys:[...f.manual].filter(k=>f.keys.has(k)), summary:f.summary, ask:f.ask, vendor:f.vendor, items:f.items, why:f.why,
     include_points:f.include_points, include_photos:f.include_photos, include_history:f.include_history };
 }
 /* signature pad */
