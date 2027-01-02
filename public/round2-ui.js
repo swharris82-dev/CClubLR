@@ -216,21 +216,19 @@ async function loadEvents(){
 }
 function drawEvents(){
   const ev=EVENTS.events, conf=ev.filter(e=>e.conflicts.length);
-  let h='<div class="panel"><div class="stats"><div class="stat"><div class="n">'+ev.length+'</div><div class="l">events, 120 days</div></div>'+
-    '<div class="stat"><div class="n" style="color:'+(conf.length?'var(--rose)':'var(--text)')+'">'+conf.length+'</div><div class="l">with conflicts</div></div>'+
-    '<div class="stat"><div class="n">'+ev.filter(e=>e.days_out<=14).length+'</div><div class="l">next 2 weeks</div></div></div>'+
-    '<div class="mid" style="margin-top:10px;font-size:13px">PM, repairs, vendor visits, and kitchen service that land on an event day in the same building get flagged here and on the work order.</div>'+
-    (canWork()?'<button class="btn full" style="margin-top:10px" onclick="eventForm()">+ Add event</button>':'')+
-    (isMgr()?'<button class="btn-2 full" style="margin-top:8px" onclick="icsForm()">'+(EVENTS.ics?'Club calendar linked · change':'Link the club events calendar')+'</button>':'')+'</div>';
+  let h='<div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">'+kpi(conf.length,'With conflicts','',conf.length?'bad':'good')+kpi(ev.filter(e=>e.days_out<=14).length,'Next 2 weeks','')+kpi(ev.length,'Next 120 days','')+'</div>'+
+    (canWork()||isMgr()?'<div class="acts" style="margin-bottom:12px">'+(canWork()?'<button class="btn" onclick="eventForm()">+ Add event</button>':'')+
+    (isMgr()?'<button class="btn-2" onclick="icsForm()">'+(EVENTS.ics?'Club calendar linked · change':'Link the club events calendar')+'</button>':'')+'</div>':'')+
+    '<div class="dim" style="font-size:13.5px;line-height:1.5;margin:0 2px 4px">PM, repairs, vendor visits, and kitchen service that land on an event day in the same building get flagged here and on the work order.</div>';
   if(!ev.length) h+='<div class="empty"><div class="big">No events on file</div>Add tournaments, weddings, and member events, or link the club calendar.</div>';
   let lastMonth='';
   ev.forEach(e=>{
-    const m=e.start_date.slice(0,7);
-    if(m!==lastMonth){ lastMonth=m; h+='<div class="bldg" style="margin:14px 0 8px">'+MON[+m.slice(5)-1]+' '+m.slice(0,4)+'</div>'; }
-    h+='<div class="woc" style="border-left-color:'+(e.conflicts.length?'var(--rose)':e.no_work?'var(--ice)':'var(--edge-lit)')+'" onclick="eventSheet('+e.id+')">'+
-      '<div class="t">'+esc(e.title)+'</div><div class="m">'+esc(evWhen(e))+(e.guests?' · '+e.guests+' guests':'')+'</div>'+
-      '<div class="r"><span class="tag">'+esc(e.kind)+'</span><span class="tag">'+esc(e.buildings||'Whole club')+'</span>'+(e.no_work?'':'<span class="tag">work OK</span>')+
-      (e.conflicts.length?'<span class="tag late">'+e.conflicts.length+' conflict'+(e.conflicts.length>1?'s':'')+'</span>':'')+(e.source==='calendar'?'<span class="tag">from calendar</span>':'')+'</div></div>';
+    const m=e.start_date.slice(0,7), n=e.conflicts.length;
+    if(m!==lastMonth){ lastMonth=m; h+='<div class="sec-h"><span>'+MON[+m.slice(5)-1]+' '+m.slice(0,4)+'</span></div>'; }
+    h+='<div class="woc rw" onclick="eventSheet('+e.id+')">'+LK.leaf(e.start_date)+
+      '<div class="x"><div class="t">'+esc(e.title)+'</div><div class="m">'+esc(evWhen(e))+(e.guests?' · '+e.guests+' guests':'')+'</div>'+
+      '<div class="r">'+(n?LK.status('late',n+' conflict'+(n>1?'s':'')):'')+'<span class="tag">'+esc(e.kind)+'</span><span class="tag">'+esc(e.buildings||'Whole club')+'</span>'+(e.no_work?'':'<span class="tag">work OK</span>')+
+      (e.source==='calendar'?'<span class="tag">from calendar</span>':'')+'</div></div></div>';
   });
   $('evPane').innerHTML=h;
 }

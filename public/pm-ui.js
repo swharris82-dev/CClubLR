@@ -18,7 +18,7 @@ try { QUEUEABLE.push(/^\/unit\/[^/]+\/runtime$/); } catch (e) {}
 window.loadPm = async function () {
   syncWorkNav();
   const pane = $('pmPane');
-  pane.innerHTML = '<div class="filters" id="pmNav">' + PMNAV.map(([k, l]) => '<div data-v="' + k + '" class="' + (PMVIEW === k ? 'on' : '') + '">' + l + '</div>').join('') + '</div><div id="pmBody"></div>';
+  pane.innerHTML = '<div class="subnav" id="pmNav">' + PMNAV.map(([k, l]) => '<div data-v="' + k + '" class="' + (PMVIEW === k ? 'on' : '') + '">' + l + '</div>').join('') + '</div><div id="pmBody"></div>';
   $('pmNav').querySelectorAll('div').forEach(d => d.onclick = () => { PMVIEW = d.dataset.v; loadPm(); });
   $('pmBody').innerHTML = '<div class="panel"><span class="spin"></span><span class="dim">Loading</span></div>';
   try {
@@ -37,16 +37,16 @@ window.drawPm = function (t) {
   const in14 = (() => { const d = new Date(t + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 14); return d.toISOString().slice(0, 10); })();
   const late = PMS.filter(p => p.next_due < t), soon = PMS.filter(p => p.next_due >= t && p.next_due <= in14), later = PMS.filter(p => p.next_due > in14);
   const rd = PMS.reduce((s, p) => s + (p.reading_count ? 1 : 0), 0);
-  let h = '<div class="panel"><div class="stats">' +
-    '<div class="stat"><div class="n">' + PMS.length + '</div><div class="l">PM tasks</div></div>' +
-    '<div class="stat"><div class="n" style="color:' + (late.length ? 'var(--rose)' : 'var(--text)') + '">' + late.length + '</div><div class="l">overdue</div></div>' +
-    '<div class="stat"><div class="n">' + soon.length + '</div><div class="l">next 14 days</div></div></div>' +
-    (canWork() ? '<div class="row" style="margin-top:12px;"><button class="btn" onclick="newPmForm()">+ PM task</button>' +
+  const wk = n => { const d = new Date(t + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const wkN = (x, y) => PMS.filter(p => p.next_due >= wk(x) && p.next_due < wk(y)).length;
+  let h = '<div class="panel"><div class="ls-hd"><div class="eyebrow">When PM comes due</div><span class="n">' + PMS.length + ' PM tasks</span></div>' +
+    LK.load([{ l: 'Overdue', n: late.length, s: 'late' }, { l: 'Next 7 days', n: wkN(0, 7), s: 'now' }, { l: 'Week 2', n: wkN(7, 14) }, { l: 'Week 3', n: wkN(14, 21) }, { l: 'Week 4', n: wkN(21, 28) }]) +
+    (canWork() ? '<div class="row" style="margin-top:18px;"><button class="btn" onclick="newPmForm()">+ PM task</button>' +
       '<button class="btn-2" onclick="starterPlan()">Load standard plan</button></div>' +
-      '<div class="dim" style="margin-top:8px;font-size:12px;">Standard plan adds the usual PM for every piece of equipment on file, with readings to log. Skips anything already scheduled. ' + rd + ' of ' + PMS.length + ' tasks take readings.</div>' : '') +
+      '<details style="margin-top:12px"><summary class="dim" style="font-size:13.5px;cursor:pointer">What the standard plan adds</summary><div class="dim" style="margin-top:6px;font-size:13.5px;line-height:1.5">Standard plan adds the usual PM for every piece of equipment on file, with readings to log. Skips anything already scheduled. ' + rd + ' of ' + PMS.length + ' tasks take readings.</div></details>' : '') +
     '<div id="pmNewBox"></div></div>';
   if (!PMS.length) h += '<div class="empty"><div class="big">No PM scheduled</div>Load the standard plan or add tasks one at a time.</div>';
-  const sec = (title, list) => list.length ? '<div class="bldg" style="margin:14px 0 8px">' + title + ' · ' + list.length + '</div>' + list.map(p => pmRow(p, t)).join('') : '';
+  const sec = (title, list) => list.length ? '<div class="sec-h' + (title === 'Overdue' ? ' late' : '') + '"><span>' + title + '</span><b data-noi18n>' + list.length + '</b></div>' + list.map(p => pmRow(p, t)).join('') : '';
   h += sec('Overdue', late) + sec('Next 14 days', soon) + sec('Later', later);
   body.innerHTML = h;
 };
@@ -66,12 +66,12 @@ function pmTags(p) {
   return tags.length ? '<div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap">' + tags.join('') + '</div>' : '';
 }
 window.pmRow = function (p, t) {
-  const d = p.next_due.split('-');
   const how = p.trigger_type === 'seasonal' && p.season ? 'every year' : p.trigger_type === 'runtime' ? 'by run hours, at most every ' + freqLabel(p.freq_days) : 'every ' + freqLabel(p.freq_days);
-  return '<div class="pm' + (p.next_due < t ? ' late' : '') + '"><div class="dd"><div class="d">' + (+d[2]) + '</div><div class="mo">' + MON[+d[1] - 1] + '</div></div>' +
-    '<div class="bd"><div class="t">' + esc(p.title) + '</div><div class="m">' + (p.apt ? esc(p.apt) + ' · ' : '') + esc(p.bldg || '') + ' · ' + esc(how) +
-    (p.last_done ? ' · last ' + esc(fmtDate(p.last_done)) : '') + '</div>' + pmTags(p) + '</div>' +
-    '<div class="go">' + (p.open_wo ? '<button class="btn" data-es="Abrir" onclick="openWo(' + p.open_wo + ')">Open</button>' : (canWork() ? '<button class="btn-2" onclick="editPm(' + p.id + ')">Edit</button>' : '')) + '</div></div>';
+  const late = p.next_due < t, n = late ? Math.round((Date.parse(t) - Date.parse(p.next_due)) / 864e5) : 0;
+  return '<div class="pm' + (late ? ' late' : '') + '">' + LK.leaf(p.next_due, late ? 'late' : '') +
+    '<div class="bd"><div class="t">' + esc(p.title) + '</div><div class="m">' + esc([p.apt, p.bldg].filter(Boolean).join(' · ')) + '</div>' +
+    '<div class="m q">' + (late ? '<span class="bad">' + n + ' day' + (n === 1 ? '' : 's') + ' overdue</span> · ' : '') + '<span>' + esc(how) + '</span>' + (p.last_done ? ' · <span>last ' + esc(fmtDate(p.last_done)) + '</span>' : '') + '</div>' + pmTags(p) + '</div>' +
+    '<div class="go">' + (p.open_wo ? '<button class="btn-2" data-es="Abrir" onclick="openWo(' + p.open_wo + ')">Open</button>' : (canWork() ? '<button class="btn-2" onclick="editPm(' + p.id + ')">Edit</button>' : '')) + '</div></div>';
 };
 
 /* ----- PM edit form: trigger, shutdown, kit ----- */
@@ -334,7 +334,7 @@ async function drawScore() {
     kpi(d.overdue_count, 'PM overdue now', d.active + ' active tasks', d.overdue_count ? 'bad' : 'good', "goPm('schedule')") +
     kpi(d.out_of_range, 'Readings out of range', d.readings + ' logged, ' + d.repairs_from_readings + ' repair' + (d.repairs_from_readings === 1 ? '' : 's') + ' opened', d.out_of_range ? '' : 'good') +
     '</div><div class="dim" style="font-size:12px;margin-top:10px">Planned work is PM as a share of all closed work. Most well-run plants aim for 60% or more. Planned hours: ' + pct(d.planned_hours_pct) + ' (' + d.planned_hours + ' of ' + Math.round((d.planned_hours + d.reactive_hours) * 10) / 10 + ' hrs).</div></div>';
-  h += '<div class="panel"><div class="eyebrow">Last six months</div><div class="legend"><span><i style="background:#2F64A8"></i>PM on time</span><span><i style="background:#B8801F"></i>Planned share</span></div>' + scoreChart(d.months) + '</div>';
+  h += '<div class="panel"><div class="eyebrow">Last six months</div><div class="legend"><span><i style="background:var(--c1)"></i>PM on time</span><span><i style="background:var(--c2)"></i>Planned share</span></div>' + scoreChart(d.months) + '</div>';
   if (d.out_recent.length) h += '<div class="panel"><div class="eyebrow">Recent readings out of range</div>' + d.out_recent.map(r =>
     '<div class="att"' + (r.repair ? ' onclick="openWo(' + r.repair + ')"' : '') + '><div style="flex:1;min-width:0"><div class="t">' + esc(r.step) + ' · ' + esc(r.value + (r.uom ? ' ' + r.uom : '')) + '</div>' +
     '<div class="m">' + esc(r.apt || '') + ' · expected ' + esc(rngText(r)) + ' · ' + esc(fmtDate(r.at)) + '</div></div>' + (r.repair ? '<span class="tag">WO #' + r.repair + '</span>' : '') + '</div>').join('') + '</div>';
@@ -352,14 +352,14 @@ function scoreChart(months) {
   const gw = iw / months.length, bw = Math.min(16, (gw - 8) / 2);
   let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="PM on time and planned share by month" style="display:block">';
   [0, 50, 100].forEach(v => { const y = pt + ih - ih * v / 100;
-    s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y + '" y2="' + y + '" stroke="#DDD5C3" stroke-width="1"' + (v ? ' stroke-dasharray="2 3"' : '') + '/>' +
-      '<text x="' + (pl - 5) + '" y="' + (y + 3) + '" text-anchor="end" font-size="10" fill="#7C8494" font-family="IBM Plex Mono,monospace">' + v + '%</text>'; });
+    s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y + '" y2="' + y + '" stroke="var(--c-grid)" stroke-width="1"' + (v ? ' stroke-dasharray="2 3"' : '') + '/>' +
+      '<text x="' + (pl - 5) + '" y="' + (y + 3) + '" text-anchor="end" font-size="12" fill="var(--dim)">' + v + '%</text>'; });
   const bar = (x, v, c) => v == null ? '' : '<rect x="' + x + '" y="' + (pt + ih - ih * v / 100) + '" width="' + bw + '" height="' + Math.max(1, ih * v / 100) + '" rx="2" fill="' + c + '"><title>' + v + '%</title></rect>';
   months.forEach((m, i) => {
     const cx = pl + gw * i + gw / 2;
-    s += bar(cx - bw - 1, m.on_time_pct, '#2F64A8') + bar(cx + 1, m.planned_pct, '#B8801F');
-    if (m.on_time_pct == null && m.planned_pct == null) s += '<text x="' + cx + '" y="' + (pt + ih - 4) + '" text-anchor="middle" font-size="9" fill="#7C8494">no PM</text>';
-    s += '<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10" fill="#7C8494" font-family="IBM Plex Mono,monospace">' + esc(m.label) + '</text>';
+    s += bar(cx - bw - 1, m.on_time_pct, 'var(--c1)') + bar(cx + 1, m.planned_pct, 'var(--c2)');
+    if (m.on_time_pct == null && m.planned_pct == null) s += '<text x="' + cx + '" y="' + (pt + ih - 4) + '" text-anchor="middle" font-size="11" fill="var(--dim)">no PM</text>';
+    s += '<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle" font-size="12" fill="var(--dim)">' + esc(m.label) + '</text>';
   });
   return s + '</svg>';
 }

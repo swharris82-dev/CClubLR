@@ -1043,23 +1043,30 @@ function drawWos(t){
     const msg={open:'Nothing open. Nice.',new:'No new requests.',mine:'Nothing assigned to you.',pm:'No PM work due.',done:'Nothing closed yet.'}[WOFILTER];
     $('woList').innerHTML='<div class="empty"><div class="big">'+esc(msg)+'</div>'+(isStaff()?'Requests you submit show up here with their status.':'Staff requests and scheduled PM show up here.')+'</div>'; return;
   }
-  $('woList').innerHTML=WOS.map((w,i)=>{
-    const late=w.due_date&&w.due_date<t&&!['done','cancelled'].includes(w.status);
-    const where=[w.building,w.location].filter(Boolean).join(' · ');
-    const who=w.source==='request'?(w.requested_by+(w.requester_dept?' ('+w.requester_dept+')':'')):'';
-    return '<div class="woc pr-'+esc(w.priority)+'" style="animation-delay:'+Math.min(i*.03,.3)+'s" onclick="openWo('+w.id+')">'+
-      '<div class="t">'+esc(w.title)+'</div>'+
+  const shut=w=>['done','cancelled'].includes(w.status), isLate=w=>w.due_date&&w.due_date<t&&!shut(w), hot=w=>!shut(w)&&(w.priority==='emergency'||isLate(w));
+  const card=(w,i)=>{
+    const late=isLate(w), where=[w.building,w.location].filter(Boolean).join(', ');
+    const who=w.source==='request'?(w.requested_by+(w.requester_dept&&w.requester_dept!==w.location?' ('+w.requester_dept+')':'')):'';
+    const f=[w.apt?'<span data-noi18n>'+LK.icon('tag')+'<b>'+esc(w.apt)+'</b></span>':'',w.asset_name?'<span data-noi18n>'+LK.icon('box')+esc(w.asset_name)+'</span>':'',
+      w.assigned_to?'<span data-noi18n>'+LK.icon('people')+esc(w.assigned_to)+'</span>':'',w.vendor_name?'<span data-noi18n>'+LK.icon('truck')+esc(w.vendor_name)+'</span>':'',
+      w.has_photo?'<span>'+LK.icon('scan')+'<span>photo</span></span>':''].join('');
+    return '<div class="woc rw'+(hot(w)?' hot':'')+'" style="animation-delay:'+Math.min(i*.03,.3)+'s" onclick="openWo('+w.id+')">'+
+      '<span class="ic-t '+(shut(w)?'ok':w.priority==='emergency'?'hot':late?'late':w.priority==='high'?'soon':'')+'">'+LK.icon(shut(w)?'check':LK.cat(w.category==='PM'||w.category==='General'?w.system_type||w.title:w.category))+'</span>'+
+      '<div class="x"><div class="t">'+esc(w.title)+'</div>'+
       '<div class="m">#'+w.id+(where?' · '+esc(where):'')+(who?' · '+esc(who):'')+' · '+esc(WOFILTER==='done'?('closed '+ago(w.completed_at)):ago(w.created_at))+'</div>'+
-      '<div class="r">'+stTag(w.status)+prTag(w.priority)+aiTag(w)+(w.source==='pm'?'<span class="tag tpm">PM</span>':'')+
-        (w.apt?'<span class="tag eq">'+esc(w.apt)+'</span>':'')+
-        (w.asset_name?'<span class="tag" style="text-transform:none;letter-spacing:.3px" data-noi18n>'+esc(w.asset_name)+'</span>':'')+
-        (late?'<span class="tag late">overdue '+esc(fmtDate(w.due_date))+'</span>':(w.due_date&&WOFILTER!=='done'?'<span class="tag">due '+esc(fmtDate(w.due_date))+'</span>':''))+
+      '<div class="r">'+prTag(w.priority)+(late?'<span class="tag late">overdue '+esc(fmtDate(w.due_date))+'</span>':'')+stTag(w.status)+aiTag(w)+(w.source==='pm'?'<span class="tag tpm">PM</span>':'')+
+        (!late&&w.due_date&&WOFILTER!=='done'?'<span class="tag">due '+esc(fmtDate(w.due_date))+'</span>':'')+
         (w.merged?'<span class="tag">'+(w.merged+1)+' in one</span>':'')+
-        (w.has_photo?'<span class="tag">photo</span>':'')+
-        (w.vendor_name?'<span class="tag" style="text-transform:none;letter-spacing:.3px">'+esc(w.vendor_name)+'</span>':'')+
-        (!['done','cancelled'].includes(w.status)?evTag(w.due_date,w.building):'')+
-        (w.assigned_to?'<span class="tag" style="text-transform:none;letter-spacing:.3px">'+esc(w.assigned_to)+'</span>':'')+
-      '</div></div>';
+        (!shut(w)?evTag(w.due_date,w.building):'')+
+      '</div>'+(f?'<div class="f">'+f+'</div>':'')+'</div></div>';
+  };
+  // What needs someone first comes first; inside each group the server's order stays.
+  const groups=WOFILTER==='open'||WOFILTER==='mine'?[['Emergency or overdue',hot,'late'],['New requests',w=>w.status==='new'],['In progress',w=>w.status==='in_progress'],['On hold',w=>w.status==='on_hold'],['Scheduled',()=>true]]
+    :WOFILTER==='pm'?[['Overdue',hot,'late'],['Coming up',()=>true]]:[['',()=>true]];
+  const left=WOS.slice(); let n=0;
+  $('woList').innerHTML=groups.map(([l,is,c])=>{
+    const g=left.filter(is); g.forEach(w=>left.splice(left.indexOf(w),1));
+    return g.length?(l?'<div class="sec-h '+(c||'')+'"><span>'+l+'</span><b data-noi18n>'+g.length+'</b></div>':'')+g.map(w=>card(w,n++)).join(''):'';
   }).join('');
 }
 
@@ -1141,17 +1148,19 @@ function drawWoSheet(scrollTo){
   if(to) h+='<div class="note n-hist" style="margin:0 0 12px"><b>Merged into #'+to.id+'</b>'+esc(to.title)+' · '+esc(to.label)+'. Its notes and photos are there. To split it back out, open #'+to.id+' and undo the merge.<div class="acts" style="margin-top:8px"><button class="btn" onclick="openWo('+to.id+')">Open #'+to.id+'</button></div></div>';
   else if(window.rpSeen) h+=rpSeen(w);
   // actions
+  const step=['new','open','in_progress','done'].indexOf(w.status==='on_hold'?'in_progress':w.status);
+  const steps=w.status==='cancelled'||to?'':'<div class="stp">'+['Received','Scheduled',w.status==='on_hold'?'On hold':'In progress','Completed'].map((l,i)=>'<div class="'+(i<step||step===3?'did':i===step?'now'+(w.status==='on_hold'?' soon':''):'')+'"><i>'+(i<step||step===3?LK.icon('okmark'):'')+'</i><span>'+l+'</span></div>').join('')+'</div>';
   if(open && canWork()){
-    h+='<div class="panel"><div class="acts">';
+    h+='<div class="panel">'+steps+'<div class="acts">';
     if(w.status==='new') h+='<button class="btn" onclick="woSet({status:\'open\',assigned_to:ME.name})">Accept</button>';
-    if(w.status!=='in_progress') h+='<button class="btn" onclick="woStart()">Start work</button>';
+    if(w.status!=='in_progress') h+='<button class="btn'+(w.status==='new'?'-2':'')+'" onclick="woStart()">Start work</button>';
     else h+='<button class="btn-2" onclick="woHold()">Put on hold</button>';
-    h+='<button class="btn btn-good" onclick="completeForm()">Complete</button></div>';
-    if(w.apt) h+='<div class="acts" style="margin-top:7px;"><button class="btn-2" onclick="woDiagnose()">Diagnose '+esc(w.apt)+'</button><button class="btn-2" onclick="woOpenUnit()">Open equipment</button></div>';
-    if(window.worBtn) h+=worBtn();
+    h+='<button class="'+(w.status==='in_progress'?'btn btn-good':'btn-2')+'" onclick="completeForm()">Complete</button></div>';
+    h+='<div class="act3">'+(w.apt?'<button class="btn-2" onclick="woDiagnose()">'+LK.icon('trend')+'<span>Diagnose</span></button><button class="btn-2" onclick="woOpenUnit()">'+LK.icon('tag')+'<span>Open equipment</span></button>':'')+
+      (window.worOpen?'<button class="btn-2" onclick="worOpen()">'+LK.icon('file')+'<span>Generate report</span></button>':'')+'</div>';
     h+='<div id="cmpBox"></div></div>';
   }else if(!open && w.resolution){
-    h+='<div class="panel"><div class="eyebrow">Resolution</div><div style="font-size:14px;white-space:pre-wrap;">'+esc(w.resolution)+'</div>'+
+    h+='<div class="panel">'+steps+'<div class="eyebrow">Resolution</div><div style="font-size:14px;white-space:pre-wrap;">'+esc(w.resolution)+'</div>'+
        '<div class="dim" style="margin-top:6px;">'+(w.hours?w.hours+' hr':'')+(w.cost_avoided?' · $'+Math.round(w.cost_avoided).toLocaleString()+' avoided':'')+(w.job_id?' · logged to '+esc(w.apt)+' history':'')+'</div>'+sigBlock(w)+
        (canWork()?'<button class="btn-2 full" style="margin-top:10px;" onclick="woSet({status:\'open\'})">Reopen</button>':'')+(window.worBtn?worBtn():'')+'</div>';
   }else if(window.worBtn&&canWork()&&!to){

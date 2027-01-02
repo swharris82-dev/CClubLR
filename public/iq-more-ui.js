@@ -448,23 +448,33 @@ window.wkGo=function(t,id){
 };
 function wkHtml(){
   if(!WK) return '<div class="eyebrow">Week of planned work</div><div class="dim"><span class="spin"></span></div>';
-  let h='<div class="eyebrow">Week of planned work</div>'+
-    '<div class="acts" style="margin:4px 0 8px"><button class="btn-2" onclick="wkShift(-7)">Last week</button><button class="btn-2" onclick="wkToday()">This week</button><button class="btn-2" onclick="wkShift(7)">Next week</button>'+
-    (isMgr()?'<button class="btn-2" onclick="wkFeed()">Add to my calendar</button>':'')+'</div><div id="wkFeedBox"></div>';
-  WK.days.forEach(d=>{
+  const day=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+  let h='<div class="wkh"><div><div class="eyebrow" style="margin:0">Week of planned work</div><div class="dim" data-noi18n>'+e2(day(WK.start))+' to '+e2(day(WK.end))+'</div></div>'+
+    '<div class="wkn"><button class="btn-2" aria-label="Last week" title="Last week" onclick="wkShift(-7)">'+LK.icon('left')+'</button><button class="btn-2" onclick="wkToday()">This week</button><button class="btn-2" aria-label="Next week" title="Next week" onclick="wkShift(7)">'+LK.icon('right')+'</button></div></div>';
+  const max=Math.max(1,...WK.days.map(d=>d.items.length));
+  h+='<div class="wks">'+WK.days.map((d,i)=>{ const bad=d.items.some(x=>x.late||x.clash);
+    return '<button class="'+(d.today?'on':'')+(d.date<WK.today?' gone':'')+'" onclick="const x=$(\'wkd'+i+'\');x&&x.scrollIntoView({behavior:\'smooth\',block:\'center\'})"><small>'+new Date(d.date+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'})+'</small><b data-noi18n>'+(+d.date.slice(8))+'</b><i class="'+(bad?'bad':'')+'" style="height:'+(d.items.length?Math.max(5,Math.round(d.items.length/max*34)):2)+'px"></i><span data-noi18n>'+(d.items.length||'')+'</span>'+(d.events.length?'<em title="Event"></em>':'')+'</button>'; }).join('')+'</div>';
+  WK.days.forEach((d,i)=>{
     const late=d.items.filter(x=>x.late).length, clash=d.items.filter(x=>x.clash).length;
-    h+='<div style="border-top:1px solid var(--edge);padding:8px 0'+(d.today?';background:var(--raised);border-radius:10px;padding-left:8px;padding-right:8px':'')+'">'+
-      '<div style="display:flex;justify-content:space-between;gap:8px"><b>'+e2(wkDay(d.date))+(d.today?' · today':'')+'</b><span class="dim" style="font-size:12px">'+
-      (d.items.length?d.items.length+' planned':'nothing planned')+(late?' · '+late+' late':'')+(clash?' · '+clash+' during an event':'')+'</span></div>';
-    d.events.forEach(ev=>h+='<div style="font-size:13px;margin-top:4px"><span class="tag">'+e2(ev.kind||'Event')+'</span> '+e2(ev.title)+(ev.start_time?' · '+e2(ev.start_time):'')+(ev.buildings?' · '+e2(ev.buildings):'')+(ev.no_work?' <span style="color:var(--rose)">no work</span>':'')+'</div>');
-    d.items.forEach(x=>h+='<div style="font-size:13px;margin-top:4px;cursor:pointer" onclick="wkGo(\''+x.type+'\','+x.id+')"><span class="tag"'+(x.late||x.clash?' style="color:var(--rose)"':'')+'>'+e2(WK_LABEL[x.type]||x.type)+'</span> '+e2(x.title)+
-      ([x.apt,x.building].filter(Boolean).length?' <span class="dim">· '+e2([x.apt,x.building].filter(Boolean).join(', '))+'</span>':'')+
-      (x.assigned_to?' <span class="dim">· '+e2(x.assigned_to)+'</span>':'')+(x.late?' <b style="color:var(--rose)">late, was due '+e2(x.date)+'</b>':'')+(x.clash?' <b style="color:var(--rose)">during an event</b>':'')+'</div>');
-    if(d.items.length&&d.windows.length) h+='<div class="dim" style="font-size:12px;margin-top:4px">'+d.windows.map(w=>e2(w.text)).join(' · ')+'</div>';
+    if(!d.items.length&&!d.events.length){ h+='<div class="wkd none" id="wkd'+i+'"><b>'+e2(wkDay(d.date))+(d.today?' · today':'')+'</b><span>nothing planned</span></div>'; return; }
+    h+='<div class="wkd'+(d.today?' on':'')+'" id="wkd'+i+'"><div class="wkt"><b>'+e2(wkDay(d.date))+(d.today?' · today':'')+'</b><span>'+d.items.length+' planned</span>'+(late?LK.status('late',late+' late'):'')+(clash?LK.status('late',clash+' during an event'):'')+'</div>';
+    d.events.forEach(ev=>h+='<div class="wke">'+LK.icon('people')+'<div><b data-noi18n>'+e2(ev.title)+'</b><span>'+e2([ev.kind||'Event',ev.start_time,ev.buildings].filter(Boolean).join(' · '))+(ev.no_work?' · <strong>no work</strong>':'')+'</span></div></div>');
+    d.items.forEach(x=>h+='<button class="wki'+(x.late||x.clash?' bad':'')+'" onclick="wkGo(\''+x.type+'\','+x.id+')">'+LK.icon({pm:'calendar',wo:'wrench',vendor:'truck',kitchen:'kitchen',lifesafety:'shield'}[x.type]||'calendar')+'<div><b>'+e2(x.title)+'</b><span>'+e2([WK_LABEL[x.type]||x.type,x.apt,x.building,x.assigned_to].filter(Boolean).join(' · '))+'</span>'+
+      (x.late?'<strong>late, was due '+e2(day(x.date))+'</strong>':'')+(x.clash?'<strong>during an event</strong>':'')+'</div></button>');
+    if(d.items.length&&d.windows.length) h+='<details class="wkw"><summary>Hours to work around</summary><div>'+d.windows.map(w=>'<span>'+e2(w.text)+'</span>').join('<br>')+'</div></details>';
     h+='</div>';
   });
-  return h;
+  if(isMgr()) h+='<button class="btn-2 full" style="margin-top:14px" onclick="wkFeed()">Add to my calendar</button>';
+  return h+'<div id="wkFeedBox" style="margin-top:12px"></div>';
 }
+(function(){ const s=document.createElement('style'); s.textContent=
+  '.wkh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 12px}.wkh .eyebrow{white-space:nowrap}.wkn{display:flex;gap:6px}.wkn button{min-height:42px;padding:0 13px;font-size:14px;white-space:nowrap}.wkn .ic{width:18px;height:18px}'+
+  '.wks{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:16px 0 8px}.wks button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:9px 2px 8px;min-height:118px;border-radius:12px;background:var(--deep);color:var(--text);border:1px solid transparent}.wks small{font-size:12.5px;font-weight:600;color:var(--dim)}.wks b{font-size:19px;line-height:1.25}.wks i{width:16px;margin-top:auto;border-radius:4px 4px 2px 2px;background:var(--ice-dim)}.wks i.bad{background:var(--late-line)}.wks span{font-size:13px;font-weight:600;min-height:18px;margin-top:3px;color:var(--mid)}.wks em{position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--brass)}'+
+  '.wks .on{background:var(--ice);color:#fff}.wks .on small,.wks .on span{color:#D5E0EF}.wks .on i:not(.bad){background:#8FB4E6}.wks .gone:not(.on){opacity:.62}'+
+  '.wkd{border-top:1px solid #E6EAF0;padding:15px 0 13px}.wkd.none{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--dim);padding:13px 0}.wkd.none b{font-weight:600}.wkt{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:5px}.wkt>b{font-size:15.5px}.wkt>span:not(.st){font-size:13.5px;color:var(--dim);margin-right:auto}.wkd.on .wkt>b{color:#2460A8}'+
+  '.wki,.wke{display:flex;gap:12px;align-items:flex-start;width:100%;padding:9px 0;text-align:left;background:none;border-radius:0;color:var(--text);font-weight:500}.wki .ic,.wke .ic{flex:none;width:20px;height:20px;margin-top:1px;color:var(--ice-dim)}.wki b,.wke b{display:block;font-size:15px;font-weight:600;line-height:1.35}.wki span,.wke span{display:block;font-size:13.5px;line-height:1.4;color:var(--dim)}.wki strong{display:block;font-size:13.5px;color:var(--late)}.wki.bad .ic{color:var(--late)}.wki:hover b{color:#2460A8}'+
+  '.wke{background:var(--brass-bg);border-radius:11px;padding:10px 12px;margin:6px 0}.wke .ic{color:var(--brass-ink)}.wke span{color:#67500F}.wke strong{color:var(--late)}'+
+  '.wkw{margin-top:5px;font-size:13.5px;color:var(--dim);line-height:1.5}.wkw summary{cursor:pointer}'; document.head.appendChild(s); })();
 async function wkLoad(){
   const p=$('wkPanel'); if(!p) return;
   try{ WK=await api('/plan-week'+(WK_START?'?start='+WK_START:'')); WK_START=WK.start; }catch(e){ p.innerHTML='<div class="eyebrow">Week of planned work</div><div class="dim">'+e2(e.message)+'</div>'; return; }

@@ -53,9 +53,10 @@ const P={
   tag:'<path d="M4 12V5a1 1 0 0 1 1-1h7l8 8-8 8z"/><circle cx="8.500" cy="8.500" r="1.500"/>',
   qr:'<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h3v3h-3zM20 14v.1M17.500 20H20v-2.500"/>',
   // actions
+  okmark:'<path d="m5.500 12.500 4.200 4.200L18.500 7.800" stroke-width="2.600"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',search:'<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>',
   scan:'<path d="M4 8V5.500A1.500 1.500 0 0 1 5.500 4H8M16 4h2.500A1.500 1.500 0 0 1 20 5.500V8M20 16v2.500a1.500 1.500 0 0 1-1.500 1.500H16M8 20H5.500A1.500 1.500 0 0 1 4 18.500V16M4 12h16"/>',
-  edit:'<path d="M4 20h4L19.500 8.500l-4-4L4 16zM13 7l4 4"/>',down:'<path d="m6 9.500 6 6 6-6"/>',right:'<path d="m9.500 6 6 6-6 6"/>',
+  edit:'<path d="M4 20h4L19.500 8.500l-4-4L4 16zM13 7l4 4"/>',down:'<path d="m6 9.500 6 6 6-6"/>',left:'<path d="m14.500 6-6 6 6 6"/>',right:'<path d="m9.500 6 6 6-6 6"/>',
   phone:'<path d="M5 4h4l1.700 4.500-2.200 1.700a12 12 0 0 0 5.300 5.300l1.700-2.200L20 15v4a1.500 1.500 0 0 1-1.600 1.500C10.500 20 4 13.500 3.500 5.600A1.500 1.500 0 0 1 5 4z"/>',
   history:'<path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500M12 8v4.300l3 1.700"/>'
 };
@@ -63,7 +64,15 @@ const icon=(n,c)=>'<svg class="ic'+(c?' '+c:'')+'" viewBox="0 0 24 24" aria-hidd
 const ST={ok:'check',soon:'clock',late:'alert',never:'none',failed:'stop',info:'info',none:'none'};
 const col=(p,a,b)=>p>=(a||90)?'ok':p>=(b||75)?'soon':'late';
 const num=p=>Math.max(0,Math.min(100,+p||0));
-window.LK={icon,has:n=>!!P[n],
+/* What kind of work or equipment something is, by its category or type words. */
+const CAT=[[/life|fire|safety/i,'shield'],[/boiler|heater|heating|steam/i,'flame'],[/tower|chill|refriger|cooler|freez|ice/i,'snow'],[/water|plumb|pool|pump/i,'drop'],[/electr|light|power/i,'bolt'],[/kitchen|hood|grease/i,'kitchen'],[/hvac|air|fan|coil|heat pump|filter/i,'fan'],[/ground|golf|course/i,'pin'],[/build|door|roof/i,'building'],[/^pm$/i,'calendar'],[/control|bas/i,'chart']];
+const cat=s=>{const m=CAT.find(x=>x[0].test(s||''));return m?m[1]:'wrench'};
+const MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+window.LK={icon,has:n=>!!P[n],cat,
+  /* A little calendar page for a date: LK.leaf('2027-01-05','late') */
+  leaf:(d,s)=>{const p=String(d||'').split('-');return '<span class="leaf'+(s?' '+s:'')+'"><small>'+(MO[+p[1]-1]||'')+'</small><b data-noi18n>'+(+p[2]||'')+'</b></span>'},
+  /* Small labelled columns: LK.load([{l:'This week',n:7,s:'late'}]) */
+  load:a=>{const m=Math.max(1,...a.map(x=>x.n));return '<div class="load">'+a.map(x=>'<div><b data-noi18n>'+x.n+'</b><i class="'+(x.s||'')+'" style="height:'+(x.n?Math.max(4,Math.round(x.n/m*58)):2)+'px"></i><span>'+x.l+'</span></div>').join('')+'</div>'},
   tile:(n,s)=>'<span class="ic-t'+(s?' '+s:'')+'">'+icon(n)+'</span>',
   status:(s,l)=>'<span class="st '+s+'">'+icon(ST[s]||'info')+'<span>'+l+'</span></span>',
   tone:col,
