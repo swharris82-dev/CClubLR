@@ -3034,6 +3034,30 @@ input[type=checkbox],input[type=radio]{box-shadow:none;accent-color:var(--ice)}
 .att .t{font-weight:600}.att .m{font-size:13px}.att .lv{width:10px;height:10px}
 .woc,.pm,.prow,.job,.tpt{border:1px solid rgba(16,34,63,.07);box-shadow:var(--e1);border-radius:14px;transition:box-shadow var(--med),transform var(--med)}
 .woc:hover,.prow:hover{box-shadow:var(--e2);transform:translateY(-1px);border-color:rgba(16,34,63,.07)}
+/* work order, event, vendor and people cards: icon, words, labels. No side stripe. */
+.woc{padding:15px 16px;margin-bottom:10px}.woc::before{display:none}
+.woc.rw{display:flex;gap:13px;align-items:flex-start}.woc .x{flex:1;min-width:0}
+.woc .t{font-weight:700;font-size:16px;line-height:1.32;padding-top:1px;overflow-wrap:anywhere}.woc .m{font-size:13.5px;line-height:1.42;color:var(--mid);margin-top:3px}
+.woc .r{gap:6px;margin-top:10px}.woc .f{display:flex;flex-wrap:wrap;gap:5px 14px;margin-top:10px;padding-top:9px;border-top:1px solid #EDF0F5;font-size:13px;line-height:1.35;color:var(--dim)}
+.woc .f span{display:inline-flex;align-items:center;gap:6px;min-width:0}.woc .f .ic{width:16px;height:16px;flex:none}.woc .f b{color:var(--ice);font-weight:600}
+.woc.hot{background:#FFF8F7;border-color:#F0CBC6}.woc.hot:hover{border-color:#F0CBC6}.woc.hot .f{border-color:#F6E1DE}
+.ic-t.hot{background:var(--late);color:#fff}
+.sec-h{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:700;color:var(--text);margin:20px 2px 10px}.sec-h:first-child{margin-top:4px}
+.sec-h b{font-size:13px;font-weight:700;min-width:24px;padding:3px 8px;text-align:center;border-radius:20px;background:var(--navy-tint);color:var(--ice)}.sec-h.late{color:var(--late)}.sec-h.late b{background:var(--late);color:#fff}
+.leaf{flex:none;display:block;width:50px;text-align:center;border-radius:11px;overflow:hidden;background:var(--deep);border:1px solid var(--edge)}
+.leaf small{display:block;font-size:12.5px;font-weight:700;line-height:18px;background:var(--ice);color:#fff}.leaf b{display:block;font-size:21px;line-height:31px;letter-spacing:-.4px;color:var(--text)}
+.leaf.late{border-color:#EFBFB9;background:#FFF1EF}.leaf.late small{background:var(--late)}.leaf.late b{color:var(--late)}.leaf.past{opacity:.55}
+.load{display:flex;gap:8px;align-items:flex-end}.load div{flex:1;min-width:0;text-align:center}.load b{display:block;font-size:15px;line-height:1;margin-bottom:5px}.load i{display:block;max-width:52px;margin:0 auto;border-radius:5px 5px 2px 2px;background:var(--ice-dim);transform-origin:50% 100%;animation:lkup2 .6s var(--ease) both}
+.load i.late{background:var(--late-line)}.load i.now{background:var(--ice)}.load span{display:block;font-size:12.5px;line-height:1.25;color:var(--dim);margin-top:6px}@keyframes lkup2{from{transform:scaleY(0)}}
+.pm{padding:13px 14px;gap:13px;align-items:flex-start;margin-bottom:10px}.pm .bd .t{font-size:15.5px;line-height:1.32;padding-top:1px}.pm .bd .m{font-size:13.5px;line-height:1.42;color:var(--mid);margin-top:3px}.pm .bd .m.q{font-size:13px;color:var(--dim);margin-top:1px}
+.pm .go{align-self:center}.pm .go button{min-height:42px;padding:0 15px}.pm.late{background:#FFF8F7;border-color:#F0CBC6}.pm .m .bad{color:var(--late);font-weight:600}
+/* where a work order stands */
+.stp{display:flex;margin:2px 0 16px}.stp div{flex:1;min-width:0;text-align:center;position:relative;font-size:12.5px;font-weight:600;line-height:1.25;color:var(--dim)}
+.stp i{display:flex;align-items:center;justify-content:center;width:24px;height:24px;margin:0 auto 6px;border-radius:50%;background:#fff;border:2px solid var(--edge-lit);position:relative;z-index:1;color:#fff}.stp .ic{width:15px;height:15px}
+.stp div+div::before{content:'';position:absolute;top:11px;left:-50%;width:100%;height:2px;background:var(--edge-lit)}
+.stp .did i{background:var(--ok-line);border-color:var(--ok-line)}.stp .did+div::before{background:var(--ok-line)}.stp .now{color:var(--text)}.stp .now i{background:var(--ice);border-color:var(--ice);box-shadow:0 0 0 4px var(--navy-tint)}.stp .now i::after{content:'';width:8px;height:8px;border-radius:50%;background:#fff}
+.stp .now.soon i{background:var(--soon-line);border-color:var(--soon-line);box-shadow:0 0 0 4px var(--soon-bg)}.stp .now.soon{color:var(--soon)}
+.act3{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin-top:9px}.act3 button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:66px;margin:0!important;padding:9px 6px;font-size:13.5px;line-height:1.2;text-align:center}.act3 .ic{width:21px;height:21px}
 .tag{border-radius:7px;padding:5px 9px;font-size:12.5px;line-height:1.1;background:var(--none-bg);color:var(--none)}
 .tag.s-new{background:var(--brass-bg);color:#67500F}.tag.s-open{background:var(--info-bg);color:var(--info)}
 .tag.s-on_hold,.tag.p-high{background:var(--soon-bg);color:var(--soon)}.tag.s-done,.tag.tpm{background:var(--ok-bg);color:var(--ok)}
@@ -3142,9 +3166,10 @@ const P={
   tag:'<path d="M4 12V5a1 1 0 0 1 1-1h7l8 8-8 8z"/><circle cx="8.500" cy="8.500" r="1.500"/>',
   qr:'<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h3v3h-3zM20 14v.1M17.500 20H20v-2.500"/>',
   // actions
+  okmark:'<path d="m5.500 12.500 4.200 4.200L18.500 7.800" stroke-width="2.600"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',search:'<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>',
   scan:'<path d="M4 8V5.500A1.500 1.500 0 0 1 5.500 4H8M16 4h2.500A1.500 1.500 0 0 1 20 5.500V8M20 16v2.500a1.500 1.500 0 0 1-1.500 1.500H16M8 20H5.500A1.500 1.500 0 0 1 4 18.500V16M4 12h16"/>',
-  edit:'<path d="M4 20h4L19.500 8.500l-4-4L4 16zM13 7l4 4"/>',down:'<path d="m6 9.500 6 6 6-6"/>',right:'<path d="m9.500 6 6 6-6 6"/>',
+  edit:'<path d="M4 20h4L19.500 8.500l-4-4L4 16zM13 7l4 4"/>',down:'<path d="m6 9.500 6 6 6-6"/>',left:'<path d="m14.500 6-6 6 6 6"/>',right:'<path d="m9.500 6 6 6-6 6"/>',
   phone:'<path d="M5 4h4l1.700 4.500-2.200 1.700a12 12 0 0 0 5.300 5.300l1.700-2.200L20 15v4a1.500 1.500 0 0 1-1.600 1.500C10.500 20 4 13.500 3.500 5.600A1.500 1.500 0 0 1 5 4z"/>',
   history:'<path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500M12 8v4.300l3 1.700"/>'
 };
@@ -3152,7 +3177,15 @@ const icon=(n,c)=>'<svg class="ic'+(c?' '+c:'')+'" viewBox="0 0 24 24" aria-hidd
 const ST={ok:'check',soon:'clock',late:'alert',never:'none',failed:'stop',info:'info',none:'none'};
 const col=(p,a,b)=>p>=(a||90)?'ok':p>=(b||75)?'soon':'late';
 const num=p=>Math.max(0,Math.min(100,+p||0));
-window.LK={icon,has:n=>!!P[n],
+/* What kind of work or equipment something is, by its category or type words. */
+const CAT=[[/life|fire|safety/i,'shield'],[/boiler|heater|heating|steam/i,'flame'],[/tower|chill|refriger|cooler|freez|ice/i,'snow'],[/water|plumb|pool|pump/i,'drop'],[/electr|light|power/i,'bolt'],[/kitchen|hood|grease/i,'kitchen'],[/hvac|air|fan|coil|heat pump|filter/i,'fan'],[/ground|golf|course/i,'pin'],[/build|door|roof/i,'building'],[/^pm$/i,'calendar'],[/control|bas/i,'chart']];
+const cat=s=>{const m=CAT.find(x=>x[0].test(s||''));return m?m[1]:'wrench'};
+const MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+window.LK={icon,has:n=>!!P[n],cat,
+  /* A little calendar page for a date: LK.leaf('2027-01-05','late') */
+  leaf:(d,s)=>{const p=String(d||'').split('-');return '<span class="leaf'+(s?' '+s:'')+'"><small>'+(MO[+p[1]-1]||'')+'</small><b data-noi18n>'+(+p[2]||'')+'</b></span>'},
+  /* Small labelled columns: LK.load([{l:'This week',n:7,s:'late'}]) */
+  load:a=>{const m=Math.max(1,...a.map(x=>x.n));return '<div class="load">'+a.map(x=>'<div><b data-noi18n>'+x.n+'</b><i class="'+(x.s||'')+'" style="height:'+(x.n?Math.max(4,Math.round(x.n/m*58)):2)+'px"></i><span>'+x.l+'</span></div>').join('')+'</div>'},
   tile:(n,s)=>'<span class="ic-t'+(s?' '+s:'')+'">'+icon(n)+'</span>',
   status:(s,l)=>'<span class="st '+s+'">'+icon(ST[s]||'info')+'<span>'+l+'</span></span>',
   tone:col,
@@ -4326,21 +4359,19 @@ async function loadEvents(){
 }
 function drawEvents(){
   const ev=EVENTS.events, conf=ev.filter(e=>e.conflicts.length);
-  let h='<div class="panel"><div class="stats"><div class="stat"><div class="n">'+ev.length+'</div><div class="l">events, 120 days</div></div>'+
-    '<div class="stat"><div class="n" style="color:'+(conf.length?'var(--rose)':'var(--text)')+'">'+conf.length+'</div><div class="l">with conflicts</div></div>'+
-    '<div class="stat"><div class="n">'+ev.filter(e=>e.days_out<=14).length+'</div><div class="l">next 2 weeks</div></div></div>'+
-    '<div class="mid" style="margin-top:10px;font-size:13px">PM, repairs, vendor visits, and kitchen service that land on an event day in the same building get flagged here and on the work order.</div>'+
-    (canWork()?'<button class="btn full" style="margin-top:10px" onclick="eventForm()">+ Add event</button>':'')+
-    (isMgr()?'<button class="btn-2 full" style="margin-top:8px" onclick="icsForm()">'+(EVENTS.ics?'Club calendar linked · change':'Link the club events calendar')+'</button>':'')+'</div>';
+  let h='<div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">'+kpi(conf.length,'With conflicts','',conf.length?'bad':'good')+kpi(ev.filter(e=>e.days_out<=14).length,'Next 2 weeks','')+kpi(ev.length,'Next 120 days','')+'</div>'+
+    (canWork()||isMgr()?'<div class="acts" style="margin-bottom:12px">'+(canWork()?'<button class="btn" onclick="eventForm()">+ Add event</button>':'')+
+    (isMgr()?'<button class="btn-2" onclick="icsForm()">'+(EVENTS.ics?'Club calendar linked · change':'Link the club events calendar')+'</button>':'')+'</div>':'')+
+    '<div class="dim" style="font-size:13.5px;line-height:1.5;margin:0 2px 4px">PM, repairs, vendor visits, and kitchen service that land on an event day in the same building get flagged here and on the work order.</div>';
   if(!ev.length) h+='<div class="empty"><div class="big">No events on file</div>Add tournaments, weddings, and member events, or link the club calendar.</div>';
   let lastMonth='';
   ev.forEach(e=>{
-    const m=e.start_date.slice(0,7);
-    if(m!==lastMonth){ lastMonth=m; h+='<div class="bldg" style="margin:14px 0 8px">'+MON[+m.slice(5)-1]+' '+m.slice(0,4)+'</div>'; }
-    h+='<div class="woc" style="border-left-color:'+(e.conflicts.length?'var(--rose)':e.no_work?'var(--ice)':'var(--edge-lit)')+'" onclick="eventSheet('+e.id+')">'+
-      '<div class="t">'+esc(e.title)+'</div><div class="m">'+esc(evWhen(e))+(e.guests?' · '+e.guests+' guests':'')+'</div>'+
-      '<div class="r"><span class="tag">'+esc(e.kind)+'</span><span class="tag">'+esc(e.buildings||'Whole club')+'</span>'+(e.no_work?'':'<span class="tag">work OK</span>')+
-      (e.conflicts.length?'<span class="tag late">'+e.conflicts.length+' conflict'+(e.conflicts.length>1?'s':'')+'</span>':'')+(e.source==='calendar'?'<span class="tag">from calendar</span>':'')+'</div></div>';
+    const m=e.start_date.slice(0,7), n=e.conflicts.length;
+    if(m!==lastMonth){ lastMonth=m; h+='<div class="sec-h"><span>'+MON[+m.slice(5)-1]+' '+m.slice(0,4)+'</span></div>'; }
+    h+='<div class="woc rw" onclick="eventSheet('+e.id+')">'+LK.leaf(e.start_date)+
+      '<div class="x"><div class="t">'+esc(e.title)+'</div><div class="m">'+esc(evWhen(e))+(e.guests?' · '+e.guests+' guests':'')+'</div>'+
+      '<div class="r">'+(n?LK.status('late',n+' conflict'+(n>1?'s':'')):'')+'<span class="tag">'+esc(e.kind)+'</span><span class="tag">'+esc(e.buildings||'Whole club')+'</span>'+(e.no_work?'':'<span class="tag">work OK</span>')+
+      (e.source==='calendar'?'<span class="tag">from calendar</span>':'')+'</div></div></div>';
   });
   $('evPane').innerHTML=h;
 }
@@ -5956,23 +5987,30 @@ function drawWos(t){
     const msg={open:'Nothing open. Nice.',new:'No new requests.',mine:'Nothing assigned to you.',pm:'No PM work due.',done:'Nothing closed yet.'}[WOFILTER];
     $('woList').innerHTML='<div class="empty"><div class="big">'+esc(msg)+'</div>'+(isStaff()?'Requests you submit show up here with their status.':'Staff requests and scheduled PM show up here.')+'</div>'; return;
   }
-  $('woList').innerHTML=WOS.map((w,i)=>{
-    const late=w.due_date&&w.due_date<t&&!['done','cancelled'].includes(w.status);
-    const where=[w.building,w.location].filter(Boolean).join(' · ');
-    const who=w.source==='request'?(w.requested_by+(w.requester_dept?' ('+w.requester_dept+')':'')):'';
-    return '<div class="woc pr-'+esc(w.priority)+'" style="animation-delay:'+Math.min(i*.03,.3)+'s" onclick="openWo('+w.id+')">'+
-      '<div class="t">'+esc(w.title)+'</div>'+
+  const shut=w=>['done','cancelled'].includes(w.status), isLate=w=>w.due_date&&w.due_date<t&&!shut(w), hot=w=>!shut(w)&&(w.priority==='emergency'||isLate(w));
+  const card=(w,i)=>{
+    const late=isLate(w), where=[w.building,w.location].filter(Boolean).join(', ');
+    const who=w.source==='request'?(w.requested_by+(w.requester_dept&&w.requester_dept!==w.location?' ('+w.requester_dept+')':'')):'';
+    const f=[w.apt?'<span data-noi18n>'+LK.icon('tag')+'<b>'+esc(w.apt)+'</b></span>':'',w.asset_name?'<span data-noi18n>'+LK.icon('box')+esc(w.asset_name)+'</span>':'',
+      w.assigned_to?'<span data-noi18n>'+LK.icon('people')+esc(w.assigned_to)+'</span>':'',w.vendor_name?'<span data-noi18n>'+LK.icon('truck')+esc(w.vendor_name)+'</span>':'',
+      w.has_photo?'<span>'+LK.icon('scan')+'<span>photo</span></span>':''].join('');
+    return '<div class="woc rw'+(hot(w)?' hot':'')+'" style="animation-delay:'+Math.min(i*.03,.3)+'s" onclick="openWo('+w.id+')">'+
+      '<span class="ic-t '+(shut(w)?'ok':w.priority==='emergency'?'hot':late?'late':w.priority==='high'?'soon':'')+'">'+LK.icon(shut(w)?'check':LK.cat(w.category==='PM'||w.category==='General'?w.system_type||w.title:w.category))+'</span>'+
+      '<div class="x"><div class="t">'+esc(w.title)+'</div>'+
       '<div class="m">#'+w.id+(where?' · '+esc(where):'')+(who?' · '+esc(who):'')+' · '+esc(WOFILTER==='done'?('closed '+ago(w.completed_at)):ago(w.created_at))+'</div>'+
-      '<div class="r">'+stTag(w.status)+prTag(w.priority)+aiTag(w)+(w.source==='pm'?'<span class="tag tpm">PM</span>':'')+
-        (w.apt?'<span class="tag eq">'+esc(w.apt)+'</span>':'')+
-        (w.asset_name?'<span class="tag" style="text-transform:none;letter-spacing:.3px" data-noi18n>'+esc(w.asset_name)+'</span>':'')+
-        (late?'<span class="tag late">overdue '+esc(fmtDate(w.due_date))+'</span>':(w.due_date&&WOFILTER!=='done'?'<span class="tag">due '+esc(fmtDate(w.due_date))+'</span>':''))+
+      '<div class="r">'+prTag(w.priority)+(late?'<span class="tag late">overdue '+esc(fmtDate(w.due_date))+'</span>':'')+stTag(w.status)+aiTag(w)+(w.source==='pm'?'<span class="tag tpm">PM</span>':'')+
+        (!late&&w.due_date&&WOFILTER!=='done'?'<span class="tag">due '+esc(fmtDate(w.due_date))+'</span>':'')+
         (w.merged?'<span class="tag">'+(w.merged+1)+' in one</span>':'')+
-        (w.has_photo?'<span class="tag">photo</span>':'')+
-        (w.vendor_name?'<span class="tag" style="text-transform:none;letter-spacing:.3px">'+esc(w.vendor_name)+'</span>':'')+
-        (!['done','cancelled'].includes(w.status)?evTag(w.due_date,w.building):'')+
-        (w.assigned_to?'<span class="tag" style="text-transform:none;letter-spacing:.3px">'+esc(w.assigned_to)+'</span>':'')+
-      '</div></div>';
+        (!shut(w)?evTag(w.due_date,w.building):'')+
+      '</div>'+(f?'<div class="f">'+f+'</div>':'')+'</div></div>';
+  };
+  // What needs someone first comes first; inside each group the server's order stays.
+  const groups=WOFILTER==='open'||WOFILTER==='mine'?[['Emergency or overdue',hot,'late'],['New requests',w=>w.status==='new'],['In progress',w=>w.status==='in_progress'],['On hold',w=>w.status==='on_hold'],['Scheduled',()=>true]]
+    :WOFILTER==='pm'?[['Overdue',hot,'late'],['Coming up',()=>true]]:[['',()=>true]];
+  const left=WOS.slice(); let n=0;
+  $('woList').innerHTML=groups.map(([l,is,c])=>{
+    const g=left.filter(is); g.forEach(w=>left.splice(left.indexOf(w),1));
+    return g.length?(l?'<div class="sec-h '+(c||'')+'"><span>'+l+'</span><b data-noi18n>'+g.length+'</b></div>':'')+g.map(w=>card(w,n++)).join(''):'';
   }).join('');
 }
 
@@ -6054,17 +6092,19 @@ function drawWoSheet(scrollTo){
   if(to) h+='<div class="note n-hist" style="margin:0 0 12px"><b>Merged into #'+to.id+'</b>'+esc(to.title)+' · '+esc(to.label)+'. Its notes and photos are there. To split it back out, open #'+to.id+' and undo the merge.<div class="acts" style="margin-top:8px"><button class="btn" onclick="openWo('+to.id+')">Open #'+to.id+'</button></div></div>';
   else if(window.rpSeen) h+=rpSeen(w);
   // actions
+  const step=['new','open','in_progress','done'].indexOf(w.status==='on_hold'?'in_progress':w.status);
+  const steps=w.status==='cancelled'||to?'':'<div class="stp">'+['Received','Scheduled',w.status==='on_hold'?'On hold':'In progress','Completed'].map((l,i)=>'<div class="'+(i<step||step===3?'did':i===step?'now'+(w.status==='on_hold'?' soon':''):'')+'"><i>'+(i<step||step===3?LK.icon('okmark'):'')+'</i><span>'+l+'</span></div>').join('')+'</div>';
   if(open && canWork()){
-    h+='<div class="panel"><div class="acts">';
+    h+='<div class="panel">'+steps+'<div class="acts">';
     if(w.status==='new') h+='<button class="btn" onclick="woSet({status:\'open\',assigned_to:ME.name})">Accept</button>';
-    if(w.status!=='in_progress') h+='<button class="btn" onclick="woStart()">Start work</button>';
+    if(w.status!=='in_progress') h+='<button class="btn'+(w.status==='new'?'-2':'')+'" onclick="woStart()">Start work</button>';
     else h+='<button class="btn-2" onclick="woHold()">Put on hold</button>';
-    h+='<button class="btn btn-good" onclick="completeForm()">Complete</button></div>';
-    if(w.apt) h+='<div class="acts" style="margin-top:7px;"><button class="btn-2" onclick="woDiagnose()">Diagnose '+esc(w.apt)+'</button><button class="btn-2" onclick="woOpenUnit()">Open equipment</button></div>';
-    if(window.worBtn) h+=worBtn();
+    h+='<button class="'+(w.status==='in_progress'?'btn btn-good':'btn-2')+'" onclick="completeForm()">Complete</button></div>';
+    h+='<div class="act3">'+(w.apt?'<button class="btn-2" onclick="woDiagnose()">'+LK.icon('trend')+'<span>Diagnose</span></button><button class="btn-2" onclick="woOpenUnit()">'+LK.icon('tag')+'<span>Open equipment</span></button>':'')+
+      (window.worOpen?'<button class="btn-2" onclick="worOpen()">'+LK.icon('file')+'<span>Generate report</span></button>':'')+'</div>';
     h+='<div id="cmpBox"></div></div>';
   }else if(!open && w.resolution){
-    h+='<div class="panel"><div class="eyebrow">Resolution</div><div style="font-size:14px;white-space:pre-wrap;">'+esc(w.resolution)+'</div>'+
+    h+='<div class="panel">'+steps+'<div class="eyebrow">Resolution</div><div style="font-size:14px;white-space:pre-wrap;">'+esc(w.resolution)+'</div>'+
        '<div class="dim" style="margin-top:6px;">'+(w.hours?w.hours+' hr':'')+(w.cost_avoided?' · $'+Math.round(w.cost_avoided).toLocaleString()+' avoided':'')+(w.job_id?' · logged to '+esc(w.apt)+' history':'')+'</div>'+sigBlock(w)+
        (canWork()?'<button class="btn-2 full" style="margin-top:10px;" onclick="woSet({status:\'open\'})">Reopen</button>':'')+(window.worBtn?worBtn():'')+'</div>';
   }else if(window.worBtn&&canWork()&&!to){
@@ -6452,7 +6492,7 @@ try { QUEUEABLE.push(/^\/unit\/[^/]+\/runtime$/); } catch (e) {}
 window.loadPm = async function () {
   syncWorkNav();
   const pane = $('pmPane');
-  pane.innerHTML = '<div class="filters" id="pmNav">' + PMNAV.map(([k, l]) => '<div data-v="' + k + '" class="' + (PMVIEW === k ? 'on' : '') + '">' + l + '</div>').join('') + '</div><div id="pmBody"></div>';
+  pane.innerHTML = '<div class="subnav" id="pmNav">' + PMNAV.map(([k, l]) => '<div data-v="' + k + '" class="' + (PMVIEW === k ? 'on' : '') + '">' + l + '</div>').join('') + '</div><div id="pmBody"></div>';
   $('pmNav').querySelectorAll('div').forEach(d => d.onclick = () => { PMVIEW = d.dataset.v; loadPm(); });
   $('pmBody').innerHTML = '<div class="panel"><span class="spin"></span><span class="dim">Loading</span></div>';
   try {
@@ -6471,16 +6511,16 @@ window.drawPm = function (t) {
   const in14 = (() => { const d = new Date(t + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 14); return d.toISOString().slice(0, 10); })();
   const late = PMS.filter(p => p.next_due < t), soon = PMS.filter(p => p.next_due >= t && p.next_due <= in14), later = PMS.filter(p => p.next_due > in14);
   const rd = PMS.reduce((s, p) => s + (p.reading_count ? 1 : 0), 0);
-  let h = '<div class="panel"><div class="stats">' +
-    '<div class="stat"><div class="n">' + PMS.length + '</div><div class="l">PM tasks</div></div>' +
-    '<div class="stat"><div class="n" style="color:' + (late.length ? 'var(--rose)' : 'var(--text)') + '">' + late.length + '</div><div class="l">overdue</div></div>' +
-    '<div class="stat"><div class="n">' + soon.length + '</div><div class="l">next 14 days</div></div></div>' +
-    (canWork() ? '<div class="row" style="margin-top:12px;"><button class="btn" onclick="newPmForm()">+ PM task</button>' +
+  const wk = n => { const d = new Date(t + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const wkN = (x, y) => PMS.filter(p => p.next_due >= wk(x) && p.next_due < wk(y)).length;
+  let h = '<div class="panel"><div class="ls-hd"><div class="eyebrow">When PM comes due</div><span class="n">' + PMS.length + ' PM tasks</span></div>' +
+    LK.load([{ l: 'Overdue', n: late.length, s: 'late' }, { l: 'Next 7 days', n: wkN(0, 7), s: 'now' }, { l: 'Week 2', n: wkN(7, 14) }, { l: 'Week 3', n: wkN(14, 21) }, { l: 'Week 4', n: wkN(21, 28) }]) +
+    (canWork() ? '<div class="row" style="margin-top:18px;"><button class="btn" onclick="newPmForm()">+ PM task</button>' +
       '<button class="btn-2" onclick="starterPlan()">Load standard plan</button></div>' +
-      '<div class="dim" style="margin-top:8px;font-size:12px;">Standard plan adds the usual PM for every piece of equipment on file, with readings to log. Skips anything already scheduled. ' + rd + ' of ' + PMS.length + ' tasks take readings.</div>' : '') +
+      '<details style="margin-top:12px"><summary class="dim" style="font-size:13.5px;cursor:pointer">What the standard plan adds</summary><div class="dim" style="margin-top:6px;font-size:13.5px;line-height:1.5">Standard plan adds the usual PM for every piece of equipment on file, with readings to log. Skips anything already scheduled. ' + rd + ' of ' + PMS.length + ' tasks take readings.</div></details>' : '') +
     '<div id="pmNewBox"></div></div>';
   if (!PMS.length) h += '<div class="empty"><div class="big">No PM scheduled</div>Load the standard plan or add tasks one at a time.</div>';
-  const sec = (title, list) => list.length ? '<div class="bldg" style="margin:14px 0 8px">' + title + ' · ' + list.length + '</div>' + list.map(p => pmRow(p, t)).join('') : '';
+  const sec = (title, list) => list.length ? '<div class="sec-h' + (title === 'Overdue' ? ' late' : '') + '"><span>' + title + '</span><b data-noi18n>' + list.length + '</b></div>' + list.map(p => pmRow(p, t)).join('') : '';
   h += sec('Overdue', late) + sec('Next 14 days', soon) + sec('Later', later);
   body.innerHTML = h;
 };
@@ -6500,12 +6540,12 @@ function pmTags(p) {
   return tags.length ? '<div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap">' + tags.join('') + '</div>' : '';
 }
 window.pmRow = function (p, t) {
-  const d = p.next_due.split('-');
   const how = p.trigger_type === 'seasonal' && p.season ? 'every year' : p.trigger_type === 'runtime' ? 'by run hours, at most every ' + freqLabel(p.freq_days) : 'every ' + freqLabel(p.freq_days);
-  return '<div class="pm' + (p.next_due < t ? ' late' : '') + '"><div class="dd"><div class="d">' + (+d[2]) + '</div><div class="mo">' + MON[+d[1] - 1] + '</div></div>' +
-    '<div class="bd"><div class="t">' + esc(p.title) + '</div><div class="m">' + (p.apt ? esc(p.apt) + ' · ' : '') + esc(p.bldg || '') + ' · ' + esc(how) +
-    (p.last_done ? ' · last ' + esc(fmtDate(p.last_done)) : '') + '</div>' + pmTags(p) + '</div>' +
-    '<div class="go">' + (p.open_wo ? '<button class="btn" data-es="Abrir" onclick="openWo(' + p.open_wo + ')">Open</button>' : (canWork() ? '<button class="btn-2" onclick="editPm(' + p.id + ')">Edit</button>' : '')) + '</div></div>';
+  const late = p.next_due < t, n = late ? Math.round((Date.parse(t) - Date.parse(p.next_due)) / 864e5) : 0;
+  return '<div class="pm' + (late ? ' late' : '') + '">' + LK.leaf(p.next_due, late ? 'late' : '') +
+    '<div class="bd"><div class="t">' + esc(p.title) + '</div><div class="m">' + esc([p.apt, p.bldg].filter(Boolean).join(' · ')) + '</div>' +
+    '<div class="m q">' + (late ? '<span class="bad">' + n + ' day' + (n === 1 ? '' : 's') + ' overdue</span> · ' : '') + '<span>' + esc(how) + '</span>' + (p.last_done ? ' · <span>last ' + esc(fmtDate(p.last_done)) + '</span>' : '') + '</div>' + pmTags(p) + '</div>' +
+    '<div class="go">' + (p.open_wo ? '<button class="btn-2" data-es="Abrir" onclick="openWo(' + p.open_wo + ')">Open</button>' : (canWork() ? '<button class="btn-2" onclick="editPm(' + p.id + ')">Edit</button>' : '')) + '</div></div>';
 };
 
 /* ----- PM edit form: trigger, shutdown, kit ----- */
@@ -6768,7 +6808,7 @@ async function drawScore() {
     kpi(d.overdue_count, 'PM overdue now', d.active + ' active tasks', d.overdue_count ? 'bad' : 'good', "goPm('schedule')") +
     kpi(d.out_of_range, 'Readings out of range', d.readings + ' logged, ' + d.repairs_from_readings + ' repair' + (d.repairs_from_readings === 1 ? '' : 's') + ' opened', d.out_of_range ? '' : 'good') +
     '</div><div class="dim" style="font-size:12px;margin-top:10px">Planned work is PM as a share of all closed work. Most well-run plants aim for 60% or more. Planned hours: ' + pct(d.planned_hours_pct) + ' (' + d.planned_hours + ' of ' + Math.round((d.planned_hours + d.reactive_hours) * 10) / 10 + ' hrs).</div></div>';
-  h += '<div class="panel"><div class="eyebrow">Last six months</div><div class="legend"><span><i style="background:#2F64A8"></i>PM on time</span><span><i style="background:#B8801F"></i>Planned share</span></div>' + scoreChart(d.months) + '</div>';
+  h += '<div class="panel"><div class="eyebrow">Last six months</div><div class="legend"><span><i style="background:var(--c1)"></i>PM on time</span><span><i style="background:var(--c2)"></i>Planned share</span></div>' + scoreChart(d.months) + '</div>';
   if (d.out_recent.length) h += '<div class="panel"><div class="eyebrow">Recent readings out of range</div>' + d.out_recent.map(r =>
     '<div class="att"' + (r.repair ? ' onclick="openWo(' + r.repair + ')"' : '') + '><div style="flex:1;min-width:0"><div class="t">' + esc(r.step) + ' · ' + esc(r.value + (r.uom ? ' ' + r.uom : '')) + '</div>' +
     '<div class="m">' + esc(r.apt || '') + ' · expected ' + esc(rngText(r)) + ' · ' + esc(fmtDate(r.at)) + '</div></div>' + (r.repair ? '<span class="tag">WO #' + r.repair + '</span>' : '') + '</div>').join('') + '</div>';
@@ -6786,14 +6826,14 @@ function scoreChart(months) {
   const gw = iw / months.length, bw = Math.min(16, (gw - 8) / 2);
   let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="PM on time and planned share by month" style="display:block">';
   [0, 50, 100].forEach(v => { const y = pt + ih - ih * v / 100;
-    s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y + '" y2="' + y + '" stroke="#DDD5C3" stroke-width="1"' + (v ? ' stroke-dasharray="2 3"' : '') + '/>' +
-      '<text x="' + (pl - 5) + '" y="' + (y + 3) + '" text-anchor="end" font-size="10" fill="#7C8494" font-family="IBM Plex Mono,monospace">' + v + '%</text>'; });
+    s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y + '" y2="' + y + '" stroke="var(--c-grid)" stroke-width="1"' + (v ? ' stroke-dasharray="2 3"' : '') + '/>' +
+      '<text x="' + (pl - 5) + '" y="' + (y + 3) + '" text-anchor="end" font-size="12" fill="var(--dim)">' + v + '%</text>'; });
   const bar = (x, v, c) => v == null ? '' : '<rect x="' + x + '" y="' + (pt + ih - ih * v / 100) + '" width="' + bw + '" height="' + Math.max(1, ih * v / 100) + '" rx="2" fill="' + c + '"><title>' + v + '%</title></rect>';
   months.forEach((m, i) => {
     const cx = pl + gw * i + gw / 2;
-    s += bar(cx - bw - 1, m.on_time_pct, '#2F64A8') + bar(cx + 1, m.planned_pct, '#B8801F');
-    if (m.on_time_pct == null && m.planned_pct == null) s += '<text x="' + cx + '" y="' + (pt + ih - 4) + '" text-anchor="middle" font-size="9" fill="#7C8494">no PM</text>';
-    s += '<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10" fill="#7C8494" font-family="IBM Plex Mono,monospace">' + esc(m.label) + '</text>';
+    s += bar(cx - bw - 1, m.on_time_pct, 'var(--c1)') + bar(cx + 1, m.planned_pct, 'var(--c2)');
+    if (m.on_time_pct == null && m.planned_pct == null) s += '<text x="' + cx + '" y="' + (pt + ih - 4) + '" text-anchor="middle" font-size="11" fill="var(--dim)">no PM</text>';
+    s += '<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle" font-size="12" fill="var(--dim)">' + esc(m.label) + '</text>';
   });
   return s + '</svg>';
 }
@@ -16288,23 +16328,33 @@ window.wkGo=function(t,id){
 };
 function wkHtml(){
   if(!WK) return '<div class="eyebrow">Week of planned work</div><div class="dim"><span class="spin"></span></div>';
-  let h='<div class="eyebrow">Week of planned work</div>'+
-    '<div class="acts" style="margin:4px 0 8px"><button class="btn-2" onclick="wkShift(-7)">Last week</button><button class="btn-2" onclick="wkToday()">This week</button><button class="btn-2" onclick="wkShift(7)">Next week</button>'+
-    (isMgr()?'<button class="btn-2" onclick="wkFeed()">Add to my calendar</button>':'')+'</div><div id="wkFeedBox"></div>';
-  WK.days.forEach(d=>{
+  const day=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+  let h='<div class="wkh"><div><div class="eyebrow" style="margin:0">Week of planned work</div><div class="dim" data-noi18n>'+e2(day(WK.start))+' to '+e2(day(WK.end))+'</div></div>'+
+    '<div class="wkn"><button class="btn-2" aria-label="Last week" title="Last week" onclick="wkShift(-7)">'+LK.icon('left')+'</button><button class="btn-2" onclick="wkToday()">This week</button><button class="btn-2" aria-label="Next week" title="Next week" onclick="wkShift(7)">'+LK.icon('right')+'</button></div></div>';
+  const max=Math.max(1,...WK.days.map(d=>d.items.length));
+  h+='<div class="wks">'+WK.days.map((d,i)=>{ const bad=d.items.some(x=>x.late||x.clash);
+    return '<button class="'+(d.today?'on':'')+(d.date<WK.today?' gone':'')+'" onclick="const x=$(\'wkd'+i+'\');x&&x.scrollIntoView({behavior:\'smooth\',block:\'center\'})"><small>'+new Date(d.date+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'})+'</small><b data-noi18n>'+(+d.date.slice(8))+'</b><i class="'+(bad?'bad':'')+'" style="height:'+(d.items.length?Math.max(5,Math.round(d.items.length/max*34)):2)+'px"></i><span data-noi18n>'+(d.items.length||'')+'</span>'+(d.events.length?'<em title="Event"></em>':'')+'</button>'; }).join('')+'</div>';
+  WK.days.forEach((d,i)=>{
     const late=d.items.filter(x=>x.late).length, clash=d.items.filter(x=>x.clash).length;
-    h+='<div style="border-top:1px solid var(--edge);padding:8px 0'+(d.today?';background:var(--raised);border-radius:10px;padding-left:8px;padding-right:8px':'')+'">'+
-      '<div style="display:flex;justify-content:space-between;gap:8px"><b>'+e2(wkDay(d.date))+(d.today?' · today':'')+'</b><span class="dim" style="font-size:12px">'+
-      (d.items.length?d.items.length+' planned':'nothing planned')+(late?' · '+late+' late':'')+(clash?' · '+clash+' during an event':'')+'</span></div>';
-    d.events.forEach(ev=>h+='<div style="font-size:13px;margin-top:4px"><span class="tag">'+e2(ev.kind||'Event')+'</span> '+e2(ev.title)+(ev.start_time?' · '+e2(ev.start_time):'')+(ev.buildings?' · '+e2(ev.buildings):'')+(ev.no_work?' <span style="color:var(--rose)">no work</span>':'')+'</div>');
-    d.items.forEach(x=>h+='<div style="font-size:13px;margin-top:4px;cursor:pointer" onclick="wkGo(\''+x.type+'\','+x.id+')"><span class="tag"'+(x.late||x.clash?' style="color:var(--rose)"':'')+'>'+e2(WK_LABEL[x.type]||x.type)+'</span> '+e2(x.title)+
-      ([x.apt,x.building].filter(Boolean).length?' <span class="dim">· '+e2([x.apt,x.building].filter(Boolean).join(', '))+'</span>':'')+
-      (x.assigned_to?' <span class="dim">· '+e2(x.assigned_to)+'</span>':'')+(x.late?' <b style="color:var(--rose)">late, was due '+e2(x.date)+'</b>':'')+(x.clash?' <b style="color:var(--rose)">during an event</b>':'')+'</div>');
-    if(d.items.length&&d.windows.length) h+='<div class="dim" style="font-size:12px;margin-top:4px">'+d.windows.map(w=>e2(w.text)).join(' · ')+'</div>';
+    if(!d.items.length&&!d.events.length){ h+='<div class="wkd none" id="wkd'+i+'"><b>'+e2(wkDay(d.date))+(d.today?' · today':'')+'</b><span>nothing planned</span></div>'; return; }
+    h+='<div class="wkd'+(d.today?' on':'')+'" id="wkd'+i+'"><div class="wkt"><b>'+e2(wkDay(d.date))+(d.today?' · today':'')+'</b><span>'+d.items.length+' planned</span>'+(late?LK.status('late',late+' late'):'')+(clash?LK.status('late',clash+' during an event'):'')+'</div>';
+    d.events.forEach(ev=>h+='<div class="wke">'+LK.icon('people')+'<div><b data-noi18n>'+e2(ev.title)+'</b><span>'+e2([ev.kind||'Event',ev.start_time,ev.buildings].filter(Boolean).join(' · '))+(ev.no_work?' · <strong>no work</strong>':'')+'</span></div></div>');
+    d.items.forEach(x=>h+='<button class="wki'+(x.late||x.clash?' bad':'')+'" onclick="wkGo(\''+x.type+'\','+x.id+')">'+LK.icon({pm:'calendar',wo:'wrench',vendor:'truck',kitchen:'kitchen',lifesafety:'shield'}[x.type]||'calendar')+'<div><b>'+e2(x.title)+'</b><span>'+e2([WK_LABEL[x.type]||x.type,x.apt,x.building,x.assigned_to].filter(Boolean).join(' · '))+'</span>'+
+      (x.late?'<strong>late, was due '+e2(day(x.date))+'</strong>':'')+(x.clash?'<strong>during an event</strong>':'')+'</div></button>');
+    if(d.items.length&&d.windows.length) h+='<details class="wkw"><summary>Hours to work around</summary><div>'+d.windows.map(w=>'<span>'+e2(w.text)+'</span>').join('<br>')+'</div></details>';
     h+='</div>';
   });
-  return h;
+  if(isMgr()) h+='<button class="btn-2 full" style="margin-top:14px" onclick="wkFeed()">Add to my calendar</button>';
+  return h+'<div id="wkFeedBox" style="margin-top:12px"></div>';
 }
+(function(){ const s=document.createElement('style'); s.textContent=
+  '.wkh{display:flex;justify-content:space-between;align-items:center;gap:12px}.wkn{display:flex;gap:6px}.wkn button{min-height:42px;padding:0 13px;font-size:14px;white-space:nowrap}.wkn .ic{width:18px;height:18px}'+
+  '.wks{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:16px 0 8px}.wks button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:9px 2px 8px;min-height:118px;border-radius:12px;background:var(--deep);color:var(--text);border:1px solid transparent}.wks small{font-size:12.5px;font-weight:600;color:var(--dim)}.wks b{font-size:19px;line-height:1.25}.wks i{width:16px;margin-top:auto;border-radius:4px 4px 2px 2px;background:var(--ice-dim)}.wks i.bad{background:var(--late-line)}.wks span{font-size:13px;font-weight:600;min-height:18px;margin-top:3px;color:var(--mid)}.wks em{position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--brass)}'+
+  '.wks .on{background:var(--ice);color:#fff}.wks .on small,.wks .on span{color:#D5E0EF}.wks .on i:not(.bad){background:#8FB4E6}.wks .gone:not(.on){opacity:.62}'+
+  '.wkd{border-top:1px solid #E6EAF0;padding:15px 0 13px}.wkd.none{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--dim);padding:13px 0}.wkd.none b{font-weight:600}.wkt{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:5px}.wkt>b{font-size:15.5px}.wkt>span:not(.st){font-size:13.5px;color:var(--dim);margin-right:auto}.wkd.on .wkt>b{color:#2460A8}'+
+  '.wki,.wke{display:flex;gap:12px;align-items:flex-start;width:100%;padding:9px 0;text-align:left;background:none;border-radius:0;color:var(--text);font-weight:500}.wki .ic,.wke .ic{flex:none;width:20px;height:20px;margin-top:1px;color:var(--ice-dim)}.wki b,.wke b{display:block;font-size:15px;font-weight:600;line-height:1.35}.wki span,.wke span{display:block;font-size:13.5px;line-height:1.4;color:var(--dim)}.wki strong{display:block;font-size:13.5px;color:var(--late)}.wki.bad .ic{color:var(--late)}.wki:hover b{color:#2460A8}'+
+  '.wke{background:var(--brass-bg);border-radius:11px;padding:10px 12px;margin:6px 0}.wke .ic{color:var(--brass-ink)}.wke span{color:#67500F}.wke strong{color:var(--late)}'+
+  '.wkw{margin-top:5px;font-size:13.5px;color:var(--dim);line-height:1.5}.wkw summary{cursor:pointer}'; document.head.appendChild(s); })();
 async function wkLoad(){
   const p=$('wkPanel'); if(!p) return;
   try{ WK=await api('/plan-week'+(WK_START?'?start='+WK_START:'')); WK_START=WK.start; }catch(e){ p.innerHTML='<div class="eyebrow">Week of planned work</div><div class="dim">'+e2(e.message)+'</div>'; return; }
