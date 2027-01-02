@@ -51,6 +51,14 @@ try:
 except Exception:
     pass
 
+# Schedule hours (1/2027). Without this file everything else still works and the
+# app says schedules can't be changed from here.
+sys.path.insert(0, HERE)  # started with -I, which leaves this folder out
+try:
+    import ciq_bas_schedules as sched  # noqa: E402
+except Exception:  # noqa: BLE001
+    sched = None
+
 # Windows: when a request goes to a host that isn't running BACnet, it answers
 # "port unreachable" and Windows then reports WSAECONNRESET on the UDP socket.
 # After that, replies stop arriving (the 11/27 sweep found 0 devices this way).
@@ -81,7 +89,7 @@ if os.name == "nt":
     except Exception:  # noqa: BLE001
         pass
 
-VERSION = "ctl-2026-12-27"
+VERSION = "ctl-2027-01-02"
 LOG = os.path.join(HERE, "bas_control.log")
 DEFAULTS = {
     "server_url": "",
@@ -106,6 +114,10 @@ DEFAULTS = {
     # Every other point the app opens for changes (pt.* commands).
     "allow_points": True,
     "never_devices": [0, 5001, 505002, 202001],
+    # Weekly hours: only on these controllers, and only after schedule editing is
+    # turned on in the app. Set allow_schedules to false to refuse them here.
+    "allow_schedules": True,
+    "schedule_devices": [101, 201],
     "addresses": {"120": "192.168.1.198"},
     "poll_sec": 10,
     "read_every_sec": 60,
@@ -114,6 +126,8 @@ DEFAULTS = {
 }
 LONG = {"AI": "analog-input", "AO": "analog-output", "AV": "analog-value", "BI": "binary-input",
         "BO": "binary-output", "BV": "binary-value", "MSV": "multi-state-value", "MSO": "multi-state-output"}
+
+SHORT = {v: k for k, v in LONG.items()}
 
 log = logging.getLogger("bas_control")
 
@@ -315,6 +329,32 @@ class Controller:
         return True, f"{what[0].upper() + what[1:]}. BAS now reads {txt}.", rb
 
 
+    async def schedule(self, j):
+        """One weekly hours change from the app. -> (ok, message, week now)."""
+        dev, inst = int(j["device"]), int(j["instance"])
+        if sched is None:
+            return False, "ciq_bas_schedules.py is missing on the HVAC PC.", None
+        if not self.cfg["allow_writes"] or not self.cfg.get("allow_schedules", False):
+            return False, "Schedule changes are turned off on the HVAC PC.", None
+        if dev not in [int(x) for x in self.cfg.get("schedule_devices", [])]:
+            return False, f"Controller {dev} is not in schedule_devices on the HVAC PC.", None
+        if not all(isinstance(j.get(k), list) and len(j[k]) == 7 for k in ("week", "expect")):
+            return False, "The change did not come with a full week. Nothing was written.", None
+        ok, msg, week = await sched.change(self.app, self.addr(dev), ObjectIdentifier(f"schedule,{inst}"), dev, inst, j["week"], j["expect"], self.cfg["read_timeout"])
+        log.info("Schedule %s on %s, edit %s: %s", inst, dev, j["id"], msg)
+        return ok, msg, week
+
+    async def read_schedules(self):
+        """Every schedule on the schedule controllers, sent to the app in the background."""
+        found, rd = [], sched.Reader(self.app, self.cfg["read_timeout"])
+        for dev in self.cfg.get("schedule_devices", []):
+            try:
+                found += await sched.read_device(rd, lambda o: f"{SHORT.get(str(o[0]), str(o[0]))} {int(o[1])}", lambda v: num(v), int(dev), self.addr(int(dev)))
+            except Exception as e:  # noqa: BLE001
+                log.info("Schedules on %s: %s", dev, e)
+        if found:
+            log.info("Read %d schedules: %s", len(found), await asyncio.to_thread(sched.send, self.cfg, found))
+
     async def priority(self, dev, obj):
         """Highest priority slot in use on an output, and its value."""
         pa, err = await guarded(self.app.read_property(self.addr(dev), oid_of(obj), "priority-array"), self.cfg["read_timeout"])
@@ -345,9 +385,13 @@ async def main():
     ctl = Controller(cfg)
     await asyncio.sleep(1)
     results, values, reads, prios, last_read = [], {}, [], [], 0
+    sch_results, sch_task = [], None
     while True:
         try:
-            body = {"allow_writes": bool(cfg["allow_writes"]), "version": VERSION, "results": results}
+            body = {"allow_writes": bool(cfg["allow_writes"]), "version": VERSION, "results": results,
+                    "schedules": bool(mode == "run" and sched is not None and cfg.get("allow_schedules", False))}
+            if sch_results:
+                body["schedule_results"] = sch_results
             if values:
                 body["values"] = values
             if reads:
@@ -355,7 +399,7 @@ async def main():
             if prios:
                 body["priorities"] = prios
             resp = await asyncio.to_thread(call, cfg, body)
-            results, values, reads, prios = [], {}, [], []
+            results, values, reads, prios, sch_results = [], {}, [], [], []
             limits = resp.get("limits", {})
             if mode == "test":
                 print(f"Server answered. Remote control in the app is {'ON' if resp.get('enabled') else 'OFF'}.")
@@ -367,6 +411,8 @@ async def main():
                         values[w["key"]] = {"value": v, "text": txt}
                 if values:
                     await asyncio.to_thread(call, cfg, {"allow_writes": bool(cfg["allow_writes"]), "version": VERSION, "values": values})
+                for d in cfg.get("schedule_devices", []):
+                    print(f"  schedules on {d}: " + ("ciq_bas_schedules.py is missing" if sched is None else "address known" if cfg["addresses"].get(str(d)) else "address not known, run the BAS scanner once"))
                 print("\nTest only: nothing was written.")
                 return
             for c in resp.get("commands", []):
@@ -377,8 +423,16 @@ async def main():
                 results.append({"id": c["id"], "ok": ok, "message": msg, "readback": rb})
                 if ok:
                     values[c["key"]] = {"value": rb, "text": None}
-            if results:
+            for j in resp.get("schedule_jobs", []):
+                try:
+                    ok, msg, week = await ctl.schedule(j)
+                except Exception as e:  # noqa: BLE001
+                    ok, msg, week = False, f"CHECK THIS SCHEDULE IN COMPASS. Error on the HVAC PC: {e}"[:280], None
+                sch_results.append({"id": j["id"], "ok": ok, "message": msg, "week": week})
+            if results or sch_results:
                 continue  # report right away
+            if resp.get("read_schedules") and sched is not None and (sch_task is None or sch_task.done()):
+                sch_task = asyncio.create_task(ctl.read_schedules())
             if time.time() - last_read > cfg["read_every_sec"]:
                 last_read = time.time()
                 for w in resp.get("watch", []):

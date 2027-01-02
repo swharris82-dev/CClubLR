@@ -465,7 +465,8 @@ function mount(app, auth, keyOk) {
     let inspect = [];
     if (pointCapable() && Date.now() - lastInspect > 55000) { lastInspect = Date.now(); inspect = require('./points').nextInspect(6); }
     const watch = CATALOG.map(c => Object.assign({ key: c.key }, mapped(c))).filter(m => m.object);
-    res.json({ enabled: getS('enabled') === '1', commands: cmds.map(c => Object.assign({}, c, { key: wireKey(c) })), watch, follow, inspect,
+    const sched = require('./schededit').gateway(b, require('./setpoints').saveWeek);
+    res.json({ ...sched, enabled: getS('enabled') === '1', commands: cmds.map(c => Object.assign({}, c, { key: wireKey(c) })), watch, follow, inspect,
       limits: Object.assign(Object.fromEntries(CATALOG.filter(c => c.kind !== 'bin').map(c => [c.key, [c.min, c.max]])),
         Object.fromEntries(cmds.filter(c => String(c.key).startsWith('zsp.')).map(c => [c.key, [ZONE_MIN, ZONE_MAX]])),
         Object.fromEntries(cmds.filter(c => String(c.key).startsWith('ahu.')).map(c => [c.key, AHU_LIMITS[String(c.key).split('.')[2]]]).filter(x => x[1])),
@@ -484,4 +485,4 @@ function gatewayStatus() {
   return { enabled: getS('enabled') === '1', last_poll: gw, online: age != null && age < 3, writes_allowed: getS('gw_allow') === '1', version: ver,
     point_capable: pointCapable(), ahu_capable: /^ctl-2026-12-0[3-9]|^ctl-2026-12-[1-3]\d|^ctl-202[7-9]/.test(ver), recent };
 }
-module.exports = { newGroup, cancelUnit, request, ctlFor, currentOf, aliases, mapped, runHolds, mount, CATALOG, zoneControls, ahuControls, AHU_CTL, zoneDampers, gatewayStatus };
+module.exports = { getS, setS, newGroup, cancelUnit, request, ctlFor, currentOf, aliases, mapped, runHolds, mount, CATALOG, zoneControls, ahuControls, AHU_CTL, zoneDampers, gatewayStatus };
