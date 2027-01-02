@@ -350,10 +350,10 @@ function fit(pts,yaw,pitch,pad){
     const s=Math.max((d-a)/(W-pad.l-pad.r),(e-b)/(H-pad.t-pad.b)); const ppm=H/(2*Math.tan(E.cam.fov*D2R/2)*c.dist), mx=((a+d)/2-(pad.l+(W-pad.l-pad.r)/2))/ppm, my=((b+e)/2-(pad.t+(H-pad.t-pad.b)/2))/ppm/Math.max(.35,Math.sin(pitch)); c.x+=mx*Math.cos(yaw)-my*Math.sin(yaw); c.y+=-mx*Math.sin(yaw)-my*Math.cos(yaw); c.dist=clamp(c.dist*s,40,4200); }
   return c;
 }
-const BOX=[[-58,-205,0],[-58,36,0],[74,36,0],[74,-20,0],[30,-212,0],[36,0,16],[160,-180,0],[92,-242,0],[8,-200,10]];
+const BOX=[[-58,-205,0],[-58,36,0],[74,36,0],[74,-20,0],[30,-212,0],[36,0,16],[168,-180,0],[92,-250,0],[136,-240,0],[8,-200,10]];
 function campusPts(){ return BOX.concat(M.P.filter(o=>(o.moved||M.edit)&&!/rest/.test(o.s||'')&&Math.abs(o.x)<330&&Math.abs(o.y)<330).map(o=>[o.x,o.y,o.z])); }
 function slabPts(){ const o=[]; for(let i=0;i<G.slab.length;i+=6) o.push([G.slab[i],G.slab[i+1],0]); return o; }
-function home(mode,pitch,yaw){ return mode==='all'?fit(slabPts(),yaw==null?-.3:yaw,pitch||.86,{t:26,r:10,b:26,l:10}):fit(campusPts(),yaw==null?M.yaw0:yaw,pitch||M.pitch0,{t:M.cw<560?84:66,r:M.cw<560?16:70,b:M.cw<560?54:50,l:16}); }
+function home(mode,pitch,yaw){ return mode==='all'?fit(slabPts(),yaw==null?-.3:yaw,pitch||.86,{t:26,r:10,b:26,l:10}):fit(campusPts(),yaw==null?M.yaw0:yaw,pitch||M.pitch0,{t:M.cw<560?84:66,r:M.cw<560?16:78,b:M.cw<560?54:50,l:16}); }
 function go(to,ms,done){ const f=Object.assign({},M.cam); if(to.yaw!==undefined) to.yaw=angTo(f.yaw,to.yaw); M.tw={f,to,t0:performance.now(),ms:REDUCED?1:ms||900,done}; M.spin=false; kick(); }
 function step(now){ const w=M.tw; if(!w) return; const t=ease((now-w.t0)/w.ms), c=M.cam; ['x','y','yaw','pitch'].forEach(k=>{ if(w.to[k]!==undefined) c[k]=lerp(w.f[k],w.to[k],t); }); if(w.to.dist) c.dist=Math.exp(lerp(Math.log(w.f.dist),Math.log(w.to.dist),t)); if(now-w.t0>=w.ms){ M.tw=null; if(w.done) w.done(); } }
 function limit(){ const c=M.cam,S=E?E.SB:bounds(G.slab); c.x=clamp(c.x,S.x0,S.x1); c.y=clamp(c.y,S.y0,S.y1); c.dist=clamp(c.dist,45,M.maxD||3600); c.pitch=clamp(c.pitch,.22,TOP); }
