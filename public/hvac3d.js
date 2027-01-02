@@ -578,7 +578,7 @@ function pipeRun(parent,pts,r,svc,o){
   const arrow=nofit(add(parent,new THREE.Mesh(new THREE.TubeGeometry(cur,seg,r*.78,12,false),arrowM))); arrow.renderOrder=2;
   if(!o.noFlange) [0,1].forEach(u=>{ const f=grp(parent); f.position.copy(cur.getPointAt(u)); orientX(f,cur.getTangentAt(u)); add(f,cyl(r*1.5,r*1.5,r*.3,MT.steel,'x',20)); for(let k=0;k<6;k++){ const a=k*Math.PI/3; add(f,cyl(r*.12,r*.12,r*.5,MT.dark,'x',6),0,Math.cos(a)*r*1.25,Math.sin(a)*r*1.25); } });
   // bands every so often, like the couplings on real pipe
-  const nb=Math.floor(len/1.6); for(let i=1;i<=nb;i++){ const u=i/(nb+1), f=grp(parent); f.position.copy(cur.getPointAt(u)); orientX(f,cur.getTangentAt(u)); add(f,cyl(r*1.1,r*1.1,r*.34,MT.galvDark,'x',18,true)); }
+  const nb=Math.floor(len/1.6); for(let i=1;i<=nb;i++){ const u=i/(nb+1), f=grp(parent); f.position.copy(cur.getPointAt(u)); orientX(f,cur.getTangentAt(u)); add(f,cyl(r*1.1,r*1.1,r*.34,MT.galvDark,'x',18,true)).userData.noshade=true; }
   // hangers on long overhead runs
   if(o.hang){ for(let u=.12;u<.95;u+=Math.max(.08,2.2/len)){ const pt=cur.getPointAt(u), tn=cur.getTangentAt(u); if(Math.abs(tn.y)>.3) continue;
     const h=o.hang-pt.y; if(h<.2) continue; add(parent,cyl(.012,.012,h,MT.steel,'y',6),pt.x,pt.y+h/2,pt.z); const cl=add(parent,tor(r*1.12,.018,MT.steel)); cl.position.copy(pt); cl.lookAt(pt.clone().add(tn)); } }
@@ -1028,7 +1028,7 @@ function mountAhu(host,id,big){
 function mountEq(host,id,big){
   const get=S.eq(id), s0=get(); if(!s0) return null;
   const k=s0.e.kind;
-  const v=new View(host,{key:'eq.'+id+(big?'.b':''),big,state:get,az:k==='ef'?-.55:-.62,el:k==='ef'?.3:.4,fov:big?32:28,margin:big?1.0:.97});
+  const v=new View(host,{key:'eq.'+id+(big?'.b':''),big,state:get,az:k==='ef'?-.55:-.62,el:k==='ef'?.3:.4,fov:big?32:28,margin:big?1.0:.985});
   const B={fcu:buildFcu,ef:buildEf,zone:buildZone,raypak:buildRaypak,ref:buildWalkin}[k]||buildWalkin;
   v.update=B(v,s0,big)||(()=>{}); v.finish(); return v;
 }
@@ -1041,14 +1041,18 @@ function buildFcu(v,s0,big){
   add(root,box(Lc,.02,D,MT.roofGlass),Lc/2,H,0); add(root,box(Lc,H,.02,MT.casing),Lc/2,H/2,D/2);
   frameLines(root,Lc,H,D,0x7288a6,.45,Lc/2,H/2,0);
   for(let i=0;i<7;i++){ const sl=add(root,box(.03,.08,D*.9,MT.galvDark),-.02,.08+i*.075,0); sl.rotation.z=.6; }
-  const fm=MT.pleat.clone(); add(root,box(.08,H*.88,D*.88,fm),.16,H/2,0);
+  const lin=new THREE.MeshStandardMaterial({color:0x2c3646,metalness:.05,roughness:.95}); add(root,box(Lc-.06,H-.06,.03,lin),Lc/2,H/2,-D/2+.035); add(root,box(Lc-.06,.02,D-.08,lin),Lc/2,y0+.03,0); // insulation lining
+  frameLines(root,.1,H*.92,D*.92,0x9aa8ba,.6,.16,H/2,0); add(root,box(.06,H*.86,D*.86,MT.pleat),.16,H/2,0);
+  add(root,box(.34,.3,.16,MT.galvDark),.42,H*.5,D/2+.1); add(root,box(.3,.26,.02,MT.cab),.42,H*.5,D/2+.19); const pl=led(root,.52,H*.62,D/2+.21,.016); add(root,cyl(.016,.016,.5,MT.steel,'y',8),.42,H*.5+.4,D/2+.1); // controls box and conduit
+  [.9,2.2].forEach(x=>[.12,H-.12].forEach(y=>add(root,cyl(.018,.018,.03,MT.steel,'z',10),x,y,D/2+.02))); // panel latches
+  pipeRun(root,[[1.6,.02,D/2-.1],[1.6,-.22,D/2-.1],[2.4,-.28,D/2-.1],[2.4,-.28,D/2+.4]],.018,0xc9d2dc,{noFlange:true,bend:.05});
   const R0=.17, W=D*.55, bl=blower(root,R0,W,{mat:MT.paint,blades:22}); bl.g.position.set(.78,H*.45,0); bl.g.rotation.z=-Math.PI/2;
   const mt=motor(root,.32,.1); mt.position.set(.78,H*.45,D/2-.15); mt.rotation.y=Math.PI/2;
   const cc=coil(root,.16,H*.86,D*.9,false); cc.g.position.set(1.55,H/2,0);
   const hc=coil(root,.12,H*.86,D*.9,true); hc.g.position.set(1.85,H/2,0);
   add(root,box(.5,.04,D*.94,MT.steel),1.6,.04,0);
   add(root,box(.7,H*.7,D*.6,MT.ductGlass),Lc+.35,H/2,0); frameLines(root,.7,H*.7,D*.6,0x7288a6,.5,Lc+.35,H/2,0);
-  const dif=add(root,box(.55,.05,.55,MT.white),Lc+.45,-.02,0); add(root,box(.55,.7,.5,MT.ductGlass),Lc+.45,.15,0);
+  add(root,box(.55,.05,.55,MT.white),Lc+.45,-.16,0); [.42,.28,.14].forEach(q=>frameLines(root,q,.012,q,0x5f6c7d,1,Lc+.45,-.195,0)); add(root,cyl(.2,.2,.24,MT.galv,'y',24,true),Lc+.45,-.02,0);
   const valves=[[1.55,0x3d8fd6,0],[1.85,0xe2603a,1]].map(([x,svc,hot])=>{
     const z0=D/2+.04, zv=D/2+.36;
     svc=hot?SVC.hws:SVC.chs; const sup=pipeRun(root,[[x-.05,H*.2,z0],[x-.05,H*.2,zv],[x-.05,sy-.1,zv]],.028,svc,{noFlange:true,bend:.06});
@@ -1062,21 +1066,23 @@ function buildFcu(v,s0,big){
   if(!big){ lab.hide=lr.hide=lv.hide=true; }
   let spd=0; const tmp=new THREE.Color();
   return (s,dt,t)=>{ const x=s.x, on=s.on; spd+=((on?1:0)-spd)*(dt?Math.min(1,dt*.8):1); bl.wheel.rotation.z+=dt*26*spd;
-    fl.on=spd>.06; fl.speed=1.6*spd+.2; fl.color=(kk,st,u,c)=>st===0?tcol(num(x.space),c):tcol(num(x.sat),c);
+    pl.set(fanState(x)==='failed'?0xff5a47:0x4ee08f,on); fl.on=spd>.06; fl.speed=1.6*spd+.2; fl.color=(kk,st,u,c)=>st===0?tcol(num(x.space),c):tcol(num(x.sat),c);
     const chw=num(x.chw_vlv), hw=num(x.hw_vlv);
     cc.set(.08+clamp((chw||0)/100,0,1)*.9); hc.set(.08+clamp((hw||0)/100,0,1)*.9); hc.g.visible=true;
     valves.forEach((q,i)=>{ const p=i?hw:chw, kk=p==null?0:clamp(p/100,0,1); q.vv.set(p||0); q.vv.led.set(i?0xff8a3d:0x5fb4ff,kk>.03); q.fl.on=kk>.03; q.fl.speed=.1+kk*2.8;
       const wt=i?num(x.hwst):num(x.chwst); q.sup.set(wcol(i?'hws':'chs',wt,tmp),kk>.03); q.ret.set(wcol(i?'hwr':'chr',null,tmp),kk>.03); q.fl.color=(a,b,c2,c)=>wcol(i?(a?'hwr':'hws'):(a?'chr':'chs'),a?null:wt,c); });
     v.setLabel(lab,'Supply<b>'+f1(num(x.sat))+'°</b>','sm '+(x.sat!=null&&x.space!=null&&x.sat<x.space?'cold':'hot'));
     const hs=num(x.htg_sp), cs=num(x.clg_sp), hwt=num(x.hwst), cwt=num(x.chwst);
-    v.setLabel(lr,'Room<b>'+f1(num(x.space))+'°</b>'+(hs!=null&&cs!=null?'Heat '+f1(hs)+'° · Cool '+f1(cs)+'°':x.space_sp!=null?'SP '+f1(num(x.space_sp))+'°':''),'sm');
-    v.setLabel(lv,'CHW '+f0(chw)+'%'+(cwt!=null?' '+f0(cwt)+'°':'')+' · HW '+f0(hw)+'%'+(hwt!=null?' '+f0(hwt)+'°':'')+'<b>'+({proven:'FAN PROVEN',failed:'FAN NOT PROVEN',unproven:'NO FAN PROOF',off:'FAN OFF',none:'NO FAN DATA',offline:'NO SIGNAL'}[fanState(x)])+'</b>','sm '+({proven:'ok',failed:'bad',unproven:'bad',offline:'bad'}[fanState(x)]||'')); };
+    v.setLabel(lr,'Room<b>'+f1(num(x.space))+'°</b>'+(hs!=null&&cs!=null?'Heat '+f0(hs)+'°, cool '+f0(cs)+'°':x.space_sp!=null?'SP '+f1(num(x.space_sp))+'°':''),'sm');
+    v.setLabel(lv,'Cold valve '+f0(chw)+'%'+(cwt!=null?', '+f0(cwt)+'°':'')+'. Hot valve '+f0(hw)+'%'+(hwt!=null?', '+f0(hwt)+'°':'')+'<b>'+({proven:'Fan running',failed:'Fan not proven',unproven:'No fan proof',off:'Fan off',none:'No fan reading',offline:'No signal'}[fanState(x)])+'</b>','sm '+({proven:'ok',failed:'bad',unproven:'bad',offline:'bad'}[fanState(x)]||'')); };
 }
 function buildEf(v,s0,big){
   const MT=mats(), root=v.root;
   // roof section, cut so the layers show
   add(root,box(3.0,.08,2.4,MT.galvDark),0,-.36,0); add(root,box(3.0,.22,2.4,new THREE.MeshStandardMaterial({color:0xd9c36a,roughness:.95})),0,-.21,0);
-  add(root,box(3.0,.06,2.4,MT.dark),0,-.07,0);
+  add(root,box(3.0,.06,2.4,MT.dark),0,-.07,0); add(root,box(2.94,.012,2.34,MT.concrete),0,-.034,0);
+  add(root,box(1.3,.03,1.2,MT.galv),0,-.01,0); // flashing
+  add(root,box(.2,.3,.12,MT.cab),.86,.4,.3); add(root,box(.05,.1,.04,MT.red),.97,.42,.3); add(root,cyl(.02,.02,.5,MT.steel,'y',8),.86,.02,.3); pipeRun(root,[[.86,.55,.3],[.86,.75,.3],[.6,.9,.2]],.016,0x9aa8ba,{noFlange:true,bend:.06});
   // duct below and the room grille
   add(root,box(.7,1.2,.7,MT.ductGlass),0,-.98,0); frameLines(root,.7,1.2,.7,0x7288a6,.5,0,-.98,0);
   const gr=add(root,box(.9,.04,.9,MT.white),0,-1.6,0); for(let i=-3;i<=3;i++) add(root,box(.84,.045,.02,MT.galvDark),0,-1.6,i*.11);
@@ -1092,7 +1098,7 @@ function buildEf(v,s0,big){
   const mt=motor(root,.42,.15); mt.position.set(0,1.18,0); mt.rotation.z=Math.PI/2;
   const hood=add(root,new THREE.Mesh(new THREE.SphereGeometry(.95,40,18,0,Math.PI*2,0,Math.PI/2),MT.hoodGlass),0,.78,0); hood.scale.y=.75;
   add(root,cyl(.95,.95,.28,MT.hoodGlass,'y',40,true),0,.64,0);
-  add(root,tor(.95,.02,MT.galv),0,.5,0).rotation.x=Math.PI/2;
+  [[.95,.5],[.95,.77]].forEach(([r,y])=>add(root,tor(r,.02,MT.galv),0,y,0).rotation.x=Math.PI/2); add(root,cyl(.16,.2,.06,MT.galv,'y',20),0,1.5,0); [0,1,2,3].forEach(i=>{ const a=i*Math.PI/2+.5; const b=add(root,box(.03,.5,.03,MT.galv),Math.cos(a)*.8,.72,Math.sin(a)*.8); b.rotation.y=-a; });
   const lab=v.label('',[0,1.7,0],'sm',null,root); if(!big) lab.hide=true;
   const P=[]; for(let i=0;i<10;i++){ const a=i/10*Math.PI*2, c=Math.cos(a), s=Math.sin(a);
     P.push([[c*.18,-1.9,s*.18],[c*.15,-1.0,s*.15],[c*.15,.4,s*.15],[c*.2,.66,s*.2],[c*.7,.7,s*.7],[c*1.05,.55,s*1.05],[c*1.5,.05,s*1.5]]); }
@@ -1101,27 +1107,33 @@ function buildEf(v,s0,big){
   return (s,dt)=>{ const x=s.x, on=s.on, fs=fanState(fanX(s.e)), alarm=fs==='failed'; spd+=((on?1:0)-spd)*(dt?Math.min(1,dt*.8):1);
     wh.rotation.y+=dt*20*spd; flaps.forEach(f=>{ const tg=on?f.s*1.25:0; f.pv.rotation.z+=(tg-f.pv.rotation.z)*(dt?Math.min(1,dt*2.5):1); });
     fl.on=spd>.06; fl.speed=1.8*spd+.2; const tt=num(x.temp); fl.color=(k,st,u,c)=>tt!=null?tcol(tt,c):c.set(0xd7e2ef);
-    v.setLabel(lab,({proven:'PROVEN',failed:'NOT PROVEN',unproven:'NO PROOF',off:'OFF',none:'NO DATA',offline:'NO SIGNAL'}[fs])+(tt!=null?'<b>'+f1(tt)+'°</b>':''),'sm '+(alarm?'bad':on?'ok':'')); lab.hide=!v.big&&!alarm; };
+    v.setLabel(lab,'Exhaust fan<b>'+({proven:'Running',failed:'Not proven',unproven:'No fan proof',off:'Off',none:'No reading',offline:'No signal'}[fs])+'</b>'+(tt!=null?f1(tt)+'° air':''),'sm '+(alarm?'bad':on?'ok':'')); lab.hide=!v.big&&!alarm; };
 }
 function buildZone(v,s0,big){
   const MT=mats(), root=v.root;
-  // hot duct (top) and cold duct (bottom) into the mixing box
-  [[1.3,0xe2603a],[.5,0x3d8fd6]].forEach(([y,c])=>{ add(root,box(1.5,.38,.7,MT.ductGlass),-1.6,y,0); frameLines(root,1.5,.38,.7,c,.6,-1.6,y,0); });
-  const hd=v.tick(damper(root,.62,.32,2,{mat:bladeHot(),as:.8})); hd.g.position.set(-.9,1.3,0);
-  const cd=v.tick(damper(root,.62,.32,2,{mat:bladeCold(),as:.8,init:100})); cd.g.position.set(-.9,.5,0);
-  add(root,box(1.4,1.3,.9,MT.ductGlass),0,.9,0); frameLines(root,1.4,1.3,.9,0x7288a6,.6,0,.9,0);
-  add(root,box(.9,.38,.6,MT.ductGlass),1.1,.9,0); add(root,box(.38,.9,.38,MT.ductGlass),1.45,.4,0);
-  // ceiling and diffuser
-  add(root,box(4.6,.04,2.6,new THREE.MeshStandardMaterial({color:0xdfe3e8,roughness:.9,map:texs().ceil,transparent:true,opacity:.55,depthWrite:false})),.2,-.12,0);
-  add(root,box(.6,.06,.6,MT.white),1.45,-.12,0); for(let i=0;i<3;i++) frameLines(root,.5-i*.14,.01,.5-i*.14,0x8d99a8,.9,1.45,-.16,0);
-  const P=[]; [-.12,.12].forEach(z=>{ P.push({p:[[-2.4,1.3,z],[-.9,1.3,z],[-.3,1.0,z],[1.1,.9,z],[1.45,.7,z],[1.45,-.1,z],[1.45+z*6,-.7,z*4]],m:[2]}); P.push({p:[[-2.4,.5,z],[-.9,.5,z],[-.3,.8,z],[1.1,.9,z],[1.45,.7,z],[1.45,-.1,z],[1.45+z*6,-.7,z*4]],m:[2]}); });
-  [[-1,.6],[1,.6],[0,1],[0,-1]].forEach(([a,b])=>{ P.push({p:[[-2.4,1.3,0],[-.9,1.3,0],[-.3,1.0,0],[1.1,.9,0],[1.45,.7,0],[1.45,-.1,0],[1.45+a*.9,-.25,b*.6],[1.45+a*1.6,-.9,b*1.1]],m:[2]}); P.push({p:[[-2.4,.5,0],[-.9,.5,0],[-.3,.8,0],[1.1,.9,0],[1.45,.7,0],[1.45,-.1,0],[1.45+a*.9,-.25,b*.6],[1.45+a*1.6,-.9,b*1.1]],m:[2]}); });
+  // a duct with its near side and top cut away: solid back and floor, clear front
+  const duct=(x,y,w,h,d,tint)=>{ const lin=new THREE.MeshStandardMaterial({color:tint,metalness:.3,roughness:.6}); add(root,box(w,h,.03,lin),x,y,-d/2+.015); add(root,box(w,.03,d,lin),x,y-h/2+.015,0); add(root,box(w,h-.02,.012,MT.ductGlass),x,y,d/2-.01); frameLines(root,w,h,d,0x8fa2ba,.7,x,y,0); };
+  duct(-1.65,1.34,1.6,.42,.74,0x6b3426); duct(-1.65,.5,1.6,.42,.74,0x1f4a78); // hot duct above, cold duct below
+  [[1.34,SVC.hws],[.5,SVC.chs]].forEach(([y,c])=>{ const m=new THREE.MeshStandardMaterial({color:c,metalness:.2,roughness:.4}); [-2.3,-1.5].forEach(x=>frameLines(root,.05,.47,.79,c,1,x,y,0)||0); add(root,box(.06,.47,.03,m),-1.9,y,-.39); add(root,box(.06,.03,.79,m),-1.9,y-.235,0); add(root,box(.06,.03,.79,m),-1.9,y+.235,0); });
+  const hd=v.tick(damper(root,.64,.34,2,{mat:bladeHot(),as:.8})); hd.g.position.set(-.82,1.34,0);
+  const cd=v.tick(damper(root,.64,.34,2,{mat:bladeCold(),as:.8,init:100})); cd.g.position.set(-.82,.5,0);
+  duct(0,.92,1.5,1.32,.94,0x38465a); add(root,box(.3,.34,.14,MT.galvDark),.3,1.05,.55); add(root,box(.26,.3,.02,MT.cab),.3,1.05,.63); const pl=led(root,.38,1.15,.65,.018); // mixing box and its controller
+  // round supply: collar, elbow, neck and diffuser
+  [-.45,.45].forEach(x=>[1.58,-.1].forEach(y=>{ if(y>0) add(root,cyl(.012,.012,.5,MT.steel,'y',6),x,y+.25,.4); }));
+  const el=new THREE.CatmullRomCurve3([[.75,.95,0],[1.1,.95,0],[1.38,.86,0],[1.52,.6,0],[1.52,.2,0],[1.52,.0,0]].map(q=>new THREE.Vector3(...q))); add(root,new THREE.Mesh(new THREE.TubeGeometry(el,48,.22,24,false),MT.ductGlass)); [[.78,.95,0,1],[1.52,.06,0,0]].forEach(([x,y,z,h])=>{ const r=add(root,tor(.225,.02,MT.galv),x,y,z); if(h) r.rotation.y=Math.PI/2; else r.rotation.x=Math.PI/2; });
+  // the room below: ceiling grid, diffuser, a wall with its thermostat
+  const ceil=add(root,box(4.5,.035,2.5,new THREE.MeshStandardMaterial({color:0x7d8ea5,roughness:.9,map:texs().ceil,transparent:true,opacity:.32,depthWrite:false})),.35,-.1,0); ceil.userData.noshade=true; for(let i=0;i<=6;i++) add(root,box(.018,.03,2.5,MT.galv),-1.9+i*.75,-.1,0); for(let i=0;i<=4;i++) add(root,box(4.5,.03,.018,MT.galv),.35,-.1,-1.25+i*.625);
+  add(root,box(.62,.05,.6,MT.white),1.52,-.12,0); for(let i=0;i<3;i++) frameLines(root,.5-i*.14,.01,.5-i*.14,0x5f6c7d,1,1.52,-.15,0);
+  add(root,box(.06,1.15,2.5,new THREE.MeshStandardMaterial({color:0x5d6c82,metalness:0,roughness:.9})),2.63,-.68,0); const th=grp(root,2.59,-.6,.45); add(th,box(.03,.34,.5,MT.white)); const scr=screen(th,.4,.22,192,-.018,.02,0,-Math.PI/2);
+  const P=[]; [-.12,.12].forEach(z=>{ P.push({p:[[-2.4,1.34,z],[-.9,1.34,z],[-.3,1.0,z],[1.0,.95,z],[1.5,.6,z],[1.52,-.1,z],[1.52+z*6,-.7,z*4]],m:[2]}); P.push({p:[[-2.4,.5,z],[-.9,.5,z],[-.3,.8,z],[1.0,.95,z],[1.5,.6,z],[1.52,-.1,z],[1.52+z*6,-.7,z*4]],m:[2]}); });
+  [[-1,.6],[1,.6],[0,1],[0,-1]].forEach(([a,b])=>{ P.push({p:[[-2.4,1.34,0],[-.9,1.34,0],[-.3,1.0,0],[1.0,.95,0],[1.5,.6,0],[1.52,-.1,0],[1.52+a*.9,-.25,b*.6],[1.52+a*1.6,-.9,b*1.1]],m:[2]}); P.push({p:[[-2.4,.5,0],[-.9,.5,0],[-.3,.8,0],[1.0,.95,0],[1.5,.6,0],[1.52,-.1,0],[1.52+a*.9,-.25,b*.6],[1.52+a*1.6,-.9,b*1.1]],m:[2]}); });
   const fl=v.stream(root,P,big?90:50,{w:.06,len:.3,jit:.06,bend:.15});
   let cur=50; fl.pick=()=>(Math.floor(Math.random()*(P.length/2))*2)+(Math.random()<cur/100?0:1);
-  const lab=v.label('',[0,1.75,0],'sm',null,root), lr=v.label('',[2.2,-.6,0],'sm',null,root); if(!big){ lab.hide=lr.hide=true; }
+  const lab=v.label('',[0,1.7,0],'sm',null,root), lr=v.label('',[2.55,-.45,.45],'sm',null,root); if(!big){ lab.hide=lr.hide=true; }
   return (s,dt)=>{ const x=s.x, dp=num(x.damper)==null?50:clamp(num(x.damper),0,100); cur+=(dp-cur)*(dt?Math.min(1,dt*2.5):1);
     hd.set(cur); cd.set(100-cur); fl.on=s.air; fl.speed=1.3;
     fl.color=(k,st,u,c)=>st===0?c.set(k&1?0x5fb4ff:0xff8a5a):tcol(num(x.sat),c);
+    const rt=num(x.space); pl.set(0x4ee08f,x.damper!=null&&s.air); scr.draw(f1(rt),(g,w,h)=>{ g.fillStyle='#0b1626'; g.fillRect(0,0,w,h); g.font='700 '+Math.round(h*.6)+'px Figtree,system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillStyle='#cfe3fb'; g.fillText(rt==null?'--':f1(rt)+'°',w/2,h/2+3); });
     v.setLabel(lab,'Hot deck damper<b>'+(x.damper==null?'--':Math.round(x.damper)+'%')+'</b>Cold deck '+(x.damper==null?'--':Math.round(100-x.damper)+'%'),'sm');
     v.setLabel(lr,'Room<b>'+f1(num(x.space))+'°</b>'+(x.space_sp!=null?'SP '+f1(num(x.space_sp))+'°':''),'sm'); };
 }
@@ -1150,13 +1162,15 @@ function buildWalkin(v,s0,big){
   const door=add(root,box(.95,1.85,.07,MT.white),W/2-.62,.95,D/2+.04); add(root,box(.05,.25,.06,MT.steel),W/2-1.0,1.0,D/2+.1);
   const P=[]; [-.5,-.15,.15,.5].forEach(x=>{ P.push([[x,H-.42,-D/2+.55],[x,H-.5,0],[x*1.2,H-.9,D/2-.4],[x*1.2,.4,D/2-.4],[x,.3,-.2],[x,.6,-D/2+.3],[x,H-.5,-D/2+.25]]); });
   const fl=v.stream(root,P,big?80:44,{w:.05,len:.3,jit:.12,bend:.4});
-  const frost=v.puff(root,16,{life:2.4,s0:.18,s1:.32,op:.22,col:0xcfeaff,src:q=>{ q.p.set((Math.random()-.5)*1.2,H-.5,-D/2+.6); q.v.set((Math.random()-.5)*.1,-.12,.25); }});
+  const frost=v.puff(root,34,{life:3.4,s0:.3,s1:.75,op:.013,col:0xbfe2ff,src:q=>{ q.p.set((Math.random()-.5)*1.4,H-.62,-D/2+.55); q.v.set((Math.random()-.5)*.16,-.34-Math.random()*.16,.26+Math.random()*.2); }}), coldL=new THREE.PointLight(0x6fb8ff,.9,3.4,1.8); coldL.position.set(0,H-.7,0); root.add(coldL);
   const lab=v.label('',[0,H+1.0,0],'sm',null,root);
   return (s,dt,tt)=>{ const x=s.x, hi=s.e.hi, tp=num(x.temp), warm=tp!=null&&hi!=null&&tp>hi;
-    fans.forEach(f=>f.rotation.y+=dt*18); cf.rotation.y+=dt*14; c.set(.25+(warm?0:.3)+Math.sin(tt*2)*.05);
-    fl.on=true; fl.speed=.9; fl.color=(k,st,u,cc)=>tcol(tp==null?36:tp-4+u*6,cc); frost.on=!warm;
+    // the BAS reads only the box temperature here, not the fans, so a turning fan would be a guess. Cold mist falls while the box is at temperature.
+    const live=tp!=null&&!(typeof blrStale==='function'&&blrStale(s.e.ts)), cold=live&&!warm, fr=num(x.fan), run=live&&fr!=null&&fr>=1;
+    fans.forEach(f=>f.rotation.y+=run?dt*18:0); cf.rotation.y+=run?dt*14:0; c.set(cold?.5:.12);
+    fl.on=run; fl.speed=.9; fl.color=(k,st,u,cc)=>tcol(tp==null?36:tp-4+u*6,cc); frost.on=cold; coldL.intensity=cold?.9:0;
     scr.draw(f1(tp)+'|'+warm,(g,w,h)=>{ g.fillStyle='#071226'; g.fillRect(0,0,w,h); g.font='800 '+Math.round(h*.62)+'px Figtree,system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillStyle=warm?'#ff6b5a':'#7fd8ff'; g.fillText(f1(tp)+'°F',w/2,h/2+4); });
-    v.setLabel(lab,'Box<b>'+f1(tp)+'°</b>'+(hi!=null?'limit '+hi+'°':''),'sm '+(warm?'bad':'cold')); lab.hide=!v.big&&!warm; };
+    v.setLabel(lab,'Box<b>'+f1(tp)+'°</b>'+(hi!=null?'Limit '+hi+'°':''),'sm '+(warm?'bad':'cold')); lab.hide=!v.big&&!warm; };
 }
 
 /* ----- boilers (shared by the plant and the boiler rooms) ----- */
@@ -1166,25 +1180,22 @@ function buildRaypak(v,s0,big){
   plinth(v,6.4,3.4);
   const B=boilerUnit(v,root,{x:-1.7,z:-.3,w:1.1,h:1.5,d:.95,flueH:1.0,label:true});
   const pp=pump(root,{col:MT.green}); pp.g.position.set(.6,0,.9); pp.g.rotation.y=Math.PI; pp.g.scale.setScalar(.55);
-  const sup=pipeRun(root,[[-1.3,1.6,.05],[-1.3,2.2,.05],[2.9,2.2,.05]],.08,0xe2603a);
-  const ret=pipeRun(root,[[2.9,.34,.9],[1.16,.34,.9]],.08,0x7fb2e6);
-  const dis=pipeRun(root,[[.92,.72,.87],[.92,1.0,.87],[-.6,1.0,.87],[-.6,.55,.87],[-.6,.55,-.3],[-1.15,.55,-.3]],.08,0x7fb2e6,{noFlange:true});
-  const st=p=>v.water([p]);
-  const Fs=st(sup), Fr=st(ret), Fd=st(dis);
-  const ls=v.label('',[2.3,2.6,.05],'sm hot',null,root), lr=v.label('',[2.3,.85,.9],'sm',null,root), lp=v.label('',[.9,1.45,.9],'sm',null,root);
+  const K=SVC, sup=pipeRun(root,[[-1.3,1.6,.05],[-1.3,2.2,.05],[2.9,2.2,.05]],.08,K.hws);
+  const ret=pipeRun(root,[[2.9,.34,.9],[1.16,.34,.9]],.08,K.hwr);
+  const dis=pipeRun(root,[[.92,.72,.87],[.92,1.0,.87],[-.6,1.0,.87],[-.6,.55,.87],[-.6,.55,-.3],[-1.15,.55,-.3]],.08,K.hwr,{noFlange:true});
+  const Fs=v.water([sup]), Fr=v.water([ret]), Fd=v.water([dis]);
+  [[-.2,.55],[2.3,.55]].forEach(([x])=>{ add(root,box(.05,2.1,.05,MT.galvDark),x,1.05,-.18); add(root,box(.05,.05,.3,MT.galvDark),x,2.08,-.06); }); // pipe stands
+  const et=grp(root,1.9,0,-.75); add(et,cyl(.26,.26,.7,MT.red,'y',28),0,.62,0); add(et,sph(.26,MT.red,1,.5,1),0,.97,0); add(et,sph(.26,MT.red,1,.5,1),0,.27,0); [0,1,2].forEach(i=>add(et,cyl(.02,.02,.26,MT.dark,'y',8),Math.cos(i*2.1)*.18,.12,Math.sin(i*2.1)*.18)); pipeRun(root,[[1.9,1.1,-.75],[1.9,1.6,-.75],[1.9,1.6,.05],[1.9,2.12,.05]],.025,0xb87a5c,{noFlange:true,bend:.06}); // expansion tank
+  const ls=v.label('',[2.3,2.35,.05],'sm hot',null,root), lr=v.label('',[2.5,.5,.9],'sm',null,root), lp=v.label('',[.6,.75,.9],'sm',null,root);
   if(!big){ ls.hide=lr.hide=lp.hide=true; }
   const tmp=new THREE.Color();
-  return (s,dt,t)=>{ const x=s.x, live=!s.stale, fire=num(x.fire), err=num(x.err), flow=num(x.flow), lock=err!=null&&err>=1&&!(fire>2);
-    // old readings (BAS not reporting): last values shown, nothing moves
-    const pon=live&&(num(x.pump)!=null?num(x.pump)>=1:flow!=null?flow>1:fire>2);
-    B.set(live?fire:0,lock,lock?'ERR '+Math.round(err):live?'RAYPAK':'NOT LIVE',t);
-    const hot=num(x.blr_hws)!=null?num(x.blr_hws):num(x.sys_supply), cold=num(x.blr_hwr)!=null?num(x.blr_hwr):num(x.bldg_return);
-    const go=(p,f,tt)=>{ p.set(tcol(tt,tmp),pon); f.on=pon; f.speed=2; f.color=(a,b,u,c)=>tcol(tt,c); };
-    go(sup,Fs,hot); go(ret,Fr,cold); go(dis,Fd,cold);
-    pp.spin.rotation.x+=pon?dt*30:0; pp.led.set(0x4ee08f,pon);
-    v.setLabel(ls,'To Commons<b>'+f1(num(x.sys_supply)!=null?num(x.sys_supply):hot)+'°</b>'+(x.sys_sp!=null?'target '+f0(num(x.sys_sp))+'°':''),'sm hot');
-    v.setLabel(lr,'From Commons<b>'+f1(num(x.bldg_return)!=null?num(x.bldg_return):cold)+'°</b>','sm');
-    v.setLabel(lp,'Boiler pump<b>'+(x.pump==null&&flow==null?'--':pon?'ON':'OFF')+'</b>'+(flow!=null?f1(flow)+' gpm':''),'sm '+(pon?'ok':'')); };
+  return (s,dt,t)=>{ const x=s.x, live=!s.stale, R=rpkState(x,live); // old readings: last values shown, nothing moves
+    B.set(R.f,R.lock,R.lock?'ERROR '+Math.round(R.err):live?'RAYPAK':'NOT LIVE',t,R.none);
+    [[sup,Fs,'hws',R.hot],[ret,Fr,'hwr',R.back],[dis,Fd,'hwr',R.cold]].forEach(([p,f,k,tt])=>{ p.set(wcol(k,tt,tmp),R.water); f.on=R.water; f.speed=R.speed; f.color=(a,b,u,c)=>wcol(k,tt,c); });
+    pp.spin.rotation.x+=R.pump?dt*30:0; pp.led.set(R.pump&&!R.water?0xff5a47:0x4ee08f,R.pump);
+    v.setLabel(ls,'To Commons<b>'+f1(R.out)+'°</b>'+(x.sys_sp!=null?'Target '+f0(num(x.sys_sp))+'°':''),'sm hot');
+    v.setLabel(lr,'From Commons<b>'+f1(R.back)+'°</b>','sm hot');
+    v.setLabel(lp,'Boiler pump<b>'+(num(x.pump)==null&&R.flow==null?'No reading':R.pump?'On':'Off')+'</b>'+(R.flow!=null?f1(R.flow)+' gpm':''),'sm '+(R.pump?R.water?'ok':'bad':'')); };
 }
 /* One burner, drawn from its own readings: flame, vent, gas valve and screen
    follow the firing rate or status. o.dom: a domestic hot water boiler.
@@ -1227,13 +1238,13 @@ function boilerUnit(v,p,o){
     stripM.color.set(none?0x223047:lock?(Math.sin(t*5)>0?0xff5a47:0x5a140e):on?0xff8a3d:0x2f9a68);
     stone.emissive.set(lock?0x5a0a06:0x000000); stone.emissiveIntensity=lock?.5:0;
     const tx=none?'NO READING':lock?'LOCKOUT':on?'FIRING':'STANDBY'; scr.draw(name+tx+(on?Math.round(f):''),(gg,W,Hh)=>lcd(gg,W,Hh,[name,[on?'FIRING '+Math.round(f)+'%':tx,none?'#8a9db8':lock?'#ff8b80':on?'#ffcf8a':'#7CFF8E']]));
-    if(lab) v.setLabel(lab,name+'<b>'+(none?'No reading':lock?'LOCKOUT':on?Math.round(f)+'%':'Standby')+'</b>','sm '+(lock?'bad':on?'hot':'')); }};
+    if(lab) v.setLabel(lab,name+'<b>'+(none?'No reading':lock?'Locked out':on?'Firing '+Math.round(f)+'%':'Standby')+'</b>','sm '+(lock?'bad':on?'hot':'')); }};
 }
 function tankUnit(v,p,o){
   const MT=mats(), g=grp(p,o.x,0,o.z), r=o.r||.55, h=o.h||2.0;
   add(g,cyl(r,r,h,MT.tankGlass,'y',36,true),0,.25+h/2,0);
   [-1,1].forEach(s=>{ const d=add(g,new THREE.Mesh(new THREE.SphereGeometry(r,36,12,0,Math.PI*2,0,Math.PI/2),MT.tankGlass),0,.25+h/2+s*h/2,0); d.scale.y=.35*s; });
-  [.2,.5,.8].forEach(k=>add(g,tor(r*1.01,.015,MT.steel),0,.25+h*k,0).rotation.x=Math.PI/2);
+  [.2,.5,.8].forEach(k=>{ const q=add(g,tor(r*1.01,.015,MT.steel),0,.25+h*k,0); q.rotation.x=Math.PI/2; q.userData.noshade=true; });
   [0,1,2].forEach(i=>{ const a=i/3*Math.PI*2; add(g,cyl(.04,.04,.3,MT.steel,'y',8),Math.cos(a)*r*.8,.12,Math.sin(a)*r*.8); });
   const c=document.createElement('canvas'); c.width=4; c.height=128; const tx=new THREE.CanvasTexture(c); tx.encoding=THREE.sRGBEncoding;
   const wm=new THREE.MeshBasicMaterial({map:tx,transparent:true,opacity:.7,toneMapped:false,depthWrite:false});
@@ -1533,7 +1544,7 @@ function rpkState(x,live){
   const f=num(x.fire), err=num(x.err), flow=num(x.flow), none=!live||(f==null&&err==null&&num(x.sys_supply)==null), lock=live&&err!=null&&err>=1&&!(f>2);
   const pump=live&&(num(x.pump)!=null?num(x.pump)>=1:flow!=null?flow>1:f>2), water=pump&&!(flow!=null&&flow<=.5);
   const hot=num(x.blr_hws)!=null?num(x.blr_hws):num(x.sys_supply), cold=num(x.blr_hwr)!=null?num(x.blr_hwr):num(x.bldg_return);
-  return {f:live?f||0:0,err,lock,none,pump,water,hot,cold,out:num(x.sys_supply)!=null?num(x.sys_supply):hot,back:num(x.bldg_return)!=null?num(x.bldg_return):cold,speed:flow!=null&&flow>.5?clamp(flow/10,1,2.8):1.8,
+  return {f:live?f||0:0,err,lock,none,pump,water,flow,hot,cold,out:num(x.sys_supply)!=null?num(x.sys_supply):hot,back:num(x.bldg_return)!=null?num(x.bldg_return):cold,speed:flow!=null&&flow>.5?clamp(flow/10,1,2.8):1.8,
     text:!live&&(f!=null||num(x.sys_supply)!=null)?'Not live':none?'No reading':lock?'Error '+Math.round(err):f>2?'Firing '+Math.round(f)+'%':'Standby'};
 }
 
