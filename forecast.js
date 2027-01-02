@@ -12,6 +12,10 @@
  * The band shown is what 8 of 10 test forecasts stayed inside. The tests use
  * measured outside air, so on a day the weather forecast is off it can miss by
  * more. Under 5 days of history there is no forecast.
+ *
+ * 1/2: each step also keeps how far off the tests were in each direction, so a
+ * limit can be given a chance of being passed instead of a yes or no. Every hour
+ * the 6-hour forecast is written down and scored against what happened.
  */
 const { db } = require('./db');
 const tl = require('./trendlog');
@@ -34,6 +38,8 @@ function ridge(X, y, lam) {
   for (let i = 1; i < n; i++) A[i][i] += lam;
   return solve(A, b);
 }
+/* Evenly spaced picks from a sorted list, enough to read a chance from. */
+const picks = a => a.length <= 61 ? a : Array.from({ length: 61 }, (_, i) => a[Math.round(i * (a.length - 1) / 60)]);
 const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
 const map = rows => new Map(rows.map(r => [Math.round(r[0] / HOUR), r[1]]));
 
@@ -53,12 +59,13 @@ function train(V, O) {
     for (const h of hs) { const t = V.get(h + s); if (t == null) continue; const f = feats(V, O, h, s, k => O.get(k)); if (f) (h + s < cut ? tr : h >= cut ? te : []).push([f, t]); }
     if (tr.length < 60 || te.length < 20) return null;
     const lam = tr.length * 0.02, w = ridge(tr.map(r => r[0].x), tr.map(r => r[1] - r[0].now), lam);
-    const err = { same: te.map(([f, t]) => Math.abs(t - f.now)), usual: te.map(([f, t]) => Math.abs(t - f.y)) };
-    if (w) err.fit = te.map(([f, t]) => Math.abs(t - f.now - dot(w, f.x)));
+    const off = { same: te.map(([f, t]) => t - f.now), usual: te.map(([f, t]) => t - f.y) };
+    if (w) off.fit = te.map(([f, t]) => t - f.now - dot(w, f.x));
+    const err = Object.fromEntries(Object.entries(off).map(([k, a]) => [k, a.map(Math.abs)]));
     const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
     let m = 'same'; for (const k of Object.keys(err)) if (mean(err[k]) < mean(err[m]) * 0.97) m = k;
     const e = err[m].sort((a, b) => a - b), all = tr.concat(te);
-    out[s] = { m, w: m === 'fit' ? ridge(all.map(r => r[0].x), all.map(r => r[1] - r[0].now), lam) || w : null, mae: mean(e), band: e[Math.floor(e.length * 0.8)], same: mean(err.same), tests: te.length };
+    out[s] = { m, w: m === 'fit' ? ridge(all.map(r => r[0].x), all.map(r => r[1] - r[0].now), lam) || w : null, mae: mean(e), band: e[Math.floor(e.length * 0.8)], half: e[Math.floor(e.length * 0.5)], off: picks(off[m].slice().sort((a, b) => a - b)), same: mean(err.same), tests: te.length };
   }
   return out;
 }
@@ -112,16 +119,17 @@ function predict(key, ctx) {
   if (!cur || cur.value == null || cur.value < -100 || Date.now() - Date.parse(cur.ts) > 30 * 60000) return { state: 'stale', ts: cur ? cur.ts : null };
   const h = Math.floor(Date.now() / HOUR), O = ctx.O, out = ctx.out, V = recent(key, map(tl.hourly(key, Date.now() - 40 * HOUR, Date.now())), h);
   V.set(h, cur.value);
-  const pts = [];
+  const pts = [], offs = [];
   for (const s of STEPS) {
-    const m = M.steps[s], y = V.get(h + s - 24); let v = cur.value, band = m.band;
+    const m = M.steps[s], y = V.get(h + s - 24); let v = cur.value, band = m.band, off = m.off;
     if (m.m === 'usual' && y != null) v = y;
-    else if (m.m === 'fit') { const f = feats(V, O, h, s, k => { const a = out.at(k); return a != null ? a : O.get(k) != null ? O.get(k) : O.get(k - 24); }); if (f) v = f.now + dot(m.w, f.x); else band = Math.max(band, m.same * 1.5); }
-    else if (m.m === 'usual') band = Math.max(band, m.same * 1.5);
-    pts.push([Date.now() + s * HOUR, Math.round(v * 10) / 10, Math.round(Math.max(band, 0.2) * 10) / 10]);
+    else if (m.m === 'fit') { const f = feats(V, O, h, s, k => { const a = out.at(k); return a != null ? a : O.get(k) != null ? O.get(k) : O.get(k - 24); }); if (f) v = f.now + dot(m.w, f.x); else { band = Math.max(band, m.same * 1.5); off = null; } }
+    else if (m.m === 'usual') { band = Math.max(band, m.same * 1.5); off = null; }
+    const b = Math.round(Math.max(band, 0.2) * 10) / 10;
+    pts.push([Date.now() + s * HOUR, Math.round(v * 10) / 10, b, off ? Math.min(b, Math.round(Math.max(m.half, 0.1) * 10) / 10) : null]); offs.push(off);
   }
   const last = M.steps[6];
-  return { state: 'ok', now: cur.value, ts: cur.ts, points: pts, method: last.m, miss: Math.round(last.mae * 10) / 10, tests: last.tests, weather: out.ok };
+  return { state: 'ok', now: cur.value, ts: cur.ts, points: pts, method: last.m, miss: Math.round(last.mae * 10) / 10, base: Math.round(last.same * 10) / 10, tests: last.tests, weather: out.ok, offs };
 }
 function context() { const now = Date.now(); return { O: recent('oa_db', map(tl.hourly('oa_db', now - 40 * HOUR, now)), Math.floor(now / HOUR)), out: outside(Math.floor(now / HOUR)) }; }
 function all() {
@@ -129,31 +137,72 @@ function all() {
   return targets().map(t => {
     const p = predict(t.key, c), sp = t.kind === 'room' ? v[`${t.eid}.space_sp`] : null;
     const lo = t.kind === 'room' && v[`${t.eid}.htg_sp`] != null ? v[`${t.eid}.htg_sp`] : sp, hi = t.kind === 'room' && v[`${t.eid}.clg_sp`] != null ? v[`${t.eid}.clg_sp`] : sp;
-    return Object.assign({}, t, p, { sp: sp == null ? null : sp, warn: p.state === 'ok' ? crossing(t, p, lo, hi, v) : null });
+    const lim = p.state === 'ok' ? limits(t, lo, hi, v) : null, offs = p.offs; delete p.offs;
+    const out = !!lim && ((lim.top != null && p.now > lim.top) || (lim.bot != null && p.now < lim.bot));
+    return Object.assign({}, t, p, { sp: sp == null ? null : sp, top: lim ? lim.top : null, bot: lim ? lim.bot : null, out, warn: lim && !out ? crossing(p, lim, offs) : null });
   }).filter(t => t.state !== 'wait' && !(t.state === 'learning' && !t.hours));
 }
-/* When the forecast leaves its limit. "likely" when even the near edge of the band is past it. */
-function crossing(t, p, lo, hi, v) {
-  let top = null, bot = null, name = '';
-  if (t.kind === 'box' && t.hi != null) { top = t.hi; name = `${t.hi}°F limit`; }
-  else if (t.kind === 'tank') { bot = t.lo; name = `${t.lo}°F`; }
-  else if (t.kind === 'chw') { if (v.comp_running !== 1 && v.phx_on !== 1) return null; top = 54; name = '54°F'; }
-  else if (t.kind === 'hw') { if (v.hw_pump !== 1) return null; bot = 115; name = '115°F'; }
-  else if (t.kind === 'room' && lo != null && hi != null && v[`${t.eid}.occ`] !== 0) { top = hi + 3; bot = lo - 3; name = 'more than 3°F off setpoint'; }
-  if ((top != null && p.now > top) || (bot != null && p.now < bot)) return null; // already out: that is an alarm, not a forecast
-  for (const [at, x, b] of p.points) {
-    if (top != null && x > top) return { at, value: x, side: 'above', limit: top, name, likely: x - b > top };
-    if (bot != null && x < bot) return { at, value: x, side: 'below', limit: bot, name, likely: x + b < bot };
+const r1 = x => Math.round(x * 10) / 10;
+/* The range a point should stay in right now, or null when it has none. */
+function limits(t, lo, hi, v) {
+  if (t.kind === 'box' && t.hi != null) return { top: t.hi, bot: null, name: `its ${t.hi}°F limit` };
+  if (t.kind === 'tank') return { top: null, bot: t.lo, name: `${t.lo}°F` };
+  if (t.kind === 'chw') return v.comp_running === 1 || v.phx_on === 1 ? { top: 54, bot: null, name: '54°F' } : null;
+  if (t.kind === 'hw') return v.hw_pump === 1 ? { top: null, bot: 115, name: '115°F' } : null;
+  if (t.kind === 'room' && lo != null && hi != null && v[`${t.eid}.occ`] !== 0) return { top: hi + 3, bot: lo - 3, name: `${r1(hi + 3)}°F, 3°F over its setpoint`, low: `${r1(lo - 3)}°F, 3°F under its setpoint` };
+  return null;
+}
+/* When the forecast leaves its range. "likely" when even the near edge of the
+   band is past it. "chance" is the share of the past tests whose miss, added to
+   this forecast, would land past the limit. Already out is an alarm, not a forecast. */
+function crossing(p, { top, bot, name, low }, offs) {
+  for (let i = 0; i < p.points.length; i++) {
+    const [at, x, b] = p.points[i], up = top != null && x > top, dn = bot != null && x < bot; if (!up && !dn) continue;
+    const o = offs && offs[i], n = o ? o.filter(e => up ? x + e > top : x + e < bot).length / o.length : null;
+    return { at, value: x, side: up ? 'above' : 'below', limit: up ? top : bot, name: !up && low ? low : name, likely: up ? x - b > top : x + b < bot, chance: n == null ? null : Math.round(n * 100) / 100 };
   }
   return null;
 }
 
+/* ---------- was it right? ---------- */
+db.exec(`CREATE TABLE IF NOT EXISTS fc_log (h INTEGER NOT NULL, key TEXT NOT NULL, v REAL, band REAL, was REAL, got REAL, PRIMARY KEY (h, key)) WITHOUT ROWID;`);
+const LOOK = 6;
+/* Once an hour: write down what the next 6 hours should bring, and score the ones that have come due. */
+function keepScore() {
+  try {
+    if (!models.size) return;
+    const h = Math.floor(Date.now() / HOUR), c = context(), put = db.prepare('INSERT OR IGNORE INTO fc_log (h, key, v, band, was) VALUES (?,?,?,?,?)'), set = db.prepare('UPDATE fc_log SET got=? WHERE h=? AND key=?');
+    db.transaction(() => {
+      for (const t of targets()) { const p = predict(t.key, c), x = p.state === 'ok' && p.points[STEPS.indexOf(LOOK)]; if (x) put.run(h + LOOK, t.key, x[1], x[2], p.now); }
+      const due = db.prepare('SELECT h, key FROM fc_log WHERE got IS NULL AND h < ? AND h > ?').all(h - 1, h - 72), H = new Map();
+      for (const d of due) { if (!H.has(d.key)) H.set(d.key, map(tl.hourly(d.key, (h - 73) * HOUR, Date.now()))); const g = H.get(d.key).get(d.h); if (g != null) set.run(g, d.h, d.key); }
+      db.prepare('DELETE FROM fc_log WHERE h < ?').run(h - 30 * 24);
+    })();
+  } catch (e) { console.log('Forecast score: ' + e.message); }
+}
+const FAMILY = { room: 'rooms', ahu: 'rooms', box: 'coolers', tank: 'water', chw: 'water', hw: 'water' };
+/* How far off the 6-hour forecast runs, next to guessing that nothing changes. */
+function record(P) {
+  const by = {}, r1 = x => Math.round(x * 100) / 100;
+  for (const p of P) if (p.state === 'ok') { const k = FAMILY[p.kind], g = by[k] = by[k] || { key: k, n: 0, miss: 0, base: 0, tests: 0 }; g.n++; g.miss += p.miss; g.base += p.base; g.tests += p.tests; }
+  const L = db.prepare('SELECT COUNT(*) n, SUM(ABS(got-v)<=band) hit, AVG(ABS(got-v)) miss, AVG(ABS(got-was)) base, MIN(h) h FROM fc_log WHERE got IS NOT NULL').get();
+  return { hours: LOOK, families: Object.values(by).map(g => ({ key: g.key, points: g.n, tests: g.tests, miss: r1(g.miss / g.n), base: r1(g.base / g.n) })), live: L.n >= 50 ? { n: L.n, inside: Math.round(100 * L.hit / L.n), miss: r1(L.miss), base: r1(L.base), since: new Date((L.h - LOOK) * HOUR).toISOString() } : null, live_n: L.n };
+}
+/* Booked events in the window, for the flags on the screen. */
+function booked(until) {
+  try {
+    const ap = require('./autopilot');
+    return require('./round2').upcomingEvents(2).filter(e => e.kind !== 'Closure' && e.start_time).map(e => { const s = ap.span(e); return { id: e.id, title: e.title, start: Date.parse(ap.toUtcIso(s.start)), end: Date.parse(ap.toUtcIso(s.end)) }; }).filter(e => e.end > Date.now() && e.start < until).slice(0, 4);
+  } catch (e) { return []; }
+}
+
 function mount(app, auth) {
-  setTimeout(retrain, 4 * 60000).unref(); setInterval(retrain, 6 * HOUR).unref();
+  setTimeout(retrain, 4 * 60000).unref(); setInterval(retrain, 6 * HOUR).unref(); setTimeout(keepScore, 8 * 60000).unref(); setInterval(keepScore, HOUR).unref();
   app.get('/api/plant/forecast', auth, (req, res) => {
     if (req.user.role === 'staff') return res.status(403).json({ error: 'Not available for department staff' });
-    const c = outside(Math.floor(Date.now() / HOUR));
-    res.json({ trained_at: trainedAt ? new Date(trainedAt).toISOString() : null, weather: c.ok, points: all() });
+    const h = Math.floor(Date.now() / HOUR), c = outside(h), points = all(), sky = [];
+    for (let i = 0; i <= 13; i++) { const t = c.at(h + i); if (t != null) sky.push([i ? (h + i) * HOUR : Date.now(), Math.round(t)]); }
+    res.json({ now: Date.now(), trained_at: trainedAt ? new Date(trainedAt).toISOString() : null, weather: c.ok, sky: sky.length > 6 ? sky : [], events: booked(Date.now() + 12 * HOUR), record: record(points), points });
   });
 }
-module.exports = { mount, retrain, predict, all, train, context, STEPS, trainedAt: () => trainedAt };
+module.exports = { mount, retrain, predict, all, train, context, limits, crossing, keepScore, record, STEPS, trainedAt: () => trainedAt };

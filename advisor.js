@@ -17,6 +17,12 @@
  * An hour after any change it compares the room and the unit with before. An
  * automatic change that made things worse is put back and that point is left
  * alone for 2 days.
+ *
+ * 1/2: every suggestion also says what it helps, how sure it is and why, what
+ * to check in order, how long it has been going on, how often it came back, and
+ * how the same kind of change turned out here before. All of it comes from the
+ * app's own readings and decisions; nothing is shown in dollars, because the
+ * club's energy rates are not in the app.
  */
 const { db } = require('./db');
 const HOUR = 3600e3, TZ = process.env.TZ_NAME || 'America/Chicago';
@@ -45,8 +51,42 @@ const STRATEGIES = {
   ahead: { name: 'Forecast warnings', what: 'A room, walk-in or loop headed past its limit in the next 12 hours.' },
   drift: { name: 'Slow changes', what: 'Walk-ins and filters getting worse week over week.' }
 };
+/* What each kind helps (first one counts most), and what to check, in order. */
+const ABOUT = {
+  freeze: { helps: ['freeze', 'equipment'], check: ['Make sure the damper is not held for a repair.', 'After the change, see that the damper really moves.', 'Look at the coil and mixed air temperature tonight.'] },
+  tower: { helps: ['equipment', 'cooling'], check: ['See if the tower bypass valve is stuck open to the tower.', 'Check that the fan slows when it is released.'] },
+  ahead: { helps: ['comfort'], check: ['Open the forecast and see when it starts to move.', 'Look for what changes at that hour: a schedule, a delivery, or heavy use.', 'If it happens most days, fix the cause before the hour it starts.'] },
+  odd: { helps: ['comfort', 'equipment'], check: ['Look at its schedule in Compass, holidays included.', 'If the fan is called on and not running, check the disconnect, overload, belt and motor.', 'If it tripped on a freezestat or safety, find out why before the reset.'] },
+  fight: { helps: ['energy', 'comfort'], check: ['See if the unit is drying the air on purpose.', 'With the hot water valve closed, check if the pipe after it still gets hot. That is a leaking valve.', 'Compare the supply air sensor with a handheld thermometer.'] },
+  holds: { helps: ['energy', 'equipment'], check: ['Ask who held it and if the repair is done.', 'Release it, then see that it follows its program.'] },
+  freshair: { helps: ['air', 'comfort'], check: ['Find the design number on the mechanical drawings.', 'See that the damper opens when the minimum is raised.'] },
+  setpoint: { helps: ['energy', 'comfort'], check: ['Ask the people in the room if they want it this way.', 'If they do, dismiss this and say so. It stays quiet for 90 days.'] },
+  sat: { helps: ['energy'], check: ['Watch the room for an hour. The app does this too.', 'If the room gets humid, put it back.'] },
+  chw: { helps: ['energy', 'cooling'], check: ['Watch room humidity for the next hour.', 'If a cooling valve goes wide open, put it back.'] },
+  drift: { helps: ['equipment'], check: ['Clean the condenser coil.', 'Check door gaskets, the evaporator fan and frost.'] }
+};
+const CHECK_BOX = ['See if the door is left open or a warm delivery goes in at that hour.', 'Check door gaskets, the evaporator fan and frost on the coil.', 'Move the food if it gets there, and log the reading.'];
+const CHECK_TANK = ['See if the water heater is firing and keeping up.', 'Look for a big draw at that hour, like dishes or laundry.', 'Check the recirculation pump.'];
+const FILTERS = ['Make sure the right size is on the shelf.', 'Change them at the next round and log it.'];
+/* How sure, in three steps, and what it rests on. Set by how direct the evidence is, never guessed. */
+function surety(k, i) {
+  const S = (level, why) => ({ sure: level, sure_why: why });
+  if (i.sure) return S(i.sure, i.sure_why);
+  switch (k) {
+    case 'holds': return S('high', 'Read straight from the controller.');
+    case 'tower': return S('high', 'Read straight from the chiller.');
+    case 'fight': return S('high', 'Both valves read open for two hours.');
+    case 'freeze': return S('high', 'The hold is read from the controller. The low is the weather service forecast.');
+    case 'freshair': return S('medium', 'The 0% is read from the controller. The right number for this unit is on the drawings.');
+    case 'setpoint': return S('medium', 'The setpoint is read from the controller. It may be set this way on purpose.');
+    case 'sat': return S('medium', 'Based on two hours of readings. People and weather can change it.');
+    case 'chw': return S('medium', 'Based on an hour of valve positions across the building.');
+    default: return S('medium', 'Based on how it usually runs.');
+  }
+}
 const getS = k => { const r = db.prepare('SELECT v FROM bas_ctl_state WHERE k=?').get(k); return r ? r.v : null; };
 const setS = (k, v) => db.prepare('INSERT INTO bas_ctl_state (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k, String(v));
+for (const c of ['more TEXT', 'why_not TEXT']) try { db.exec(`ALTER TABLE adv_items ADD COLUMN ${c}`); } catch (e) { /* already there */ }
 const modes = () => { const m = Object.fromEntries(Object.keys(STRATEGIES).map(k => [k, 'suggest'])); db.prepare('SELECT * FROM adv_modes').all().forEach(r => { if (m[r.strategy]) m[r.strategy] = r.mode; }); return m; };
 const iso = t => new Date(t == null ? Date.now() : t).toISOString();
 const f1 = v => v == null ? '?' : (Math.round(v * 10) / 10).toString();
@@ -86,14 +126,14 @@ const RUN = {
       const c = C.find(l.key); if (!c) continue;
       const n = nm(c);
       out.push({ sig: 'hold:' + id, unit: c.tag || '', title: `Release ${n}`, why: `${l.requested_by} held it ${c.kind === 'bin' ? (l.value ? 'on' : 'off') : `at ${f1(l.value)}${c.units}`} ${ago(l.done_at)} ago and it is still held.`,
-        facts: [`Reason given: ${l.reason}`], expect: 'The BAS program takes it back.', key: l.key, action: 'release', level: 'warn', watch: watchOf(C, c) });
+        facts: [`Reason given: ${l.reason}`], expect: 'The BAS program takes it back.', key: l.key, action: 'release', level: 'warn', trend: trendOf(l.key, c), watch: watchOf(C, c) });
     }
     const names = P.devNames();
     for (const h of P.held()) {
       const id = h.dev + ':' + h.obj; if (seen.has(id) || Date.now() - Date.parse(h.since) < 24 * HOUR || out.length >= 12) continue;
       const c = C.find(P.keyOf(h.dev, h.obj)), n = c ? nm(c) : `${h.name || h.obj} on ${names[h.dev] || h.dev}`;
       out.push({ sig: 'hold:' + id, unit: (c && c.tag) || '', title: c ? `Release ${n}` : `Held by hand: ${n}`, why: `Someone is holding it at ${f1(h.value)} at priority 8, outside this app. First seen ${ago(h.since)} ago.`,
-        facts: [`${h.dev} ${h.obj}`, 'Make sure it is not held for a repair before you release it.'], expect: 'The BAS program takes it back.', key: c ? c.key : null, action: 'release', level: 'warn', watch: c ? watchOf(C, c) : null });
+        facts: [`${h.dev} ${h.obj}`, 'Make sure it is not held for a repair before you release it.'], expect: 'The BAS program takes it back.', key: c ? c.key : null, action: 'release', level: 'warn', trend: trendOf(c ? c.key : P.keyOf(h.dev, h.obj), c), watch: c ? watchOf(C, c) : null });
     }
     return out;
   },
@@ -136,7 +176,7 @@ const RUN = {
       const c = C.ahuC.find(x => x.ahu === a.dev && x.role === 'oa_dmp' && x.obj); if (!c || !(a.values.oa_dmp >= 40)) continue;
       const p = db.prepare('SELECT level FROM bas_prio WHERE dev=? AND obj=? AND checked>?').get(c.dev, c.obj, iso(Date.now() - 6 * HOUR)), l = db.prepare(`SELECT action, priority FROM bas_commands WHERE key=? AND status='done' ORDER BY id DESC LIMIT 1`).get(c.key);
       if (!(p ? p.level === 8 : l && l.action === 'write' && l.priority === 8)) continue;
-      out.push({ sig: 'freeze:' + a.dev, unit: a.tag, title: `Release ${nm(c)} before the freeze`, why: `It is held at ${Math.round(a.values.oa_dmp)}% and the forecast low is ${Math.round(C.low.temp)}°F around ${clock(C.low.t)}.`, facts: ['A damper held open in a freeze can freeze the coils.'], expect: 'The low limit and freezestat logic can close it.', key: c.key, action: 'release', level: 'critical', watch: { space: `ahu.${a.dev}.space` } });
+      out.push({ sig: 'freeze:' + a.dev, unit: a.tag, title: `Release ${nm(c)} before the freeze`, why: `It is held at ${Math.round(a.values.oa_dmp)}% and the forecast low is ${Math.round(C.low.temp)}°F around ${clock(C.low.t)}.`, facts: ['A damper held open in a freeze can freeze the coils.'], expect: 'The low limit and freezestat logic can close it.', key: c.key, action: 'release', level: 'critical', trend: `ahu.${a.dev}.oa_dmp,ahu.${a.dev}.mat`, until: Date.parse(C.low.t), watch: { space: `ahu.${a.dev}.space` } });
     }
     const hp = C.ctl.CATALOG.find(x => x.key === 'hw_pump');
     if (C.v.hw_pump === 0) { const m = C.ctl.mapped(hp).object; out.push({ sig: 'freeze:hwp', unit: 'HW plant', title: 'Start the hot water pump before the freeze', why: `The pump is off and the forecast low is ${Math.round(C.low.temp)}°F around ${clock(C.low.t)}.`, facts: ['Moving water is what keeps coils from freezing.'], expect: 'Water moves through every coil on the loop.', key: m ? 'hw_pump' : null, action: 'write', value: 1, prev: 0, level: 'critical', trend: 'hws,hwr' }); }
@@ -172,34 +212,42 @@ const RUN = {
       if (usual != null && usual >= 0.9 && off && off.hi === 0) {
         const held = u.id.startsWith('ahu.') && C.ahuC.find(c => c.ahu === +u.id.slice(4) && c.role === 'fan_cmd'), l = held && db.prepare(`SELECT * FROM bas_commands WHERE key=? AND status='done' ORDER BY id DESC LIMIT 1`).get(held.key), mine = l && l.action === 'write' && l.value === 0;
         out.push({ sig: 'off:' + u.id, unit: u.tag, title: `${u.tag} ${u.name} is off and normally runs now`, why: `It ran at this hour on ${same.filter(r => r[1] > 0.5).length} of the last ${same.length} days.`,
+          sure: u.x.fan_cmd === 1 ? 'high' : 'medium', sure_why: u.x.fan_cmd === 1 ? 'The fan is called on and its status reads off. The status switch itself could be bad.' : `Based on its habit at this hour over ${same.length} days. A schedule change or a holiday would look the same.`,
           facts: [u.x.occ === 0 ? 'The BAS has it unoccupied, so look at its schedule, a holiday, or a manual unoccupied.' : u.x.occ >= 1 ? 'The BAS has it occupied, so it should be running.' : 'Occupancy is not mapped for this unit.', u.x.fan_cmd === 1 ? 'The fan is commanded on but not proven: check the disconnect, overload, belt and motor.' : u.x.fan_cmd === 0 ? 'The fan is not commanded on.' : '', mine ? `${l.requested_by} held it off in the app: ${l.reason}` : '', u.x.space != null ? `Space ${f1(u.x.space)}°F` : ''].filter(Boolean),
           key: mine ? held.key : null, action: 'release', expect: mine ? 'The schedule takes the fan back.' : '', level: 'warn', trend: `${u.id}.${k},${u.id}.space` });
       }
       const n = H.filter(r => r[0] > Date.now() - 80 * HOUR && [1, 2, 3].includes(hod(r[0]))); if (n.length >= 8 && n.every(r => r[1] > 0.95)) night.push(u);
     }
-    if (night.length) out.push({ sig: 'night', kind: 'check', unit: '', title: `${night.length} unit${night.length > 1 ? 's' : ''} ran from 1 to 4 AM every night for 3 nights`, why: night.slice(0, 14).map(u => u.tag).join(', ') + (night.length > 14 ? ' and more' : '') + '.', facts: ['Check each one\'s schedule in Compass. Kitchens, locker rooms and freeze nights can be on purpose.'] });
+    if (night.length) out.push({ sig: 'night', kind: 'check', unit: '', title: `${night.length} unit${night.length > 1 ? 's' : ''} ran from 1 to 4 AM every night for 3 nights`, why: night.slice(0, 14).map(u => u.tag).join(', ') + (night.length > 14 ? ' and more' : '') + '.', sure: 'medium', sure_why: 'The run hours are measured. Some may be on purpose.', facts: ['Check each one\'s schedule in Compass. Kitchens, locker rooms and freeze nights can be on purpose.'] });
     return out;
   },
   ahead() {
-    return require('./forecast').all().filter(t => t.warn && t.warn.likely).slice(0, 10).map(t => ({ sig: 'ahead:' + t.key, kind: 'check', unit: t.tag, level: t.kind === 'box' || t.kind === 'tank' ? 'warn' : 'info', title: `${t.tag} ${t.name} may reach ${f1(t.warn.value)}°F by ${clock(t.warn.at)}`,
-      why: `${f1(t.now)}°F now. That would be ${t.warn.side} ${t.kind === 'room' ? 'its setpoint by more than 3°F' : t.warn.name}.`, facts: [`Tested on ${t.tests} past hours, the 6-hour forecast missed by ${t.miss}°F on average.`, t.weather ? '' : 'No weather forecast right now, so yesterday\'s outside air was used.'].filter(Boolean), trend: t.key }));
+    return require('./forecast').all().filter(t => t.warn && t.warn.likely).slice(0, 10).map(t => {
+      const c = t.warn.chance, full = t.name.toLowerCase().startsWith(t.tag.toLowerCase()) ? t.name : `${t.tag} ${t.name}`, food = t.kind === 'box', tank = t.kind === 'tank';
+      return { sig: 'ahead:' + t.key, kind: 'check', unit: t.tag, level: food || tank ? 'warn' : 'info', title: `${full} may reach ${f1(t.warn.value)}°F by ${clock(t.warn.at)}`,
+        why: `${f1(t.now)}°F now. That would be ${t.warn.side} ${t.warn.name}.`,
+        sure: c != null && c >= 0.9 && t.tests >= 60 ? 'high' : 'medium', sure_why: `The 6-hour forecast missed by ${t.miss}°F on average over ${t.tests} past tests.${t.weather ? '' : ' There is no weather forecast right now, so yesterday\'s outside air was used.'}`,
+        facts: [], chance: c, until: t.warn.at, helps: food ? ['food', 'equipment'] : tank ? ['hotwater'] : ['comfort'], check: food ? CHECK_BOX : tank ? CHECK_TANK : null, trend: t.key };
+    });
   },
   drift(C) {
     const tl = require('./trendlog'), out = [], mean = a => a.reduce((s, r) => s + r.a, 0) / a.length;
     for (const e of C.equip.filter(e => e.kind === 'ref')) {
       const D = tl.daily(`${e.id}.temp`, 35).filter(r => r.n >= 18), a = D.slice(-7), b = D.slice(0, -7); if (a.length < 6 || b.length < 10) continue;
       const m = mean(b), sd = Math.sqrt(b.reduce((s, r) => s + (r.a - m) ** 2, 0) / b.length), d = mean(a) - m;
-      if (d > 1.5 && d > 2 * sd) out.push({ sig: 'drift:' + e.id, kind: 'check', unit: e.tag, level: 'warn', title: `${e.name} is running ${f1(d)}°F warmer than last month`, why: `${f1(mean(a))}°F this week against ${f1(m)}°F over the ${b.length} days before.`, facts: ['Check the condenser coil, door gaskets, evaporator fan and frost before it becomes a failure.'], trend: `${e.id}.temp` });
+      if (d > 1.5 && d > 2 * sd) out.push({ sig: 'drift:' + e.id, kind: 'check', unit: e.tag, level: 'warn', title: `${e.name} is running ${f1(d)}°F warmer than last month`, why: `${f1(mean(a))}°F this week against ${f1(m)}°F over the ${b.length} days before.`, sure: d > 3 * sd ? 'high' : 'medium', sure_why: `Two averages of daily readings. Its normal day to day swing is ${f1(sd)}°F.`, helps: ['food', 'equipment'], facts: ['Worth finding before it becomes a failure.'], trend: `${e.id}.temp` });
     }
     for (const a of C.ahus) {
       const D = tl.daily(`ahu.${a.dev}.filter_dp`, 28).filter(r => r.n >= 12); if (D.length < 14 || D[D.length - 1].a < 0.1) continue;
       const n = D.length, mx = (n - 1) / 2, my = mean(D), sl = D.reduce((s, r, i) => s + (i - mx) * (r.a - my), 0) / D.reduce((s, r, i) => s + (i - mx) ** 2, 0), left = sl > 0.003 ? (1 - D[n - 1].a) / sl : null;
-      if (left != null && left < 21) out.push({ sig: 'filter:' + a.dev, kind: 'check', unit: a.tag, title: `${a.tag} filters reach 1.0 in. in about ${Math.max(0, Math.round(left))} days`, why: `Pressure drop is ${D[n - 1].a.toFixed(2)} in. and climbing ${(sl * 7).toFixed(2)} in. a week.`, facts: [], trend: `ahu.${a.dev}.filter_dp` });
+      if (left != null && left < 21) out.push({ sig: 'filter:' + a.dev, kind: 'check', unit: a.tag, title: `${a.tag} filters reach 1.0 in. in about ${Math.max(0, Math.round(left))} days`, why: `Pressure drop is ${D[n - 1].a.toFixed(2)} in. and climbing ${(sl * 7).toFixed(2)} in. a week.`, sure: 'medium', sure_why: `A straight line through ${n} days of readings.`, helps: ['equipment', 'energy'], check: FILTERS, facts: [], trend: `ahu.${a.dev}.filter_dp` });
     }
     return out;
   }
 };
 const nm = c => `${c.tag && !String(c.label).startsWith(c.tag) ? c.tag + ' ' : ''}${c.label}`;
+// The held point's own trend, when the app reads it under a name.
+const trendOf = (key, c) => c && c.ahu && ['oa_dmp', 'chw_vlv', 'hw_vlv', 'fan_cmd'].includes(c.role) ? `ahu.${c.ahu}.${c.role === 'fan_cmd' ? 'fan_status' : c.role},ahu.${c.ahu}.space` : c && c.zdmp ? `${c.zdmp}.damper,${c.zdmp}.space` : null;
 const watchOf = (C, c) => c.ahu ? { space: `ahu.${c.ahu}.space` } : c.zdmp ? { space: `${c.zdmp}.space` } : c.pt ? (C.equip.find(e => e.dev === c.dev && (e.kind === 'fcu' || e.kind === 'zone')) ? { space: C.equip.find(e => e.dev === c.dev).id + '.space' } : null) : null;
 
 /* ---------- the loop ---------- */
@@ -216,14 +264,21 @@ function evaluate() {
       try { for (const i of fn(C)) found.set(i.sig, Object.assign({ kind: i.key ? 'change' : 'check', level: 'info', facts: [] }, i, { strategy: k })); }
       catch (e) { failed.add(k); errors.push(`${STRATEGIES[k].name}: ${e.message}`); console.log('Advisor ' + k + ': ' + e.message); }
     }
+    // The same change for two reasons is one suggestion: keep the more serious one and add the other reason to it.
+    const same = new Map(), rank = { critical: 0, warn: 1, info: 2 };
+    for (const i of [...found.values()].sort((a, b) => rank[a.level] - rank[b.level])) {
+      if (!i.key) continue; const id = i.key + '|' + i.action + '|' + (i.action === 'release' ? '' : i.value), first = same.get(id);
+      if (!first) { same.set(id, i); continue; }
+      first.facts = [...new Set(first.facts.concat(i.why, i.facts))]; found.delete(i.sig);
+    }
     db.transaction(() => {
       for (const o of db.prepare(`SELECT id, sig, strategy FROM adv_items WHERE status='open'`).all()) if (!found.has(o.sig) && !failed.has(o.strategy)) db.prepare(`UPDATE adv_items SET status='cleared', updated_at=? WHERE id=?`).run(now, o.id);
       for (const i of found.values()) {
         if (db.prepare(`SELECT 1 FROM adv_items WHERE sig=? AND (status='applied' OR snooze_until>?) LIMIT 1`).get(i.sig, now)) { db.prepare(`UPDATE adv_items SET status='cleared', updated_at=? WHERE sig=? AND status='open'`).run(now, i.sig); continue; }
-        const row = [i.strategy, i.kind, i.unit || '', i.title, i.why || '', JSON.stringify(i.facts), i.expect || '', i.key || null, i.key ? i.action : null, i.value == null ? null : i.value, i.prev == null ? null : i.prev, i.watch ? JSON.stringify(i.watch) : null, i.level, i.trend || null, now];
+        const row = [i.strategy, i.kind, i.unit || '', i.title, i.why || '', JSON.stringify(i.facts), i.expect || '', i.key || null, i.key ? i.action : null, i.value == null ? null : i.value, i.prev == null ? null : i.prev, i.watch ? JSON.stringify(i.watch) : null, i.level, i.trend || null, JSON.stringify(Object.assign({ helps: i.helps || ABOUT[i.strategy].helps, check: i.check || ABOUT[i.strategy].check, chance: i.chance == null ? null : i.chance, until: i.until || null }, surety(i.strategy, i))), now];
         const o = db.prepare(`SELECT id FROM adv_items WHERE sig=? AND status='open'`).get(i.sig);
-        if (o) db.prepare('UPDATE adv_items SET strategy=?, kind=?, unit=?, title=?, why=?, facts=?, expect=?, ctl_key=?, action=?, value=?, prev=?, watch=?, level=?, trend=?, updated_at=? WHERE id=?').run(...row, o.id);
-        else db.prepare('INSERT INTO adv_items (strategy, kind, unit, title, why, facts, expect, ctl_key, action, value, prev, watch, level, trend, updated_at, sig, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(...row, i.sig, now);
+        if (o) db.prepare('UPDATE adv_items SET strategy=?, kind=?, unit=?, title=?, why=?, facts=?, expect=?, ctl_key=?, action=?, value=?, prev=?, watch=?, level=?, trend=?, more=?, updated_at=? WHERE id=?').run(...row, o.id);
+        else db.prepare('INSERT INTO adv_items (strategy, kind, unit, title, why, facts, expect, ctl_key, action, value, prev, watch, level, trend, more, updated_at, sig, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(...row, i.sig, now);
       }
     })();
     for (const o of db.prepare(`SELECT * FROM adv_items WHERE status='open' AND kind='change'`).all()) {
@@ -283,13 +338,27 @@ function review() {
 }
 
 /* ---------- screens ---------- */
-const out = o => Object.assign({}, o, { facts: JSON.parse(o.facts || '[]'), watch: undefined, before: undefined });
+const jp = s => { try { return JSON.parse(s || '{}') || {}; } catch (e) { return {}; } };
+const out = o => { const x = Object.assign({}, o, jp(o.more), { facts: JSON.parse(o.facts || '[]'), watch: undefined, before: undefined, more: undefined }), m = String(o.outcome || '').match(/(-?[\d.]+)°F before, (-?[\d.]+)°F after/); if (m) x.result = [+m[1], +m[2]]; return x; };
+/* How each kind of change turned out here over the last 90 days. */
+function records() {
+  const R = {}, r = k => R[k] = R[k] || { done: 0, worse: 0, wo: 0, no: 0 };
+  for (const x of db.prepare(`SELECT strategy, status, COUNT(*) n FROM adv_items WHERE status IN ('done','worse','reverted','wo','dismissed') AND decided_at>? GROUP BY strategy, status`).all(iso(Date.now() - 90 * 24 * HOUR)))
+    r(x.strategy)[x.status === 'done' ? 'done' : x.status === 'wo' ? 'wo' : x.status === 'dismissed' ? 'no' : 'worse'] += x.n;
+  return R;
+}
+// What matters first inside one level.
+const WEIGHT = { freeze: 0, food: 1, hotwater: 2, comfort: 3, air: 3, equipment: 4, cooling: 4, energy: 5 };
 function view(user) {
   const M = modes(), ctl = require('./controls'), g = ctl.gatewayStatus(), order = { critical: 0, warn: 1, info: 2 };
   const need = [['chw_sp', 'chw'], ['tower_min', 'tower'], ['hw_pump', 'freeze']].filter(([k, s]) => M[s] !== 'off' && !ctl.mapped(ctl.CATALOG.find(c => c.key === k)).object).map(([k, s]) => ({ key: k, label: ctl.CATALOG.find(c => c.key === k).label, strategy: STRATEGIES[s].name }));
-  return { paused: getS('adv_paused') === '1', paused_by: getS('adv_paused_by'), last: lastRun, gateway: { enabled: g.enabled, online: g.online, writes_allowed: g.writes_allowed, point_capable: g.point_capable, version: g.version },
-    strategies: Object.entries(STRATEGIES).map(([k, s]) => ({ key: k, name: s.name, what: s.what, auto: !!s.auto, mode: M[k] })),
-    open: db.prepare(`SELECT * FROM adv_items WHERE status='open'`).all().map(o => Object.assign(out(o), { waiting: o.kind === 'change' && M[o.strategy] === 'auto' ? (o.ctl_key === 'hw_pump' ? 'Pumps always wait for a person' : autoBlock(o)) : '' })).sort((a, b) => order[a.level] - order[b.level] || (a.kind === 'change' ? 0 : 1) - (b.kind === 'change' ? 0 : 1) || a.id - b.id),
+  const R = records(), g30 = iso(Date.now() - 30 * 24 * HOUR), back = db.prepare(`SELECT COUNT(DISTINCT substr(created_at,1,10)) n FROM adv_items WHERE sig=? AND substr(created_at,1,10)<>substr(?,1,10) AND created_at>?`), T = { done: 0, worse: 0, wo: 0, no: 0 }, w = o => WEIGHT[(o.helps || [])[0]] == null ? 6 : WEIGHT[o.helps[0]];
+  Object.values(R).forEach(x => Object.keys(T).forEach(k => { T[k] += x[k]; }));
+  return { record: T, paused: getS('adv_paused') === '1', paused_by: getS('adv_paused_by'), last: lastRun, gateway: { enabled: g.enabled, online: g.online, writes_allowed: g.writes_allowed, point_capable: g.point_capable, version: g.version },
+    strategies: Object.entries(STRATEGIES).map(([k, s]) => ({ key: k, name: s.name, what: s.what, auto: !!s.auto, mode: M[k], helps: ABOUT[k].helps, record: R[k] || null,
+      // Worked every time so far: worth asking if it may do this one alone.
+      earned: !!s.auto && M[k] === 'suggest' && user.role === 'admin' && !!R[k] && R[k].done >= 5 && !R[k].worse })),
+    open: db.prepare(`SELECT * FROM adv_items WHERE status='open'`).all().map(o => Object.assign(out(o), { back: back.get(o.sig, o.created_at, g30).n, waiting: o.kind === 'change' && M[o.strategy] === 'auto' ? (o.ctl_key === 'hw_pump' ? 'Pumps always wait for a person' : autoBlock(o)) : '' })).sort((a, b) => order[a.level] - order[b.level] || w(a) - w(b) || (a.kind === 'change' ? 0 : 1) - (b.kind === 'change' ? 0 : 1) || a.id - b.id),
     history: db.prepare(`SELECT a.*, c.status cmd_status, c.result cmd_result FROM adv_items a LEFT JOIN bas_commands c ON c.id=a.cmd_id WHERE a.status NOT IN ('open','cleared') ORDER BY a.decided_at DESC LIMIT 40`).all().map(out),
     need, can: { decide: ['admin', 'manager', 'tech'].includes(user.role), auto: user.role === 'admin', set: ['admin', 'manager'].includes(user.role) } };
 }
@@ -326,8 +395,9 @@ function mount(app, auth) {
   app.post('/api/plant/advisor/:id/dismiss', auth, (req, res) => {
     if (!work(req)) return no(res, 'Your role can view this but not change it');
     const o = item(req); if (!o || o.status !== 'open') return res.status(409).json({ error: 'This suggestion is no longer open' });
-    const days = Math.min(90, Math.max(1, parseInt((req.body || {}).days, 10) || 7));
-    db.prepare(`UPDATE adv_items SET status='dismissed', decided_by=?, decided_at=?, updated_at=?, outcome=?, snooze_until=? WHERE id=?`).run(req.user.name, iso(), iso(), `Hidden for ${days} day${days > 1 ? 's' : ''}`, iso(Date.now() + days * 24 * HOUR), o.id);
+    const b = req.body || {}, W = { purpose: ['On purpose', 90], handled: ['Already taken care of', 7], wrong: ['Not right', 30], later: ['Not now', 7] }[b.reason];
+    const days = W ? W[1] : Math.min(90, Math.max(1, parseInt(b.days, 10) || 7));
+    db.prepare(`UPDATE adv_items SET status='dismissed', decided_by=?, decided_at=?, updated_at=?, outcome=?, why_not=?, snooze_until=? WHERE id=?`).run(req.user.name, iso(), iso(), `${W ? W[0] + '. ' : ''}Hidden for ${days} day${days > 1 ? 's' : ''}`, W ? b.reason : null, iso(Date.now() + days * 24 * HOUR), o.id);
     res.json(view(req.user));
   });
   app.post('/api/plant/advisor/:id/wo', auth, (req, res) => {
@@ -336,7 +406,7 @@ function mount(app, auth) {
     const R = require('./worepeat'), key = 'adv:' + o.sig, have = R.openFor(key); // still open from last time
     const id = db.transaction(() => {
       const w = have ? have.id : db.prepare(`INSERT INTO work_orders (building, location, title, description, category, priority, status, source, created_by) VALUES (?,?,?,?,?,?,?,?,?)`)
-        .run('Clubhouse', o.unit || '', o.title.slice(0, 160), [o.why, ...JSON.parse(o.facts || '[]'), 'From Plant Advisor.'].filter(Boolean).join('\n'), 'HVAC', o.level === 'critical' ? 'high' : 'normal', 'open', 'manual', req.user.name).lastInsertRowid;
+        .run('Clubhouse', o.unit || '', o.title.slice(0, 160), [o.why, ...JSON.parse(o.facts || '[]'), ...(jp(o.more).check || []).map((c, i) => `${i ? '' : 'What to check:\n'}${i + 1}. ${c}`), 'From Plant Advisor.'].filter(Boolean).join('\n'), 'HVAC', o.level === 'critical' ? 'high' : 'normal', 'open', 'manual', req.user.name).lastInsertRowid;
       R.addKey(key, w);
       db.prepare(`UPDATE adv_items SET status='wo', decided_by=?, decided_at=?, updated_at=?, wo_id=?, outcome=?, snooze_until=? WHERE id=?`).run(req.user.name, iso(), iso(), w, `Work order #${w}`, iso(Date.now() + 7 * 24 * HOUR), o.id); return w;
     })();

@@ -10,6 +10,10 @@
  *  3. Watch. While the event runs, room and equipment problems go to the top
  *     of the alert list.
  *  4. Report after. Comfort, alarms and repairs during the event.
+ *
+ * 1/2: each thing to fix says what it is worth in the score and what to do
+ * next, rooms show where they are headed by the start when the forecast
+ * reaches that far, and times that wait for an OK are listed on the screen.
  */
 const { db } = require('./db');
 const TZ = process.env.TZ_NAME || 'America/Chicago';
@@ -91,6 +95,22 @@ function snapshot() {
   return (snap = s);
 }
 
+/* What a room should read when the doors open, from the 12-hour forecast. */
+let fcx = { at: 0, c: null };
+function atDoors(id, start) {
+  const t = Date.parse(toUtcIso(start)), now = Date.now(); if (t <= now || t - now > 12 * HOUR) return null;
+  try {
+    const F = require('./forecast'); if (now - fcx.at > 60000) fcx = { at: now, c: F.context() };
+    const p = F.predict(id + '.space', fcx.c); if (p.state !== 'ok') return null;
+    const L = [[now, p.now, 0]].concat(p.points), i = L.findIndex(x => x[0] >= t); if (i < 1) return null;
+    const a = L[i - 1], b = L[i], k = (t - a[0]) / (b[0] - a[0]), r1 = x => Math.round(x * 10) / 10;
+    return { v: r1(a[1] + (b[1] - a[1]) * k), band: r1(Math.max(a[2], b[2])) };
+  } catch (e) { return null; }
+}
+/* The next step for each kind of problem. */
+const NEXT = { rooms: '', map: 'Link its unit in the room map.', pm: 'Do the PM before the event, or move it past it.', kitchen: 'Check the box and log a new reading.', lifesafety: 'Put the device back in service, or set up a fire watch if the code calls for one.', event: 'Move the work or warn the crew.' };
+const points = L => { const red = L.filter(i => i.level === 'red').length, yel = L.length - red; return Math.max(0, 100 - Math.min(80, red * 30) - Math.min(35, yel * 7)); };
+
 /* ---------- 1. readiness ---------- */
 const FOOD = /wedding|banquet|party|dinner|reception|brunch|lunch|open house|member event|holiday/i;
 function readiness(ev, all) {
@@ -113,15 +133,15 @@ function readiness(ev, all) {
       const u = S.units[id]; if (!u) return;
       const v = u.v, rs = m.list.filter(r => r.equip.includes(id));
       const known = Object.values(v).some(x => x != null);
-      if (!known) { bad++; add('yellow', `${u.tag} is not reporting`, 'No readings from this unit.'); return; }
+      if (!known) { bad++; add('yellow', `${u.tag} is not reporting`, 'No readings from this unit.', { next: 'Check the controller has power and is on the network.' }); return; }
       const cmd = v.fan_cmd, st = v.fan_status, running = st != null ? st >= 1 : cmd != null ? cmd >= 1 : null;
-      if (cmd != null && cmd >= 1 && st === 0) { bad++; add('red', `${u.tag} fan is called on but not running`, rs.map(r => r.name).join(', '), { tag: u.tag }); }
-      else if (phase === 'live' && running === false) { bad++; add('red', `${u.tag} is off during the event`, rs.map(r => r.name).join(', '), { tag: u.tag }); }
+      if (cmd != null && cmd >= 1 && st === 0) { bad++; add('red', `${u.tag} fan is called on but not running`, rs.map(r => r.name).join(', '), { tag: u.tag, next: 'Check the disconnect, overload, belt and status switch.' }); }
+      else if (phase === 'live' && running === false) { bad++; add('red', `${u.tag} is off during the event`, rs.map(r => r.name).join(', '), { tag: u.tag, next: 'Put it in occupied in Compass, then see that the fan starts.' }); }
       // A room drifts when its unit is off, so temperature only counts while running.
       if (running && v.space != null) rs.forEach(r => {
         const d = v.space - r.target; if (Math.abs(d) <= r.band) return; bad++;
         add(Math.abs(d) > r.band * 2 || phase === 'live' ? 'red' : 'yellow', `${r.name} is ${Math.round(v.space * 10) / 10}°F, target ${r.target}°F`,
-          d > 0 ? (v.chw_vlv >= 95 ? `${u.tag} chilled water valve is wide open and not keeping up.` : `${u.tag} is running warm.`) : `${u.tag} is running cold.`, { tag: u.tag });
+          d > 0 ? (v.chw_vlv >= 95 ? `${u.tag} chilled water valve is wide open and not keeping up.` : `${u.tag} is running warm.`) : `${u.tag} is running cold.`, { tag: u.tag, next: d > 0 ? (v.chw_vlv >= 95 ? 'Check the coil, the filter and chilled water to this unit.' : 'Check its setpoint and that the cooling valve is opening.') : 'Check its setpoint and that the heating valve is opening.' });
       });
     });
     S.alarms.filter(a => tags.includes(a.equipment)).forEach(a => {
@@ -160,15 +180,16 @@ function readiness(ev, all) {
     ok('Life safety', !f.length);
   }
   const clash = (ev.conflicts || []).filter(c => c.type !== 'kitchen' && c.type !== 'lifesafety');
-  if (clash.length) add('yellow', `${clash.length} job${clash.length > 1 ? 's' : ''} scheduled during the event`, clash.slice(0, 3).map(c => c.title).join(' · '), { act: 'event' });
+  if (clash.length) add('yellow', `${clash.length} job${clash.length > 1 ? 's' : ''} scheduled during the event`, [...new Set(clash.map(c => c.title))].slice(0, 3).join(' · '), { act: 'event' });
   ok('No work in the way', !clash.length);
 
   const seen = new Set(), list = issues.filter(i => { const k = i.wo ? 'w' + i.wo : i.title; if (seen.has(k)) return false; seen.add(k); return true; })
     .sort((a, b) => (a.level === 'red' ? 0 : 1) - (b.level === 'red' ? 0 : 1));
   const red = list.filter(i => i.level === 'red').length, yel = list.length - red;
-  const score = Math.max(0, 100 - Math.min(80, red * 30) - Math.min(35, yel * 7));
+  const score = points(list);
+  list.forEach(i => { i.worth = points(list.filter(x => x !== i)) - score; if (!i.next) i.next = NEXT[i.act] || ''; });
   return { phase, hours: Math.round(hours * 10) / 10, status: red ? 'red' : yel ? 'yellow' : 'green', score, issues: list, checks,
-    rooms: m.list.map(r => ({ id: r.id, name: r.name, target: r.target, band: r.band, units: r.equip.map(id => { const u = S.units[id]; return u ? { id, tag: u.tag, space: u.v.space != null ? u.v.space : null, on: u.v.fan_status != null ? u.v.fan_status >= 1 : u.v.fan_cmd != null ? u.v.fan_cmd >= 1 : null } : { id, tag: id }; }) })), matched: m.how, sample: S.sample, bas_live: S.live && !S.sample };
+    rooms: m.list.map(r => ({ id: r.id, name: r.name, target: r.target, band: r.band, units: r.equip.map(id => { const u = S.units[id]; return u ? { id, tag: u.tag, space: u.v.space != null ? u.v.space : null, on: u.v.fan_status != null ? u.v.fan_status >= 1 : u.v.fan_cmd != null ? u.v.fan_cmd >= 1 : null, doors: S.live && !S.sample && phase === 'check' ? atDoors(id, start) : null } : { id, tag: id }; }) })), matched: m.how, sample: S.sample, bas_live: S.live && !S.sample };
 }
 
 /* ---------- 2. schedule from the booking ---------- */
@@ -208,7 +229,9 @@ function list(days) {
   const all = rooms();
   return require('./round2').upcomingEvents(days || 45).filter(e => e.kind !== 'Closure').map(e => {
     const r = readiness(e, all), s = db.prepare('SELECT approved_by, approved_at, wo_id FROM ap_schedules WHERE event_id=?').get(e.id);
-    return Object.assign({ id: e.id, title: e.title, kind: e.kind, start_date: e.start_date, end_date: e.end_date, start_time: e.start_time, end_time: e.end_time, guests: e.guests, buildings: e.buildings, schedule: s || null }, r);
+    // Times for anything in the next week that nobody has approved yet.
+    const p = !s && r.phase !== 'live' && r.phase !== 'done' && r.hours <= 168 && r.rooms.length ? plan(e, all) : null;
+    return Object.assign({ plan: p && p.units.length ? p : null, id: e.id, title: e.title, kind: e.kind, start_date: e.start_date, end_date: e.end_date, start_time: e.start_time, end_time: e.end_time, guests: e.guests, buildings: e.buildings, schedule: s || null }, r);
   });
 }
 function alerts(user) {
@@ -278,4 +301,4 @@ function mount(app, auth) {
     db.prepare('UPDATE ap_rooms SET active=0 WHERE id=?').run(req.params.id); res.json({ ok: true });
   });
 }
-module.exports = { mount, alerts, readiness, roomsFor, span };
+module.exports = { mount, alerts, readiness, roomsFor, span, toUtcIso };
