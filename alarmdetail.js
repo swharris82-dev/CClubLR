@@ -110,7 +110,7 @@ function readings(a) {
   const keys = keysFor(a).filter(k => plant.POINTS.some(p => p.key === k) || /\./.test(k)).slice(0, 18);
   if (!keys.length) return [];
   const at = db.prepare('SELECT value, text, ts FROM plant_readings WHERE key=? AND ts<=? AND ts>=? ORDER BY ts DESC LIMIT 1');
-  const span = db.prepare('SELECT MIN(value) lo, MAX(value) hi, COUNT(*) n FROM plant_readings WHERE key=? AND ts>=? AND ts<=? AND value IS NOT NULL');
+  const span = db.prepare('SELECT MIN(value) lo, MAX(value) hi, COUNT(*) n FROM plant_readings WHERE key=? AND ts>=? AND ts<=? AND value>-100');
   const latest = db.prepare('SELECT value, text, ts FROM plant_latest WHERE key=?');
   const t0 = a.started_at, end = a.cleared_at || iso();
   const back = t => iso(new Date(Date.parse(t) - 3600e3));

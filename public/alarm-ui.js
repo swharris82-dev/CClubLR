@@ -87,6 +87,7 @@ function alDraw(){
   if(wid)acts.push('<button class="btn-2" onclick="closeSheet();openWo('+wid+')">Open work order #'+wid+(wcl?' (closed)':'')+'</button>');
   if(wr&&(!wid||(wcl&&active)))acts.push('<button class="btn'+(d.diagnosis?'':'-2')+'" id="alWoBtn" onclick="alWo()">Create work order</button>');
   if(wr&&active&&!(a.acked_by||a.acked))acts.push('<button class="btn-2" onclick="alAck()">Acknowledge</button>');
+  if(window.snAlarmBtn&&!d.demo&&active)acts.push(snAlarmBtn(a));
   const tr=alTrendFor(a);if(tr)acts.push('<button class="btn-2" onclick="alGoTrend()">Show trend</button>');
   if(d.unit||alAhuDev(a))acts.push('<button class="btn-2" onclick="alGoEquip()">Open '+esc(d.unit?d.unit.apt:'air handler')+'</button>');
   acts.push('<button class="btn-2" onclick="alCopy()">Copy summary</button>');

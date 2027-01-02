@@ -90,6 +90,7 @@ const AHU_KEYS = new Set();
 AHUS.forEach(a => AHU_PTS.forEach(p => AHU_KEYS.add(`ahu.${a.dev}.${p.key}`)));
 const bas = require('./bas');
 const fanproof = require('./fanproof');
+const sensors = require('./sensors');
 const watchdog = require('./watchdog');
 const validKey = k => KEYS.has(k) || AHU_KEYS.has(k) || bas.validKey(k);
 
@@ -121,7 +122,8 @@ function ahuValues(v, a) {
   const x = {}; let ts = '';
   AHU_PTS.forEach(p => { const r = v[`ahu.${a.dev}.${p.key}`]; x[p.key] = r ? num(r.value) : null; if (r && r.ts > ts) ts = r.ts; });
   fanproof.dropOld(x, k => (v[`ahu.${a.dev}.${k}`] || {}).ts, ts);
-  return { x, ts };
+  const bad = sensors.clean(`ahu.${a.dev}`, x, v);
+  return { x, ts, bad };
 }
 
 db.exec(`
@@ -283,7 +285,7 @@ function evaluate() {
   for (const r of RULES) { const h = r.test(x); if (h) hits.push(Object.assign({ id: r.id, level: r.level, eq: r.eq }, h)); }
   for (const a of AHUS) {
     const { x: ax, ts } = ahuValues(v, a);
-    if (ts && (Date.now() - Date.parse(ts)) < STALE_MIN * 60000) hits.push(...ahuHits(a, ax, x));
+    if (ts && (Date.now() - Date.parse(ts)) < STALE_MIN * 60000) { hits.push(...ahuHits(a, ax, x)); const sh = sensors.hit(`ahu.${a.dev}`, a.tag, a.name, v, a.mz || !!v[`ahu.${a.dev}.hd`]); if (sh) hits.push(sh); }
   }
   hits.push(...bas.hits(v));
   hits.push(...fanproof.offline(AHUS.map(a => ({ id: `ahu.${a.dev}`, ahu: true, dev: a.dev, tag: a.tag, name: a.name, ts: ahuValues(v, a).ts }))
@@ -312,10 +314,13 @@ function evaluate() {
   for (const cur of open) {
     if (hitIds.has(cur.rule)) { goneSince.delete(cur.id); continue; }
     let gone = now;
-    if (!CLEAR_NOW.test(cur.rule)) {
+    // "Sensor not working" stays through missed scans, and goes at once when no sensor is expected there.
+    const sen = sensors.hold(cur.rule, v, id => { const a = AHUS.find(q => 'ahu.' + q.dev === id); return !!a && (a.mz || !!v[id + '.hd']); });
+    if (sen === 'hold') { goneSince.delete(cur.id); continue; }
+    if (sen !== 'off' && !CLEAR_NOW.test(cur.rule)) {
       if (!goneSince.has(cur.id)) goneSince.set(cur.id, now);
       gone = goneSince.get(cur.id);
-      if (Date.parse(now) - Date.parse(gone) < (CLEAR_MIN[cur.level] || CLEAR_MIN.warn) * 60000) continue;
+      if (Date.parse(now) - Date.parse(gone) < (sen === '' ? sensors.CLEAR_MIN : CLEAR_MIN[cur.level] || CLEAR_MIN.warn) * 60000) continue;
       goneSince.delete(cur.id);
     }
     db.prepare('UPDATE plant_alarms SET cleared_at=? WHERE id=?').run(gone, cur.id);
@@ -387,7 +392,7 @@ function status() {
     boxes: (() => { try { return require('./boxes').list(equip); } catch (e) { return []; } })(),
     equip_roles: bas.ROLES,
     hw_map: (() => { try { return bas.hwMap(); } catch (e) { return {}; } })(),
-    ahus: AHUS.map(a => { const { x, ts } = ahuValues(v, a); cmdApply(x, v, cmds, `ahu.${a.dev}.`, r => `ahu.${a.dev}.${r}`); return Object.assign({}, a, { values: x, ts: ts || null }); }),
+    ahus: AHUS.map(a => { const { x, ts, bad } = ahuValues(v, a); cmdApply(x, v, cmds, `ahu.${a.dev}.`, r => `ahu.${a.dev}.${r}`); return Object.assign({}, a, { values: x, ts: ts || null, bad: bad || undefined }); }),
     cmds: Object.values(cmds),
     starts_1h: startsSince(iso(new Date(Date.now() - 3600e3))),
     starts_2h: startsSince(iso(new Date(Date.now() - 2 * 3600e3))),
@@ -463,6 +468,7 @@ function mount(app, auth) {
   require('./trendlog').mount(app, auth);
   require('./forecast').mount(app, auth);
   require('./advisor').mount(app, auth);
+  sensors.mount(app, auth);
   // Gateway feed. Not behind staff login: uses the plant key instead.
   app.post('/api/plant/ingest', (req, res) => {
     if (!keyOk(req)) return res.status(401).json({ error: 'Bad or missing plant key' });
@@ -533,13 +539,14 @@ function mount(app, auth) {
     const end = Date.now() - offset * 3600e3;
     const since = iso(new Date(end - hours * 3600e3)), until = iso(new Date(end));
     const out = {};
-    const q = db.prepare(`SELECT (CAST(strftime('%s', ts) AS INTEGER) / ${bucket}) * ${bucket} b, AVG(value) v
-                          FROM plant_readings WHERE key=? AND ts>=? AND ts<=? AND value IS NOT NULL GROUP BY b ORDER BY b`);
+    const sql = ok => db.prepare(`SELECT (CAST(strftime('%s', ts) AS INTEGER) / ${bucket}) * ${bucket} b, AVG(value) v
+                          FROM plant_readings WHERE key=? AND ts>=? AND ts<=? AND value IS NOT NULL${ok} GROUP BY b ORDER BY b`);
+    const q = sql(' AND value>-100'), qRaw = sql(''); // raw points are charted as they came
     for (const k of keys) {
       // Calculated zone discharge air (no sensor): built from the zone damper and the air handler decks.
       const cm = k.match(/^zone\.(\d+)\.sat_calc$/);
       out[k] = cm ? bas.satCalcSeries(+cm[1], since, until, bucket).map(([t, v]) => [t + offset * 3600e3, v])
-        : require('./trendlog').older(k, since, until, bucket, roleTrend(q, k, since, until, bucket)).map(r => [r.b * 1000 + offset * 3600e3, Math.round(r.v * 10) / 10]);
+        : require('./trendlog').older(k, since, until, bucket, roleTrend(k.startsWith('pt.') ? qRaw : q, k, since, until, bucket)).map(r => [r.b * 1000 + offset * 3600e3, Math.round(r.v * 10) / 10]);
     }
     res.json({ hours, offset, bucket, series: out, changes: req.query.changes ? require('./trendlog').changes(keys, since, until) : undefined });
   });
@@ -665,4 +672,4 @@ function alerts(user) {
 }
 
 const alwaysPages = a => pagesAnytime(a, String(process.env.ALARM_LEVELS || 'critical').split(',').map(s => s.trim()));
-module.exports = { alwaysPages, isDaytime, mount, alerts, alarmNotices, status, POINTS, RULES, AHUS, AHU_PTS, ahuHits, evaluate };
+module.exports = { alwaysPages, isDaytime, mount, alerts, alarmNotices, status, POINTS, RULES, AHUS, AHU_PTS, ahuHits, evaluate, latest };

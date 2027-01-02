@@ -56,7 +56,7 @@ const ago = t => { const h = (Date.now() - Date.parse(t)) / HOUR; return h < 48 
 const fresh = (ts, min) => !!ts && Date.now() - Date.parse(ts) < (min || 15) * 60000;
 
 function avg(key, hours) { // time-weighted enough: readings every scan
-  const r = db.prepare('SELECT AVG(value) a, MIN(value) lo, MAX(value) hi, COUNT(*) n FROM plant_readings WHERE key=? AND ts>=? AND value IS NOT NULL').get(key, iso(Date.now() - hours * HOUR));
+  const r = db.prepare('SELECT AVG(value) a, MIN(value) lo, MAX(value) hi, COUNT(*) n FROM plant_readings WHERE key=? AND ts>=? AND value>-100').get(key, iso(Date.now() - hours * HOUR));
   return r && r.n >= 3 ? r : null;
 }
 function gather() {

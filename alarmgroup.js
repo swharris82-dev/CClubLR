@@ -49,7 +49,7 @@ const KINDS = {
   'ahu.g36econhot': 'Outside air damper open in hot weather', 'ahu.g36noecon': 'Using chilled water when outside air could cool',
   'fcu.temp': 'Fan coil room off its setpoint', 'zone.temp': 'Zone off its setpoint', 'fcu.nocool': 'Fan coil CHW valve wide open, not cooling', 'zone.nocool': 'Zone CHW valve wide open, not cooling',
   'fcu.noheat': 'Fan coil HW valve wide open, not heating', 'fcu.hwleak': 'Fan coil supply air hot with the HW valve closed', 'fcu.fanoff': 'Fan coil fan off with a valve open',
-  'fcu.offline': 'Fan coil controller not answering', 'fcu.sensor': 'Fan coil space sensor reading wrong', 'zone.sensor': 'Zone space sensor reading wrong', 'ef.fan': 'Exhaust fan not proven'
+  'fcu.offline': 'Fan coil controller not answering', 'fcu.sensor': 'Fan coil room sensor not working', 'zone.sensor': 'Zone room sensor not working', 'ef.fan': 'Exhaust fan not proven'
 };
 function kindOf(rule) { const p = String(rule || '').split('.'); return p.length === 3 ? p[0] + '.' + p[2] : ''; }
 
@@ -84,7 +84,7 @@ function history(days = 30, limit = 40) {
   const since = new Date(Date.now() - days * 86400e3).toISOString();
   const rows = db.prepare(`SELECT id, rule, level, equipment, title, detail, started_at, cleared_at, acked_by, wo_id, (dx_json IS NOT NULL) has_dx FROM plant_alarms
     WHERE started_at>=? OR cleared_at IS NULL ORDER BY started_at`).all(since);
-  return condense(rows).sort((a, b) => (b.active - a.active) || (a.last < b.last ? 1 : -1)).slice(0, limit)
+  return condense(rows.filter(a => !require('./sensors').ignored(a.rule))).sort((a, b) => (b.active - a.active) || (a.last < b.last ? 1 : -1)).slice(0, limit)
     .map(x => ({ id: x.id, rule: x.rule, level: x.level, equipment: x.equipment, title: x.title, started_at: x.last, first_at: x.first, count: x.count, minutes: Math.round(x.minutes),
       cleared_at: x.active ? null : x.last_cleared, wo_id: x.wo_id, has_dx: !!x.has_dx }));
 }

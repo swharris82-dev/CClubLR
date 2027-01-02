@@ -399,16 +399,17 @@ function cleanWindow(w, o) {
   return { start: iso(new Date(s)), end: iso(new Date(e)) };
 }
 const isBinaryKey = (k, st) => /(_on|_cmd|_status|_pump|occ|comp_running|fan_cmd|fan_status|fan_fail|_req|recirc|lead|_alarm|_err)$/.test(k) || (st && st.n > 2 && st.min >= 0 && st.max <= 1 && Number.isInteger(st.min) && Number.isInteger(st.max));
+const { READ_OK } = require('./sensors');
 function stats(key, win) {
   if (/^zone\.\d+\.sat_calc$/.test(key)) {
     const s = bas.satCalcSeries(+key.split('.')[1], win.start, win.end, 300).map(p => p[1]);
     if (!s.length) return { n: 0 };
     return { n: s.length, min: Math.min(...s), max: Math.max(...s), avg: s.reduce((a, b) => a + b, 0) / s.length, first: s[0], last: s[s.length - 1] };
   }
-  const r = db.prepare('SELECT COUNT(*) n, MIN(value) min, MAX(value) max, AVG(value) avg FROM plant_readings WHERE key=? AND ts>=? AND ts<=? AND value IS NOT NULL').get(key, win.start, win.end);
+  const r = db.prepare(`SELECT COUNT(*) n, MIN(value) min, MAX(value) max, AVG(value) avg FROM plant_readings WHERE key=? AND ts>=? AND ts<=? AND ${READ_OK}`).get(key, win.start, win.end);
   if (!r || !r.n) return { n: 0 };
-  const f = db.prepare('SELECT value FROM plant_readings WHERE key=? AND ts>=? AND ts<=? AND value IS NOT NULL ORDER BY ts LIMIT 1').get(key, win.start, win.end);
-  const l = db.prepare('SELECT value FROM plant_readings WHERE key=? AND ts>=? AND ts<=? AND value IS NOT NULL ORDER BY ts DESC LIMIT 1').get(key, win.start, win.end);
+  const f = db.prepare(`SELECT value FROM plant_readings WHERE key=? AND ts>=? AND ts<=? AND ${READ_OK} ORDER BY ts LIMIT 1`).get(key, win.start, win.end);
+  const l = db.prepare(`SELECT value FROM plant_readings WHERE key=? AND ts>=? AND ts<=? AND ${READ_OK} ORDER BY ts DESC LIMIT 1`).get(key, win.start, win.end);
   return { n: r.n, min: r.min, max: r.max, avg: r.avg, first: f ? f.value : null, last: l ? l.value : null };
 }
 // How much a point moved, so the report leads with the points that tell the story.
@@ -425,7 +426,7 @@ function series(key, win) {
   const bucket = Math.max(300, Math.ceil(span / 220 / 300) * 300);
   if (/^zone\.\d+\.sat_calc$/.test(key)) return bas.satCalcSeries(+key.split('.')[1], win.start, win.end, bucket);
   return db.prepare(`SELECT (CAST(strftime('%s', ts) AS INTEGER) / ${bucket}) * ${bucket} b, AVG(value) v
-      FROM plant_readings WHERE key=? AND ts>=? AND ts<=? AND value IS NOT NULL GROUP BY b ORDER BY b`)
+      FROM plant_readings WHERE key=? AND ts>=? AND ts<=? AND ${READ_OK} GROUP BY b ORDER BY b`)
     .all(key, win.start, win.end).map(r => [r.b * 1000, Math.round(r.v * 100) / 100]);
 }
 
@@ -479,6 +480,7 @@ function latestFor(keys) {
 function alarmsIn(win, groups, w) {
   let rows = [];
   try { rows = db.prepare('SELECT id, rule, level, equipment, title, detail, started_at, cleared_at, acked_by, wo_id FROM plant_alarms WHERE (started_at<=? AND (cleared_at IS NULL OR cleared_at>=?)) OR wo_id=? ORDER BY started_at').all(win.end, win.start, w.id); } catch (e) { return []; }
+  rows = rows.filter(a => !require('./sensors').ignored(a.rule)); // no sensor there, so nothing failed
   const ids = new Set(groups.map(g => g.id)), tags = new Set(groups.map(g => String(g.tag || '').toUpperCase()));
   // A central plant alarm belongs in the report when the points it is about are among the
   // report's points (outside air alone doesn't count, every plant alarm uses it). Before
