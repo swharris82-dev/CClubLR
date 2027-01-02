@@ -34,7 +34,7 @@ const TR=(()=>{
     '--text:var(--night-text,#f0f4fa);--mid:var(--night-mid,#b4c4da);--dim:var(--night-mid,#b4c4da);--edge:rgba(180,200,230,.2);--panel:rgba(255,255,255,.06);--panel-2:rgba(255,255,255,.06);--c1:#5B9BE0;--c2:#D97A45;--c3:#2FA58B;--c4:#B07CC6;--c5:#B98F2E;--c-past:#6E83A3;--c-grid:rgba(180,200,230,.13);--c-target:#DCE6F4;--ok-bg:rgba(95,211,160,.12);--late:var(--night-late,#FF8B80);--tr-bg:#12264a}'+
   '.trfull .h{display:flex;align-items:center;gap:12px;margin-bottom:4px}.trfull h2{flex:1;margin:0;font:400 26px/1.2 "Libre Caslon Text",Georgia,serif;color:inherit;min-width:0}.trfull .h button{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--edge);background:var(--panel);color:inherit;font:600 15px Figtree,system-ui,sans-serif;cursor:pointer}'+
   '.trfull .plchart{flex:1;height:auto;min-height:0}.trfull .trc b{font-size:24px}.trfull .trx{display:none}.trfull .plrange button{background:transparent;color:var(--mid)}.trfull .plrange button.on{background:var(--c1);color:#0A1730}'+
-  '@media(max-width:640px){.trl{display:grid;grid-template-columns:1fr 1fr}.trc{display:block;padding:6px 10px 7px}.trc b{font-size:18px;margin-right:6px}.trc .av{display:none}.trc .n{font-size:12.5px}.trx{justify-self:end}.trt{top:auto;bottom:calc(100% + 2px)}.trfull h2{font-size:21px}.trfull{padding-left:12px;padding-right:12px}}';
+  '@media(max-width:640px){.trl{display:grid;grid-template-columns:1fr 1fr}.trc{display:block;padding:6px 10px 7px}.trc b{font-size:18px}.trc small{display:block;white-space:normal;line-height:1.3}.trc.pv{grid-column:1/-1;margin-right:52px;min-height:44px;box-sizing:border-box;display:grid}.trc.pv+.trx{grid-column:2;margin-top:-50px}.trc .av{display:none}.trc .n{font-size:12.5px}.trx{justify-self:end}.trt{top:auto;bottom:calc(100% + 2px)}.trfull h2{font-size:21px}.trfull{padding-left:12px;padding-right:12px}}';
   document.head.appendChild(css);
   const NS='http://www.w3.org/2000/svg', E=s=>typeof esc==='function'?esc(s):String(s==null?'':s);
   let REAL=false; // a chart of logged readings keeps real dates even while the plant is simulated
@@ -77,7 +77,7 @@ const TR=(()=>{
         if(old)s='at '+flab(e[0])+(s?'. '+s:'')}
       else s='no readings';
       return '<'+tg+' class="'+cl+'"'+(l.tap?' onclick="'+E(l.tap)+'" aria-pressed="'+!l.hidden+'"':'')+(l.title?' title="'+E(l.title)+'"':'')+'>'+(o.bare&&!full?'':'<span class="n">'+key(l)+'<span>'+E(l.n)+'</span></span>')+'<b>'+b+'</b>'+(s&&!l.target&&(few||!p.length)?'<small>'+E(s).replace(/\|(.*)$/,'<span class="av">$1</span>')+'</small>':'')+'</'+tg+'>'}).join('')+
-      (o.prev&&o.prev.pts.length>1?'<div class="trc sp"><span class="n"><svg viewBox="0 0 18 8" aria-hidden="true"><path d="M1 4H17" stroke="var(--c-past)" stroke-width="2.5" stroke-dasharray="5 3"/></svg><span>'+E(pn(o))+'</span></span></div>':'')+
+      (o.prev&&o.prev.pts.length>1?'<div class="trc sp pv"><span class="n"><svg viewBox="0 0 18 8" aria-hidden="true"><path d="M1 4H17" stroke="var(--c-past)" stroke-width="2.5" stroke-dasharray="5 3"/></svg><span>'+E(pn(o))+'</span></span></div>':'')+
       (full||o.noexpand?'':'<button type="button" class="trx" aria-label="Open this chart full screen" title="Full screen">'+XI+'</button>');
     el.classList.add('trl');el.classList.remove('pllegend');
     if(el._h!==h){el._h=h;el.innerHTML=h;const x=el.querySelector('.trx');if(x)x.onclick=()=>open(el)}
