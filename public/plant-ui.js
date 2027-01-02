@@ -673,7 +673,7 @@ function plSetMode(m){PLFORCE=m;PLMODE=m;if(m==='demo'&&!PLSIM)plSimReset();plBu
 function drawPlant(){
   const groups=[['Plant',[['plant','Overview'],['boilers','Heating boilers'],['raypak','Commons Raypak'],['dhw','Domestic hot water'],['controls','Controls'],['trends','Trends'],['history','Trend log'],['faults','York faults']]],
     ['Advisor',[['advisor','Suggestions'],['forecast','Forecast']]],
-    ['Air side',[['floors','Floor plans'],['ahus','Air handlers'],['fcus','Fan coils'],['zones','Zones'],['dat','Discharge air'],['efs','Exhaust fans'],['refs','Walk-ins']]],
+    ['Air side',[['ahus','Air handlers'],['floors','Rooms'],['fcus','Fan coils'],['zones','Zones'],['dat','Discharge air'],['efs','Exhaust fans'],['refs','Walk-ins']]],
     ['BAS',[['bas','All points'],['adjust','Adjust points'],['setup','Gateway']]]];
   const gi=Math.max(0,groups.findIndex(g=>g[1].some(x=>x[0]===PLVIEW)));
   let h='<div class="subnav plgroups">'+groups.map(([n,L],i)=>'<div class="'+(i===gi?'on':'')+'" onclick="PLVIEW=\''+L[0][0]+'\';plBuilt=\'\';drawPlant()">'+n+'</div>').join('')+'</div>'+
@@ -706,8 +706,8 @@ function drawPlant(){
     BLRKEY='';h+=blrViewHtml(PLVIEW);
   }else if(PLVIEW==='raypak'&&typeof rpkViewHtml==='function'){
     h+=rpkViewHtml();
-  }else if(PLVIEW==='floors'&&typeof fpViewHtml==='function'){
-    h+=fpViewHtml();
+  }else if(PLVIEW==='floors'&&typeof rmViewHtml==='function'){
+    h+=rmViewHtml();
   }else if(PLVIEW==='ahus'){
     h+=ahuViewHtml();
   }else if(PLVIEW==='dat'&&typeof datViewHtml==='function'){
@@ -743,7 +743,7 @@ function plRefresh(){
   if(PLVIEW==='plant'&&PLOV==='sum'&&typeof plSumRefresh==='function'){plAlarmCards(A);plSumRefresh();plLog();if(typeof ahuStrip==='function')ahuStrip(A)}
   else if(PLVIEW==='plant'){plUpdateSvg(V,A);plAlarmCards(A);plTiles(V);plLog();if(typeof ahuStrip==='function')ahuStrip(A)}
   if(PLVIEW==='ahus')ahuRefresh(V,A);
-  if(PLVIEW==='floors'&&typeof fpRefresh==='function')fpRefresh();
+  if(PLVIEW==='floors'&&typeof rmRefresh==='function')rmRefresh();
   if((PLVIEW==='boilers'||PLVIEW==='dhw')&&typeof blrRefresh==='function')blrRefresh();
   if(PLVIEW==='raypak'&&typeof rpkRefresh==='function')rpkRefresh();
   if(PLVIEW==='dat'&&typeof datRefresh==='function')datRefresh();

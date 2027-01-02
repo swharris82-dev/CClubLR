@@ -59,7 +59,7 @@ const CTL_AHU_ROLES=['oa_dmp','oa_min','chw_vlv','hw_vlv','fan_cmd','cd_sp','hd_
 function ctlLiveAhu(a){ return ctlLiveMerge(a.values,a.ts,r=>'ahu.'+a.dev+'.'+r,CTL_AHU_ROLES); }
 function ctlLiveEq(e){ return e.kind==='zone'?ctlLiveMerge(e.values,e.ts,()=>'zdmp.'+e.id,['damper']):(e.values||{}); }
 /* After a send, keep checking until the HVAC PC has written it, wherever the
-   change was made from (Controls, an air handler sheet, a floor plan pin). */
+   change was made from (Controls, an air handler sheet, the Rooms screen). */
 let CTL_WATCH=null;
 function ctlWatch(n){
   clearTimeout(CTL_WATCH); n=n==null?60:n; if(n<=0)return;
