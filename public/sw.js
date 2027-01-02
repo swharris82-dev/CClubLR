@@ -1,9 +1,9 @@
 /* Clubhouse IQ service worker: keeps the app and the last-loaded data on the
    phone so it opens and reads in mechanical rooms with no signal. Writes are
    queued by the page itself (see round2-ui.js) and sent when back online. */
-const SHELL = 'ciq-shell-v69';
+const SHELL = 'ciq-shell-v70';
 const DATA = 'ciq-data-v1';
-const SHELL_FILES = ['/', '/index.html', '/app.css', '/v3.css', '/live-ui.js', '/ops-ui.js', '/round2-ui.js', '/map3d.js', '/pm-ui.js', '/ls-ui.js', '/plant-ui.js', '/plant-sum.js', '/plant-map.js', '/fan-proof.js', '/ahu-ui.js', '/equip-ui.js', '/dat-ui.js', '/splash.js', '/plant-x.js', '/plant-boxes.js', '/plant-fx.js', '/ctl-ui.js', '/floors-ui.js', '/hvac3d.js', '/vendor/three.min.js', '/boilers-ui.js', '/raypak-ui.js', '/pt-trend.js', '/smart-ui.js', '/eqdx.js', '/motion.js', '/filters-ui.js', '/assets-ui.js', '/autopilot-ui.js', '/nav2.js', '/club-extras-ui.js', '/iq-more-ui.js', '/alarm-ui.js', '/repeat-ui.js', '/native-ui.js', '/es.js', '/i18n.js', '/vendor/jsQR.js', '/crest.png', '/request.html'];
+const SHELL_FILES = ['/', '/index.html', '/app.css', '/v3.css', '/look.css', '/look.js', '/live-ui.js', '/ops-ui.js', '/round2-ui.js', '/map3d.js', '/pm-ui.js', '/ls-ui.js', '/plant-ui.js', '/plant-sum.js', '/plant-map.js', '/fan-proof.js', '/ahu-ui.js', '/equip-ui.js', '/dat-ui.js', '/splash.js', '/plant-x.js', '/plant-boxes.js', '/plant-fx.js', '/ctl-ui.js', '/floors-ui.js', '/hvac3d.js', '/vendor/three.min.js', '/boilers-ui.js', '/raypak-ui.js', '/pt-trend.js', '/smart-ui.js', '/eqdx.js', '/motion.js', '/filters-ui.js', '/assets-ui.js', '/autopilot-ui.js', '/nav2.js', '/club-extras-ui.js', '/iq-more-ui.js', '/alarm-ui.js', '/repeat-ui.js', '/native-ui.js', '/es.js', '/i18n.js', '/vendor/jsQR.js', '/crest.png', '/request.html'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
