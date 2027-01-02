@@ -53,7 +53,7 @@
       <div class="avatar lg" id="moreAv" data-noi18n></div>
       <div style="flex:1;min-width:0">
         <div class="nm" id="who" onclick="closeMore();accountSheet()" title="My account"></div>
-        <div class="dim" style="font-size:12.5px">Tap your name for account and alert settings</div>
+        <div class="dim" style="font-size:13px">Tap your name for account and alert settings</div>
       </div>
       <button class="x" onclick="closeMore()" aria-label="Close">✕</button>
     </div>
@@ -108,7 +108,7 @@
     </div>
     <details id="dir" open>
       <summary id="dirSum">All equipment by building</summary>
-      <div class="dim" style="margin:2px 0 4px;font-size:12.5px;">Type a new tag and press Open to add equipment.</div>
+      <div class="dim" style="margin:2px 0 4px;font-size:13px;">Type a new tag and press Open to add equipment.</div>
       <div id="chips"></div>
     </details>
   </div>
@@ -611,16 +611,13 @@ function drawRecord(){
       const inst=new Date(e.install_date);
       if(!isNaN(inst)){ const x=new Date(inst); x.setFullYear(x.getFullYear()+e.warranty_years);
         w = x>new Date()
-          ? '<span class="wi">◆ IN WARRANTY until '+x.toISOString().slice(0,10)+'</span>'
-          : '<span class="wo">warranty expired '+x.toISOString().slice(0,10)+'</span>'; }
+          ? LK.status('ok','In warranty until '+fmtDate(x.toISOString().slice(0,10))+', '+x.getFullYear())
+          : LK.status('none','Warranty expired '+fmtDate(x.toISOString().slice(0,10))+', '+x.getFullYear()); }
     }
-    h+='<div class="equip"><span class="rm" onclick="delEq('+e.id+')">remove</span>'+
-       '<div class="cn">'+esc(e.component)+'</div>'+
-       esc([e.manufacturer,e.model].filter(Boolean).join(' '))+
-       (e.serial?'<br><span class="dim">SN</span> <span style="font-family:var(--mono)">'+esc(e.serial)+'</span>':'')+
-       (e.refrigerant?' <span class="dim">·</span> '+esc(e.refrigerant):'')+
-       (e.install_date?'<br><span class="dim">Installed</span> '+esc(e.install_date):'')+
-       (w?'<br>'+w:'')+'</div>';
+    h+='<div class="equip">'+LK.tile(LK.cat(e.component)==='wrench'?'box':LK.cat(e.component))+'<div><div class="cn">'+esc(e.component)+'</div>'+
+       '<div data-noi18n>'+esc([e.manufacturer,e.model].filter(Boolean).join(' '))+'</div><div class="sp">'+
+       (e.serial?'<span><span class="dim">SN</span> <span data-noi18n>'+esc(e.serial)+'</span></span>':'')+(e.refrigerant?'<span data-noi18n>'+esc(e.refrigerant)+'</span>':'')+
+       (e.install_date?'<span><span class="dim">Installed</span> '+esc(/^\d{4}-\d\d-\d\d$/.test(e.install_date)?fmtDate(e.install_date)+', '+e.install_date.slice(0,4):e.install_date)+'</span>':'')+'</div>'+w+'</div><span class="rm" onclick="delEq('+e.id+')">remove</span></div>';
   });
   h+='<button class="btn full" style="margin-top:10px;" onclick="scanPlate()">Scan data plate</button>'+
      '<input type="file" id="ePhoto" accept="image/*" style="display:none" onchange="onPlatePhoto(this)">'+
@@ -662,7 +659,7 @@ function onMfr(){
   const sel=$('rMfr'), out=$('mfrCodes'); if(!sel||!out) return;
   const p=profileFor($('rType').value);
   const m=(p.manufacturers||[]).find(x=>x.name===sel.value);
-  out.innerHTML = m ? '<b style="color:var(--mid);font-family:var(--mono);font-size:9px;letter-spacing:1.4px;">WHERE CODES ARE READ</b><br>'+esc(m.codes) : '';
+  out.innerHTML = m ? '<b style="color:var(--mid);font-family:var(--mono);font-size:13px;">WHERE CODES ARE READ</b><br>'+esc(m.codes) : '';
 }
 function drawSysFields(){
   const box=$('sysFields'); if(!box) return;
@@ -671,7 +668,7 @@ function drawSysFields(){
   if(!p.fields||!p.fields.length){ box.innerHTML=''; return; }
   let h='<label class="fl">'+esc(name)+' details</label>';
   p.fields.forEach(f=>{
-    h+='<div class="dim" style="font-size:11.5px;margin:6px 0 3px;">'+esc(f.label)+'</div>'+
+    h+='<div class="dim" style="font-size:13px;margin:6px 0 3px;">'+esc(f.label)+'</div>'+
        '<input type="text" style="margin-bottom:4px;" data-sys="'+esc(f.id)+'" placeholder="'+esc(f.label)+'" value="'+esc(meta[f.id]||'')+'">';
   });
   box.innerHTML=h;
@@ -861,10 +858,8 @@ async function loadReports(){
        '<div class="hero-n">$'+Math.round(cost.total.total).toLocaleString()+'</div>'+
        '<div class="dim" style="margin-top:5px;">'+cost.total.jobs+' jobs · '+cost.total.hours+' hours logged</div>';
     if(cost.byMonth.length){
-      h+='<table style="margin-top:14px;"><tr><th>Month</th><th>Jobs</th><th style="text-align:right">Avoided</th></tr>';
-      cost.byMonth.forEach(m=>h+='<tr><td><b>'+esc(m.month)+'</b></td><td>'+m.jobs+
-        '</td><td style="text-align:right;color:var(--mint);font-family:var(--mono)">$'+Math.round(m.total).toLocaleString()+'</td></tr>');
-      h+='</table>';
+      const top=Math.max(1,...cost.byMonth.map(m=>m.total));
+      h+='<div style="margin-top:16px">'+cost.byMonth.map(m=>{ const p=String(m.month).split('-'); return '<div class="mbar"><span>'+(MON[+p[1]-1]||esc(m.month))+' '+esc(p[0]||'')+'</span><i style="width:'+Math.round(100*m.total/top)+'%"></i><b><span data-noi18n>$'+Math.round(m.total).toLocaleString()+'</span><small>'+m.jobs+' job'+(m.jobs===1?'':'s')+'</small></b></div>'; }).join('')+'</div>';
     }
     h+='</div>';
 
@@ -873,8 +868,8 @@ async function loadReports(){
     else{
       h+='<div class="mid" style="margin-bottom:10px;">Chiller, boilers, tower, pumps, PHX-1, expansion tank, water treatment, air handlers and fan coils. Several of these logging problems close together usually points to the plant or a water loop, not one unit.</div>'+
          '<table><tr><th>Date</th><th>Equipment</th><th>Reported</th></tr>';
-      risk.loopEvents.forEach(e=>h+='<tr><td>'+esc(e.job_date.slice(5))+'</td><td><b>'+esc(e.apt)+'</b></td><td>'+
-        (e.error_code?'<span style="font-family:var(--mono);font-weight:600;color:var(--sulfur);font-size:12px">['+esc(e.error_code)+']</span> ':'')+esc(e.reported)+'</td></tr>');
+      risk.loopEvents.forEach(e=>h+='<tr><td style="white-space:nowrap">'+esc(fmtDate(e.job_date))+'</td><td><b>'+esc(e.apt)+'</b></td><td>'+
+        (e.error_code?'<span style="font-family:var(--mono);font-weight:600;color:var(--sulfur);font-size:13px">['+esc(e.error_code)+']</span> ':'')+esc(e.reported)+'</td></tr>');
       h+='</table>';
     }
     h+='</div>';
@@ -884,8 +879,8 @@ async function loadReports(){
     else{
       h+='<div class="mid" style="margin-bottom:10px;">'+risk.switchRisk.length+' piece'+(risk.switchRisk.length>1?'s':'')+' of equipment with a safety device missing, failed, or bypassed.</div>'+
          '<table><tr><th>Equipment</th><th>Device</th><th>Status</th></tr>';
-      risk.switchRisk.forEach(u=>h+='<tr><td><b>'+esc(u.apt)+'</b><br><span class="dim" style="font-size:11px">'+esc(u.building||'')+'</span></td><td>'+esc(u.safety_label)+
-        '</td><td style="color:var(--rose)">'+(u.switch_present==='no'?'missing':'not working')+'</td></tr>');
+      risk.switchRisk.forEach(u=>h+='<tr><td><b>'+esc(u.apt)+'</b><br><span class="dim" style="font-size:13px">'+esc(u.building||'')+'</span></td><td>'+esc(u.safety_label)+
+        '</td><td>'+LK.status('failed',u.switch_present==='no'?'Missing':'Not working')+'</td></tr>');
       h+='</table>';
     }
     h+='</div>';
@@ -909,7 +904,7 @@ async function loadReports(){
       h+='<div class="mid" style="margin-bottom:10px;">'+inW.length+' component'+(inW.length===1?'':'s')+' still covered. Check here before buying a part.</div>'+
          '<table><tr><th>Equipment</th><th>Component</th><th style="text-align:right">Expires</th></tr>';
       warr.equipment.slice(0,25).forEach(e=>h+='<tr><td><b>'+esc(e.apt)+'</b></td><td>'+esc(e.component)+
-        '</td><td style="text-align:right" class="'+(e.in_warranty?'wi':'wo')+'">'+esc(e.expires)+'</td></tr>');
+        '</td><td style="text-align:right;white-space:nowrap">'+(e.in_warranty?LK.status('ok',esc(fmtDate(e.expires)+', '+e.expires.slice(0,4))):'<span class="dim">'+esc(fmtDate(e.expires)+', '+e.expires.slice(0,4))+'</span>')+'</td></tr>');
       h+='</table>';
     }
     h+='</div>';
@@ -1085,7 +1080,7 @@ function newWoForm(apt){
     '<div><label class="fl">Category</label><select id="nwC">'+(META.categories||['General']).map(c=>'<option'+(c==='General'?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div></div>'+
     '<div class="row"><div><label class="fl">Assign to</label><select id="nwS">'+staffOptions(ME?ME.name:'')+'</select></div>'+
     '<div><label class="fl">Due</label><input type="date" id="nwDue"></div></div>'+
-    '<div class="dim" style="margin-top:6px;font-size:12px;">Leave priority on Let AI decide and the AI reads the work order and sets it. Leave due blank and it is set from priority: emergency today, high tomorrow, normal a week, low a month.</div>'+
+    '<div class="dim" style="margin-top:6px;font-size:13px;">Leave priority on Let AI decide and the AI reads the work order and sets it. Leave due blank and it is set from priority: emergency today, high tomorrow, normal a week, low a month.</div>'+
     '<div class="row" style="margin-top:12px;"><button class="btn-2" onclick="$(\'woNewBox\').innerHTML=\'\'">Cancel</button><button class="btn" onclick="saveNewWo()">Create</button></div>'+
     '<div class="dim" id="nwMsg" style="margin-top:8px;"></div>'+tagList()+bldgList()+'</div>';
   $('nwT').focus();
@@ -1180,7 +1175,7 @@ function drawWoSheet(scrollTo){
   if(w.description) h+='<div style="margin-top:12px;font-size:14px;white-space:pre-wrap;line-height:1.55;">'+esc(w.description)+'</div>';
   if(w.has_photo) h+='<div style="margin-top:12px;"><img class="wo-photo" id="woImg" alt="Photo from the request"></div>';
   if(open && canWork()){
-    h+='<div class="row" style="margin-top:12px;"><div><label class="fl" style="margin-top:0;">Priority</label><select onchange="woSet({priority:this.value})">'+
+    h+='<div class="row" style="margin-top:12px;"><div><label class="fl" style="margin-top:0;">Priority</label><select style="text-transform:capitalize" onchange="woSet({priority:this.value})">'+
        META.priorities.map(p=>'<option'+(p===w.priority?' selected':'')+'>'+p+'</option>').join('')+'</select></div>'+
        '<div><label class="fl" style="margin-top:0;">Assigned</label><select onchange="woSet({assigned_to:this.value})">'+staffOptions(w.assigned_to)+'</select></div></div>'+
        '<div class="row"><div><label class="fl">Due</label><input type="date" value="'+esc(w.due_date||'')+'" onchange="woSet({due_date:this.value})"></div>'+
@@ -1305,7 +1300,7 @@ function drawPm(t){
     '<div class="stat"><div class="n">'+soon.length+'</div><div class="l">next 14 days</div></div></div>'+
     '<div class="row" style="margin-top:12px;"><button class="btn" onclick="newPmForm()">+ PM task</button>'+
     '<button class="btn-2" onclick="starterPlan()">Load standard plan</button></div>'+
-    '<div class="dim" style="margin-top:8px;font-size:12px;">Standard plan adds the usual PM for every piece of equipment on file by type: LWCO tests, tower inspections, pump rotation, filter changes, water tests. Skips anything already scheduled.</div>'+
+    '<div class="dim" style="margin-top:8px;font-size:13px;">Standard plan adds the usual PM for every piece of equipment on file by type: LWCO tests, tower inspections, pump rotation, filter changes, water tests. Skips anything already scheduled.</div>'+
     '<div id="pmNewBox"></div></div>';
   if(!PMS.length) h+='<div class="empty"><div class="big">No PM scheduled</div>Load the standard plan or add tasks one at a time.</div>';
   const sec=(title,list)=>{ if(!list.length) return '';
@@ -1361,7 +1356,7 @@ async function starterPlan(){
 }
 
 /* =================== DASHBOARD =================== */
-const C_CREATED='#17325C', C_DONE='#B8963E';
+const C_CREATED='var(--c1)', C_DONE='var(--c2)';
 async function loadDash(){
   if(!$('dashBody').innerHTML) $('dashBody').innerHTML='<div class="panel"><span class="spin"></span><span class="dim">Loading</span></div>';
   try{ const d=await api('/dashboard'); drawDash(d); dashAlerts(); }
@@ -1394,7 +1389,7 @@ function drawDash(d){
   h+='<div class="panel"><div class="eyebrow">Repairs and requests, last 8 weeks</div>'+
      '<div class="legend"><span><i style="background:'+C_CREATED+'"></i>Opened</span><span><i style="background:'+C_DONE+'"></i>Closed</span></div>'+
      '<div class="chart-wrap" id="trendWrap">'+trendSvg(d.weeks)+'<div class="chart-tip" id="trendTip"></div></div>'+
-     '<details style="margin-top:6px"><summary class="dim" style="cursor:pointer;font-size:12px">Table view</summary><table style="margin-top:6px"><tr><th>Week of</th><th>Opened</th><th>Closed</th></tr>'+
+     '<details style="margin-top:6px"><summary class="dim" style="cursor:pointer;font-size:13px">Table view</summary><table style="margin-top:6px"><tr><th>Week of</th><th>Opened</th><th>Closed</th></tr>'+
      d.weeks.map(x=>'<tr><td><b>'+esc(fmtDate(x.week))+'</b></td><td>'+x.created+'</td><td>'+x.completed+'</td></tr>').join('')+'</table></details>'+
      '<div class="stats" style="margin-top:12px">'+
        '<div class="stat"><div class="n">'+w.done_30+'</div><div class="l">closed, 30 days</div></div>'+
@@ -1407,10 +1402,10 @@ function drawDash(d){
   if(!tot) h+='<div class="dim">No open repairs or requests.</div>';
   else{
     const seg=(n,c,l)=>n?'<div style="flex:'+n+';background:'+c+'" title="'+l+': '+n+'">'+n+'</div>':'';
-    h+='<div class="age">'+seg(ag.d0,'#7C93B2','Under a day')+seg(ag.d1,'#17325C','1 to 3 days')+seg(ag.d3,'#B8963E','3 to 7 days')+seg(ag.d7,'#B8322A','Over a week')+'</div>'+
-       '<div class="age-l"><span>&lt;1 day '+ag.d0+'</span><span>1-3 days '+ag.d1+'</span><span>3-7 days '+ag.d3+'</span><span>7+ days '+ag.d7+'</span></div>';
+    const A=[[ag.d0,'#5F82B0','Under a day','&lt;1 day'],[ag.d1,'#2460A8','1 to 3 days','1-3 days'],[ag.d3,'#17325C','3 to 7 days','3-7 days'],[ag.d7,'var(--late-line)','Over a week','7+ days']];
+    h+='<div class="age">'+A.map(x=>seg(x[0],x[1],x[2])).join('')+'</div><div class="age-l">'+A.map(x=>'<span><i style="background:'+x[1]+'"></i>'+x[3]+' '+x[0]+'</span>').join('')+'</div>';
   }
-  h+='<div class="dim" style="margin-top:6px;font-size:12px;">PM work orders are left out of this and the trend. They have their own due dates.</div></div>';
+  h+='<div class="dim" style="margin-top:6px;font-size:13px;">PM work orders are left out of this and the trend. They have their own due dates.</div></div>';
 
   // PM
   h+='<div class="panel"><div class="eyebrow">Preventive maintenance</div><div class="stats">'+
@@ -1435,14 +1430,11 @@ function drawDash(d){
      '<div class="stat"><div class="n" style="color:var(--mint)">$'+d.month.cost_avoided.toLocaleString()+'</div><div class="l">avoided this month</div></div>'+
      '<div class="stat"><div class="n">'+d.month.hours+'</div><div class="l">hours this month</div></div>'+
      '<div class="stat"><div class="n" style="color:var(--mint)">$'+d.ytd.cost_avoided.toLocaleString()+'</div><div class="l">avoided this year</div></div></div>'+
-     '<div class="dim" style="margin-top:8px;font-size:12px;">What the same work would have cost from an outside contractor, as logged on each job.</div></div>';
+     '<div class="dim" style="margin-top:8px;font-size:13px;">What the same work would have cost from an outside contractor, as logged on each job.</div></div>';
 
   if(d.byCategory.length){
     h+='<div class="panel"><div class="eyebrow">What the work is, last 30 days</div>'+
-       d.byCategory.map(c=>{ const max=d.byCategory[0].n; return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;font-size:13px">'+
-         '<span style="flex:0 0 120px;color:var(--mid)">'+esc(c.category)+'</span><span style="flex:1;height:10px;background:var(--raised);border-radius:0 3px 3px 0;overflow:hidden">'+
-         '<span style="display:block;height:100%;width:'+(100*c.n/max)+'%;background:'+C_CREATED+';border-radius:0 3px 3px 0"></span></span>'+
-         '<span style="flex:0 0 26px;text-align:right;font-family:var(--mono);color:var(--text)">'+c.n+'</span></div>'; }).join('')+'</div>';
+       d.byCategory.map(c=>'<div class="mbar cat"><span>'+esc(c.category)+'</span><i style="width:'+(100*c.n/d.byCategory[0].n)+'%"></i><b data-noi18n>'+c.n+'</b></div>').join('')+'</div>';
   }
 
   if(d.recentDone.length){
@@ -1465,20 +1457,20 @@ function drawDash(d){
 }
 function copyText(t){ navigator.clipboard.writeText(t).then(()=>toast('Copied'),()=>prompt('Copy:',t)); }
 function trendSvg(weeks){
-  const W=400,H=190,pl=24,pr=6,pt=10,pb=24, iw=W-pl-pr, ih=H-pt-pb;
+  const W=400,H=190,pl=26,pr=6,pt=10,pb=24, iw=W-pl-pr, ih=H-pt-pb;
   const max=Math.max(4,...weeks.map(x=>Math.max(x.created,x.completed)));
   const step=Math.ceil(max/4); const top=step*4;
   const gw=iw/weeks.length, bw=Math.min(16,(gw-8)/2);
   let s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Work orders opened and closed per week" style="display:block;overflow:visible">';
   for(let i=0;i<=4;i++){ const y=pt+ih-ih*(i/4);
-    s+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" stroke="#DDE3EA" stroke-width="1"'+(i?' stroke-dasharray="2 3"':'')+'/>'+
-       '<text x="'+(pl-6)+'" y="'+(y+3)+'" text-anchor="end" font-size="10" fill="#737D8C" font-family="Figtree,sans-serif">'+(step*i)+'</text>'; }
+    s+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" stroke="var(--c-grid)" stroke-width="1"'+(i?' stroke-dasharray="2 3"':'')+'/>'+
+       '<text x="'+(pl-6)+'" y="'+(y+3)+'" text-anchor="end" font-size="12" fill="var(--dim)">'+(step*i)+'</text>'; }
   const bar=(x,v,c)=>{ if(!v) return ''; const h=ih*v/top, y=pt+ih-h, r=Math.min(4,h/2,bw/2);
     return '<path d="M'+x+','+(pt+ih)+' V'+(y+r)+' Q'+x+','+y+' '+(x+r)+','+y+' H'+(x+bw-r)+' Q'+(x+bw)+','+y+' '+(x+bw)+','+(y+r)+' V'+(pt+ih)+' Z" fill="'+c+'"/>'; };
   weeks.forEach((wk,i)=>{
     const cx=pl+gw*i+gw/2, x1=cx-bw-1, x2=cx+1;
     s+=bar(x1,wk.created,C_CREATED)+bar(x2,wk.completed,C_DONE);
-    s+='<text x="'+cx+'" y="'+(H-6)+'" text-anchor="middle" font-size="10" fill="#737D8C" font-family="Figtree,sans-serif">'+esc(fmtDate(wk.week))+'</text>';
+    s+='<text x="'+cx+'" y="'+(H-6)+'" text-anchor="middle" font-size="11.5" fill="var(--dim)">'+esc(fmtDate(wk.week))+'</text>';
     s+='<rect class="hit" data-i="'+i+'" x="'+(pl+gw*i)+'" y="'+pt+'" width="'+gw+'" height="'+ih+'" fill="transparent"/>';
   });
   return s+'</svg>';

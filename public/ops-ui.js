@@ -212,7 +212,7 @@ async function drawReorder(){
     window._RO=d.groups;
     $('pPane').innerHTML=d.groups.map((g,gi)=>'<div class="panel"><div class="eyebrow">'+esc(g.vendor)+' · '+money2(g.total)+'</div>'+
       '<table><tr><th>Part</th><th style="text-align:right">Have</th><th style="text-align:right">Order</th></tr>'+
-      g.items.map(p=>'<tr onclick="partSheet('+p.id+')" style="cursor:pointer"><td><span style="color:var(--text);font-weight:600">'+esc(p.name)+'</span>'+(p.part_no?'<br><span class="dim" style="font-size:11px">'+esc(p.part_no)+'</span>':'')+'</td>'+
+      g.items.map(p=>'<tr onclick="partSheet('+p.id+')" style="cursor:pointer"><td><span style="color:var(--text);font-weight:600">'+esc(p.name)+'</span>'+(p.part_no?'<br><span class="dim" style="font-size:13px">'+esc(p.part_no)+'</span>':'')+'</td>'+
         '<td style="text-align:right;color:'+(p.on_hand<=0?'var(--rose)':'var(--sulfur)')+'">'+qn(p.on_hand)+'</td><td style="text-align:right"><b>'+qn(p.order_qty)+'</b> '+esc(p.uom)+'</td></tr>').join('')+'</table>'+
       '<div class="acts" style="margin-top:10px"><button class="btn-2" onclick="copyOrder('+gi+')">Copy order</button>'+
       (g.email?'<button class="btn-2" onclick="mailOrder('+gi+')">Email order</button>':'')+
@@ -245,8 +245,8 @@ async function partSheet(id){
       '<div id="txF"></div><button class="btn full" style="margin-top:12px" onclick="saveTxn()">Save</button>'+errBox('txMsg')+'</div>';
   }
   h+='<div class="panel"><div class="eyebrow">History</div>'+(p.txns.length?'<table>'+p.txns.map(t=>'<tr><td style="white-space:nowrap">'+esc(fmtDate(t.at))+'</td><td>'+
-      esc({use:'Used',receive:'Received',count:'Count',adjust:'Adjust'}[t.kind]||t.kind)+(t.apt?' · '+esc(t.apt):'')+(t.wo_id?' · WO #'+t.wo_id:'')+(t.note&&!t.wo_id?'<br><span class="dim" style="font-size:11px">'+esc(t.note)+'</span>':'')+
-      '<br><span class="dim" style="font-size:11px">'+esc(t.by||'')+'</span></td><td style="text-align:right;font-family:var(--mono);color:'+(t.qty<0?'var(--rose)':'var(--mint)')+'">'+(t.qty>0?'+':'')+qn(t.qty)+'</td></tr>').join('')+'</table>'
+      esc({use:'Used',receive:'Received',count:'Count',adjust:'Adjust'}[t.kind]||t.kind)+(t.apt?' · '+esc(t.apt):'')+(t.wo_id?' · WO #'+t.wo_id:'')+(t.note&&!t.wo_id?'<br><span class="dim" style="font-size:13px">'+esc(t.note)+'</span>':'')+
+      '<br><span class="dim" style="font-size:13px">'+esc(t.by||'')+'</span></td><td style="text-align:right;font-family:var(--mono);color:'+(t.qty<0?'var(--rose)':'var(--mint)')+'">'+(t.qty>0?'+':'')+qn(t.qty)+'</td></tr>').join('')+'</table>'
       :'<div class="dim">No movement yet.</div>')+'</div>';
   if(canWork()) h+='<div class="acts" style="margin-bottom:12px"><button class="btn-2" onclick="partForm(window._P)">Edit part</button><button class="btn-2" style="color:var(--rose)" onclick="delPart('+p.id+')">Remove</button></div>';
   sheet(p.name,p.category,h);
@@ -340,20 +340,20 @@ function drawVendorList(){
   let h=canWork()?'<button class="btn full" style="margin-bottom:12px" onclick="vendorForm()">+ Add vendor</button>':'';
   if(!VEND.vendors.length) h+='<div class="empty"><div class="big">No vendors yet</div>Add the contractors and supply houses the club uses: boiler service, water treatment, controls, kitchen equipment, hood cleaning, elevator, fire.</div>';
   h+=VEND.vendors.map(v=>{
-    const ins=v.insurance_days==null?'':(v.insurance_days<0?'<span class="tag late">insurance expired</span>':v.insurance_days<=30?'<span class="tag" style="color:var(--sulfur)">insurance '+v.insurance_days+'d</span>':'');
-    return '<div class="woc" onclick="vendorSheet('+v.id+')"><div class="t">'+esc(v.name)+'</div><div class="m">'+esc([v.trade,v.contact].filter(Boolean).join(' · '))+'</div>'+
-      '<div class="r">'+(v.contracts?'<span class="tag">'+v.contracts+' contract'+(v.contracts>1?'s':'')+'</span>':'')+(v.ytd?'<span class="tag">'+money(v.ytd)+' YTD</span>':'')+
-      (v.pending?'<span class="tag s-new">'+v.pending+' to approve</span>':'')+(v.open_wo?'<span class="tag s-open">'+v.open_wo+' open WO</span>':'')+ins+
-      (v.rating?'<span class="tag" style="color:var(--sulfur)">'+'★'.repeat(v.rating)+'</span>':'')+'</div></div>';
+    const ins=v.insurance_days==null?'':(v.insurance_days<0?LK.status('late','Insurance expired'):v.insurance_days<=30?LK.status('soon','Insurance '+v.insurance_days+'d'):'');
+    return '<div class="woc rw" onclick="vendorSheet('+v.id+')">'+LK.tile(LK.cat(v.trade)==='wrench'?'truck':LK.cat(v.trade))+'<div class="x"><div class="t">'+esc(v.name)+'</div><div class="m">'+esc([v.trade,v.contact].filter(Boolean).join(' · '))+'</div>'+
+      (v.rating?'<div class="stars" style="margin-top:5px" data-noi18n title="'+v.rating+' of 5">'+'★'.repeat(v.rating)+'<s>'+'★'.repeat(5-v.rating)+'</s></div>':'')+
+      (ins||v.contracts||v.ytd||v.pending||v.open_wo?'<div class="r">'+ins+(v.pending?'<span class="tag s-new">'+v.pending+' to approve</span>':'')+(v.open_wo?'<span class="tag s-open">'+v.open_wo+' open WO</span>':'')+(v.contracts?'<span class="tag">'+v.contracts+' contract'+(v.contracts>1?'s':'')+'</span>':'')+(v.ytd?'<span class="tag">'+money(v.ytd)+' YTD</span>':'')+'</div>':'')+'</div></div>';
   }).join('');
   $('vPane').innerHTML=h;
 }
 function contractRow(c,showVendor){
   const st=CSTATE[c.state]||CSTATE.open;
-  return '<div class="woc" onclick="contractForm('+c.id+')" style="border-left-color:'+st[1]+'"><div class="t">'+esc(c.title)+'</div>'+
-    '<div class="m">'+(showVendor?esc(c.vendor)+' · ':'')+(c.end_date?'ends '+esc(c.end_date):'no end date')+(c.annual_cost?' · '+money(c.annual_cost)+'/yr':'')+'</div>'+
-    '<div class="r"><span class="tag" style="color:'+st[1]+'">'+st[0]+(c.days!=null&&c.days>=0&&c.state!=='active'?' · '+c.days+'d':'')+'</span>'+
-    (c.auto_renew?'<span class="tag">auto-renew</span>':'')+(c.next_visit?'<span class="tag'+(c.next_visit<today()?' late':'')+'">next visit '+esc(fmtDate(c.next_visit))+'</span>':'')+'</div></div>';
+  const cs={expired:'late',notice:'late',renewing:'soon',soon:'soon',active:'ok'}[c.state]||'none';
+  return '<div class="woc rw" onclick="contractForm('+c.id+')">'+LK.tile('file',cs==='none'?'':cs)+'<div class="x"><div class="t">'+esc(c.title)+'</div>'+
+    '<div class="m">'+(showVendor?esc(c.vendor)+' · ':'')+(c.end_date?'ends '+esc(fmtDate(c.end_date)+', '+c.end_date.slice(0,4)):'no end date')+(c.annual_cost?' · '+money(c.annual_cost)+'/yr':'')+'</div>'+
+    '<div class="r">'+LK.status(cs,st[0]+(c.days!=null&&c.days>=0&&c.state!=='active'?' · '+c.days+'d':''))+
+    (c.next_visit?'<span class="tag'+(c.next_visit<today()?' late':'')+'">next visit '+esc(fmtDate(c.next_visit))+'</span>':'')+(c.auto_renew?'<span class="tag">auto-renew</span>':'')+'</div></div></div>';
 }
 function drawContracts(){
   let h=canWork()&&VEND.vendors.length?'<button class="btn full" style="margin-bottom:12px" onclick="contractForm()">+ Add contract</button>':'';
@@ -374,13 +374,13 @@ async function drawInvoices(){
 }
 function invRow(i){
   const col={pending:'s-new',approved:'s-open',paid:'s-done',void:'s-cancelled'}[i.status];
-  return '<div class="woc"><div style="display:flex;justify-content:space-between;gap:10px"><div class="t">'+esc([i.vendor,i.invoice_no].filter(Boolean).join(' · ')||'Invoice')+'</div><div class="t" style="font-family:var(--mono)">'+money2(i.amount)+'</div></div>'+
+  return '<div class="woc" style="cursor:default"><div style="display:flex;justify-content:space-between;gap:12px"><div class="t">'+esc([i.vendor,i.invoice_no].filter(Boolean).join(' · ')||'Invoice')+'</div><div class="amt" data-noi18n>'+money2(i.amount)+'</div></div>'+
     '<div class="m">'+esc(fmtDate(i.inv_date))+(i.building?' · '+esc(i.building):'')+(i.contract?' · '+esc(i.contract):'')+(i.wo_id?' · WO #'+i.wo_id:'')+'</div>'+
-    (i.description?'<div style="font-size:13px;margin-top:4px">'+esc(i.description)+'</div>':'')+
+    (i.description?'<div class="d">'+esc(i.description)+'</div>':'')+
     '<div class="r"><span class="tag '+col+'">'+esc(i.status)+'</span>'+(i.approved_by?'<span class="tag">by '+esc(i.approved_by)+'</span>':'')+
-    (isMgr()&&i.status==='pending'?'<button class="btn btn-good" style="padding:6px 12px;font-size:12px" onclick="event.stopPropagation();invAct('+i.id+',\'approve\')">Approve</button>':'')+
-    (isMgr()&&i.status==='approved'?'<button class="btn" style="padding:6px 12px;font-size:12px" onclick="event.stopPropagation();invAct('+i.id+',\'paid\')">Mark paid</button>':'')+
-    ((isMgr()||(canWork()&&i.status==='pending'))&&i.status!=='void'&&i.status!=='paid'?'<span class="rm" onclick="event.stopPropagation();invAct('+i.id+',\'void\')">void</span>':'')+'</div></div>';
+    (isMgr()&&i.status==='pending'?'<button class="btn btn-good" onclick="event.stopPropagation();invAct('+i.id+',\'approve\')">Approve</button>':'')+
+    (isMgr()&&i.status==='approved'?'<button class="btn" onclick="event.stopPropagation();invAct('+i.id+',\'paid\')">Mark paid</button>':'')+
+    ((isMgr()||(canWork()&&i.status==='pending'))&&i.status!=='void'&&i.status!=='paid'?'<span class="rm" style="margin-left:auto;padding:8px 0" onclick="event.stopPropagation();invAct('+i.id+',\'void\')">void</span>':'')+'</div></div>';
 }
 async function invAct(id,act){
   if(act==='void'&&!confirm('Void this invoice?')) return;
@@ -482,14 +482,14 @@ async function loadTeam(){
 }
 function drawTeam(){
   const pend=TEAM.users.filter(u=>!u.active&&!u.last_login), act=TEAM.users.filter(u=>u.active), off=TEAM.users.filter(u=>!u.active&&u.last_login);
-  const card=u=>'<div class="woc" onclick="userSheet('+u.id+')"><div style="display:flex;justify-content:space-between;gap:8px"><div class="t">'+esc(u.name)+'</div><span class="tag rl-'+esc(u.role)+'">'+esc(u.role_label)+'</span></div>'+
-    '<div class="m">'+esc(u.email)+(u.dept?' · '+esc(u.dept):'')+'</div><div class="m">'+(u.last_login?'Last in '+esc(ago(u.last_login)):'Never signed in')+(u.phone?' · texts on':'')+(u.must_change?' · temp password':'')+'</div></div>';
+  const card=u=>'<div class="woc rw" onclick="userSheet('+u.id+')"><span class="av" data-noi18n>'+esc((u.name||'?').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase())+'</span><div class="x"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div class="t">'+esc(u.name)+'</div><span class="tag rl-'+esc(u.role)+'">'+esc(u.role_label)+'</span></div>'+
+    '<div class="m">'+esc(u.email)+(u.dept?' · '+esc(u.dept):'')+'</div><div class="m" style="color:var(--dim)">'+(u.last_login?'Last in '+esc(ago(u.last_login)):'Never signed in')+(u.phone?' · texts on':'')+(u.must_change?' · temp password':'')+'</div></div></div>';
   let h='<button class="btn full" style="margin-bottom:12px" onclick="userForm()">+ Add a person</button>';
   if(pend.length) h+='<div class="panel"><div class="eyebrow">Waiting for approval · '+pend.length+'</div>'+pend.map(u=>'<div class="att"><div style="flex:1"><div class="t">'+esc(u.name)+'</div><div class="m">'+esc(u.email)+' · signed up '+esc(ago(u.created_at))+'</div></div>'+
-      '<button class="btn" style="padding:7px 12px;font-size:12px" onclick="userSheet('+u.id+')">Review</button></div>').join('')+'</div>';
-  h+='<div class="eyebrow">Active · '+act.length+'</div>'+act.map(card).join('');
+      '<button class="btn" style="padding:7px 12px;font-size:13px" onclick="userSheet('+u.id+')">Review</button></div>').join('')+'</div>';
+  h+='<div class="sec-h"><span>Active</span><b data-noi18n>'+act.length+'</b></div>'+act.map(card).join('');
   if(off.length) h+='<div class="eyebrow" style="margin-top:14px">Turned off</div>'+off.map(card).join('');
-  h+='<div class="panel" style="margin-top:14px"><div class="eyebrow">What each role can do</div>'+TEAM.roles.map(r=>'<div style="margin-bottom:8px"><span class="tag rl-'+r.key+'">'+esc(r.label)+'</span> <span class="mid" style="font-size:13px">'+esc(r.help)+'</span></div>').join('')+'</div>';
+  h+='<div class="panel" style="margin-top:14px"><div class="eyebrow">What each role can do</div>'+TEAM.roles.map(r=>'<div class="role"><span class="tag rl-'+r.key+'">'+esc(r.label)+'</span><span>'+esc(r.help)+'</span></div>').join('')+'</div>';
   $('teamBody').innerHTML=h;
 }
 function roleOpts(){ return TEAM.roles.filter(r=>ME.role==='admin'||r.key!=='admin').map(r=>[r.key,r.label]); }
@@ -513,7 +513,7 @@ function showTemp(u,pw,isNew){
   const url=location.origin;
   const msg='Hi '+u.name.split(' ')[0]+', '+(isNew?'your Clubhouse IQ account is set up':'your Clubhouse IQ password was reset')+'.\n\nSign in at '+url+'\nEmail: '+u.email+'\nTemporary password: '+pw+'\n\nIt will ask you to pick your own password.';
   window._INV=msg;
-  sheet(u.name,isNew?'Account created':'Password reset','<div class="panel"><div class="eyebrow">Temporary password</div><div class="linkbox" style="font-size:18px;letter-spacing:1px;text-align:center">'+esc(pw)+'</div>'+
+  sheet(u.name,isNew?'Account created':'Password reset','<div class="panel"><div class="eyebrow">Temporary password</div><div class="linkbox" style="font-size:18px;text-align:center">'+esc(pw)+'</div>'+
     '<div class="dim" style="margin-top:8px">Shown once. They will be asked to change it when they sign in.</div>'+
     '<div class="acts" style="margin-top:12px"><button class="btn" onclick="copyOut(window._INV,\'Invite copied\')">Copy invite</button>'+
     '<button class="btn-2" onclick="location.href=\'mailto:'+esc(u.email)+'?subject=Clubhouse%20IQ%20account&body=\'+encodeURIComponent(window._INV)">Email it</button>'+
@@ -619,7 +619,7 @@ async function previewDigest(){
 }
 async function loadAlertLog(){
   try{ const d=await api('/alerts/log');
-    $('alLog').innerHTML=d.log.length?'<table>'+d.log.map(l=>'<tr><td style="white-space:nowrap">'+esc(fmtWhen(l.at))+'</td><td>'+esc(l.channel)+' · '+esc(l.kind)+'<br><span class="dim" style="font-size:11px">'+esc(l.sent_to)+'</span></td><td style="color:'+(l.ok?'var(--mint)':'var(--rose)')+'">'+(l.ok?'sent':'failed')+'</td></tr>').join('')+'</table>':'<div class="dim">Nothing sent yet.</div>'; }
+    $('alLog').innerHTML=d.log.length?'<table>'+d.log.map(l=>'<tr><td style="white-space:nowrap">'+esc(fmtWhen(l.at))+'</td><td>'+esc(l.channel)+' · '+esc(l.kind)+'<br><span class="dim" style="font-size:13px">'+esc(l.sent_to)+'</span></td><td style="color:'+(l.ok?'var(--mint)':'var(--rose)')+'">'+(l.ok?'sent':'failed')+'</td></tr>').join('')+'</table>':'<div class="dim">Nothing sent yet.</div>'; }
   catch(e){}
 }
 
@@ -632,8 +632,8 @@ function woVendorBlock(w){
       (META.vendors||[]).map(v=>'<option value="'+v.id+'"'+(v.id===w.vendor_id?' selected':'')+'>'+esc(v.name)+(v.trade?' · '+esc(v.trade):'')+'</option>').join('')+'</select>';
   }else if(w.vendor_name) h+='<div>Sent to <b>'+esc(w.vendor_name)+'</b></div>';
   if(w.vendor_phone&&canWork()) h+='<div style="margin-top:6px"><a href="tel:'+esc(w.vendor_phone.replace(/[^0-9+]/g,''))+'" style="color:var(--ice)">Call '+esc(w.vendor_name)+' · '+esc(w.vendor_phone)+'</a></div>';
-  if((w.invoices||[]).length) h+='<div style="margin-top:8px">'+w.invoices.map(i=>'<div class="m" style="font-family:var(--mono);font-size:11px">Invoice '+esc(i.invoice_no||'#'+i.id)+' · '+esc(i.vendor)+' · '+money2(i.amount)+' · '+esc(i.status)+'</div>').join('')+'</div>';
-  if((w.parts||[]).length) h+='<div style="margin-top:8px">'+w.parts.map(p=>'<div class="m" style="font-family:var(--mono);font-size:11px">'+qn(-p.qty)+' '+esc(p.uom)+' '+esc(p.name)+' · '+money2(-p.qty*p.unit_cost)+'</div>').join('')+'</div>';
+  if((w.invoices||[]).length) h+='<div style="margin-top:8px">'+w.invoices.map(i=>'<div class="m" style="font-family:var(--mono);font-size:13px">Invoice '+esc(i.invoice_no||'#'+i.id)+' · '+esc(i.vendor)+' · '+money2(i.amount)+' · '+esc(i.status)+'</div>').join('')+'</div>';
+  if((w.parts||[]).length) h+='<div style="margin-top:8px">'+w.parts.map(p=>'<div class="m" style="font-family:var(--mono);font-size:13px">'+qn(-p.qty)+' '+esc(p.uom)+' '+esc(p.name)+' · '+money2(-p.qty*p.unit_cost)+'</div>').join('')+'</div>';
   if(canWork()&&w.vendor_id) h+='<button class="btn-2 full" style="margin-top:10px" onclick="invoiceForm('+w.vendor_id+','+w.id+')">Enter their invoice</button>';
   return h+'</div>';
 }

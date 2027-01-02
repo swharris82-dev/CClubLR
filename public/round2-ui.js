@@ -55,13 +55,13 @@ function mapSvg(){
 }
 function drawMap(){
   const n=MAP.buildings, em=n.filter(b=>b.status==='critical').length, wa=n.filter(b=>b.status==='warn').length;
-  const legend='<div class="legend" style="margin-bottom:8px;flex-wrap:wrap;display:flex;gap:12px;font-size:11px;font-family:var(--mono)">'+
+  const legend='<div class="legend" style="margin-bottom:8px;flex-wrap:wrap;display:flex;gap:12px;font-size:13px;font-family:var(--mono)">'+
     [['critical','Emergency'],['warn','Needs attention'],['busy','Open work'],['ok','All clear']].map(([k,l])=>'<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+ST_FILL[k][1]+';margin-right:4px;vertical-align:-1px"></i>'+l+'</span>').join('')+'</div>';
   const use3d=!MAPEDIT&&typeof map3dMount==='function'&&!!document.createElement('canvas').getContext;
   let h='<div class="panel" style="padding:10px"><div class="eyebrow" style="margin-bottom:6px">The grounds'+(MAPEDIT?' · arranging the plan':'')+'</div>'+legend;
-  if(use3d) h+='<div id="map3dHost"></div><div class="dim" style="margin-top:6px;font-size:11px">Drag sideways to turn the grounds. Pinch to zoom, two fingers to move. Tap a building to fly in. Schematic, not to scale.</div>';
+  if(use3d) h+='<div id="map3dHost"></div><div class="dim" style="margin-top:6px;font-size:13px">Drag sideways to turn the grounds. Pinch to zoom, two fingers to move. Tap a building to fly in. Schematic, not to scale.</div>';
   else h+='<div id="mapWrap" style="border-radius:4px;overflow:hidden;border:1px solid var(--edge)">'+mapSvg()+'</div>'+
-    '<div class="dim" style="margin-top:6px;font-size:11px">'+(MAPEDIT?'Drag buildings into place. Drag the dark corner to resize. The 3D view follows this plan.':'Tap a building to see its equipment and open work. Schematic, not to scale.')+'</div>';
+    '<div class="dim" style="margin-top:6px;font-size:13px">'+(MAPEDIT?'Drag buildings into place. Drag the dark corner to resize. The 3D view follows this plan.':'Tap a building to see its equipment and open work. Schematic, not to scale.')+'</div>';
   if(isMgr()) h+='<div class="acts" style="margin-top:10px">'+(MAPEDIT?'<button class="btn" onclick="saveMapLayout()">Save layout</button><button class="btn-2" onclick="MAPEDIT=false;loadMap()">Cancel</button><button class="btn-2" onclick="resetMapLayout()">Reset</button>':'<button class="btn-2" onclick="MAPEDIT=true;drawMap()">Arrange buildings</button>')+'</div>';
   h+='</div>';
   h+='<div class="panel"><div class="eyebrow">Buildings</div>'+n.slice().sort((a,b)=>({critical:0,warn:1,busy:2,ok:3}[a.status]-{critical:0,warn:1,busy:2,ok:3}[b.status])).map(b=>
@@ -124,17 +124,10 @@ async function loadCapital(){
   catch(e){ b.innerHTML='<div class="panel"><div class="note n-safe"><b>Failed</b>'+esc(e.message)+'</div></div>'; }
 }
 function capChart(){
-  const ys=CAP.years, max=Math.max(1,...ys.map(y=>y.total)), W=360, H=170, bw=W/ys.length;
-  let s='<svg viewBox="0 0 '+W+' '+(H+34)+'" width="100%" role="img" aria-label="Replacement budget by year">';
-  [0.5,1].forEach(f=>{ const y=H-f*(H-16); s+='<line x1="0" x2="'+W+'" y1="'+y+'" y2="'+y+'" stroke="var(--edge)" stroke-dasharray="3 4"/><text x="2" y="'+(y-3)+'" font-size="9" font-family="IBM Plex Mono,monospace" fill="var(--dim)">'+money(max*f/1000).replace('$','$')+'k</text>'; });
-  ys.forEach((y,i)=>{
-    const h=Math.round((H-16)*y.total/max), x=i*bw+bw*0.18, w=bw*0.64;
-    s+='<g class="cb" data-i="'+i+'"><rect x="'+(i*bw)+'" y="0" width="'+bw+'" height="'+(H+30)+'" fill="transparent"/>'+
-      (y.total?'<rect x="'+x+'" y="'+(H-h)+'" width="'+w+'" height="'+h+'" rx="2" fill="'+(i===0&&CAP.totals.overdue?'var(--rose)':'var(--ice)')+'" opacity="'+(i<5?1:.55)+'"/>':'')+
-      '<text x="'+(i*bw+bw/2)+'" y="'+(H+14)+'" text-anchor="middle" font-size="9.5" font-family="IBM Plex Mono,monospace" fill="var(--mid)">\''+String(y.year).slice(2)+'</text>'+
-      (y.count?'<text x="'+(i*bw+bw/2)+'" y="'+(H+27)+'" text-anchor="middle" font-size="8.5" font-family="IBM Plex Mono,monospace" fill="var(--dim)">'+y.count+'</text>':'')+'</g>';
-  });
-  return s+'</svg>';
+  const ys=CAP.years, max=Math.max(1,...ys.map(y=>y.total));
+  const sh=n=>n>=1e6?'$'+(n/1e6).toFixed(1).replace(/\.0$/,'')+'M':'$'+Math.round(n/1000)+'k';
+  return '<div class="capb">'+ys.map((y,i)=>'<button class="cb'+(i===0&&CAP.totals.overdue?' due':i>4?' far':'')+'" data-i="'+i+'" data-noi18n aria-label="'+y.year+', '+money(y.total)+'">'+(y.total?'<b>'+sh(y.total)+'</b>':'')+
+    '<i style="height:'+(y.total?Math.max(4,Math.round(y.total/max*126)):2)+'px"></i><span>\''+String(y.year).slice(2)+'</span><small>'+(y.count||'')+'</small></button>').join('')+'</div>';
 }
 function drawCapital(){
   const c=CAP, t=c.totals;
@@ -142,14 +135,14 @@ function drawCapital(){
     kpi(t.overdue,'Past expected life',t.overdue?money(t.overdue_cost)+' to replace':'',t.overdue?'bad':'good',"CAPF='due';drawCapital()")+
     kpi(money(t.replacement_value),'Replacement value','All equipment on file','')+'</div>';
   h+='<div class="panel"><div class="eyebrow">Budget by year · '+c.inflation+'% inflation</div>'+capChart()+
-    '<div class="dim" id="capTip" style="min-height:18px;font-size:12px;margin-top:4px">Tap a year to see what is in it. First year includes anything already past its life.</div>'+
+    '<div class="dim" id="capTip" style="min-height:42px;font-size:13.5px;line-height:1.5;margin-top:10px">Tap a year to see what is in it. First year includes anything already past its life.</div>'+
     '<div class="acts" style="margin-top:10px"><button class="btn" onclick="capReport()">Budget report for Bruce</button>'+(isMgr()?'<button class="btn-2" onclick="capInflation()">Inflation '+c.inflation+'%</button>':'')+'</div></div>';
   const f={all:c.items,due:c.items.filter(i=>i.overdue||(i.remaining!=null&&i.remaining<=3)),flag:c.items.filter(i=>i.flags.some(x=>/Repairs|service calls/.test(x))),unknown:c.items.filter(i=>!i.install_year)};
   h+='<div class="filters" id="capF">'+[['all','All',f.all.length],['due','Due within 3 yrs',f.due.length],['flag','Repair or replace',f.flag.length],['unknown','Missing install year',f.unknown.length]]
     .map(([k,l,n])=>'<div data-f="'+k+'" class="'+(CAPF===k?'on':'')+'">'+l+(n?'<b>'+n+'</b>':'')+'</div>').join('')+'</div>';
   h+=(f[CAPF]||[]).map(i=>{
     const pct=i.pct_life==null?0:Math.min(100,i.pct_life), col=i.overdue?'var(--rose)':pct>=80?'var(--sulfur)':'var(--mint)';
-    return '<div class="prow" onclick="capSheet('+i.id+')"><div style="flex:1;min-width:0"><div class="t"><span style="font-family:var(--mono)">'+esc(i.apt)+'</span> <span class="mid" style="font-weight:400;font-size:13px">'+esc(i.system_type)+'</span></div>'+
+    return '<div class="prow" onclick="capSheet('+i.id+')">'+LK.tile(LK.cat(i.system_type),i.overdue?'late':pct>=80?'soon':'ok')+'<div style="flex:1;min-width:0"><div class="t"><span data-noi18n>'+esc(i.apt)+'</span></div><div class="m" style="color:var(--mid)">'+esc(i.system_type)+'</div>'+
       '<div class="m">'+esc([i.building,i.install_year?'installed '+i.install_year:'install year unknown',i.age!=null?i.age+' of '+i.life+' yrs':''].filter(Boolean).join(' · '))+'</div>'+
       '<div class="sbar"><i style="width:'+Math.max(3,pct)+'%;background:'+col+'"></i></div>'+
       (i.flags.filter(x=>!/estimate|unknown/.test(x)).length?'<div class="m" style="color:var(--sulfur);margin-top:4px">'+esc(i.flags.filter(x=>!/estimate|unknown/.test(x)).join(' · '))+'</div>':'')+'</div>'+
@@ -158,7 +151,7 @@ function drawCapital(){
   $('capitalBody').innerHTML=h;
   $('capF').querySelectorAll('div').forEach(d=>d.onclick=()=>{ CAPF=d.dataset.f; drawCapital(); });
   document.querySelectorAll('#capitalBody .cb').forEach(g=>g.addEventListener('click',()=>{
-    const y=CAP.years[+g.dataset.i]; $('capTip').innerHTML='<b>'+y.year+'</b> · '+money(y.total)+(y.items.length?' · '+esc(y.items.join(', ')):' · nothing scheduled');
+    const y=CAP.years[+g.dataset.i]; document.querySelectorAll('#capitalBody .cb').forEach(x=>x.classList.toggle('on',x===g)); $('capTip').innerHTML='<b>'+y.year+'</b> · '+money(y.total)+(y.items.length?' · '+esc(y.items.join(', ')):' · nothing scheduled');
   }));
 }
 function capSheet(id){
@@ -284,7 +277,7 @@ async function woPhotosBlock(){
   let ph=[]; try{ ph=(await api('/workorders/'+WO.id+'/photos')).photos; }catch(e){}
   const add=canWork()?'<div class="acts" style="margin-top:8px"><button class="btn-2" onclick="pickWoPhoto(\'before\')">+ Before photo</button><button class="btn-2" onclick="pickWoPhoto(\'after\')">+ After photo</button></div>':'';
   if(!ph.length&&!add){ box.innerHTML=''; return; }
-  const col=k=>{ const l=ph.filter(p=>p.kind===k); return '<div style="flex:1;min-width:0"><div style="font-family:var(--mono);font-size:9px;letter-spacing:1.6px;text-transform:uppercase;color:var(--dim);margin:0 0 5px">'+(k==='before'?'Before':k==='after'?'After':'Other')+'</div>'+
+  const col=k=>{ const l=ph.filter(p=>p.kind===k); return '<div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:600;color:var(--dim);margin:0 0 5px">'+(k==='before'?'Before':k==='after'?'After':'Other')+'</div>'+
     (l.length?l.map(p=>'<img class="wph" data-id="'+p.id+'" alt="'+k+' photo" onclick="viewPhoto('+p.id+')">').join(''):'<div class="wph empty">none</div>')+'</div>'; };
   box.innerHTML='<div class="panel"><div class="eyebrow">Photos</div><div style="display:flex;gap:10px">'+col('before')+col('after')+'</div>'+
     (ph.some(p=>p.kind==='other')?'<div style="margin-top:8px">'+col('other')+'</div>':'')+add+'</div>';
@@ -321,7 +314,7 @@ function clearSig(){ if(SIG){ SIG.x.clearRect(0,0,SIG.c.width,SIG.c.height); SIG
 function sigPayload(){ const o={signed_by:val('cmSB')}; if(SIG&&SIG.drawn) o.signature=SIG.c.toDataURL('image/png').split(',').pop(); return o; }
 function sigBlock(w){
   if(!w.has_signature&&!w.signed_by) return '';
-  return '<div style="margin-top:10px;border-top:1px solid var(--edge);padding-top:10px"><div style="font-family:var(--mono);font-size:9px;letter-spacing:1.6px;text-transform:uppercase;color:var(--dim);margin:0 0 5px">Signed off'+(w.signed_by?' by '+esc(w.signed_by):'')+'</div>'+
+  return '<div style="margin-top:10px;border-top:1px solid var(--edge);padding-top:10px"><div style="font-size:13.5px;font-weight:600;color:var(--dim);margin:0 0 5px">Signed off'+(w.signed_by?' by '+esc(w.signed_by):'')+'</div>'+
     (w.has_signature?'<img id="woSigImg" alt="Signature" style="max-width:260px;width:100%;background:#fff;border:1px solid var(--edge);border-radius:3px">':'')+'</div>';
 }
 async function loadSig(){ const el=$('woSigImg'); if(!el) return; try{ const r=await fetch('/api/workorders/'+WO.id+'/signature',{headers:{Authorization:'Bearer '+TOKEN}}); if(r.ok) el.src=URL.createObjectURL(await r.blob()); }catch(e){} }
@@ -334,37 +327,31 @@ async function loadKitchen(){
   try{ KIT=await api('/kitchen'); drawKitchen(); }
   catch(e){ b.innerHTML='<div class="panel"><div class="note n-safe"><b>Failed</b>'+esc(e.message)+'</div></div>'; }
 }
-function ring(pct){
-  const r=34, c=2*Math.PI*r, col=pct>=90?'var(--mint)':pct>=75?'var(--sulfur)':'var(--rose)';
-  return '<svg viewBox="0 0 84 84" width="84" height="84"><circle cx="42" cy="42" r="'+r+'" fill="none" stroke="var(--raised)" stroke-width="8"/>'+
-    '<circle cx="42" cy="42" r="'+r+'" fill="none" stroke="'+col+'" stroke-width="8" stroke-linecap="round" stroke-dasharray="'+(c*pct/100)+' '+c+'" transform="rotate(-90 42 42)"/>'+
-    '<text x="42" y="49" text-anchor="middle" font-family="Libre Caslon Text,Georgia,serif" font-weight="700" font-size="21" fill="'+col+'">'+pct+'</text></svg>';
-}
 function drawKitchen(){
   const k=KIT, staff=isStaff(), wr=canWork()||staff;
   let h='';
-  if(!staff) h+='<div class="panel" style="display:flex;gap:14px;align-items:center">'+ring(k.score)+'<div style="flex:1"><div class="eyebrow" style="margin-bottom:4px">Inspection ready</div>'+
-    '<div class="mid" style="font-size:13px">Service items current: <b>'+k.item_pct+'%</b><br>Temperature checks logged, 7 days: <b>'+k.temp_pct+'%</b>'+(k.out_of_range_7?'<br><span style="color:var(--rose)">'+k.out_of_range_7+' out-of-range reading'+(k.out_of_range_7>1?'s':'')+' this week</span>':'')+'</div></div></div>';
-  h+='<div class="panel"><div class="eyebrow">Temperature log'+(k.due_now?' · '+k.due_now+' due now':'')+'</div>';
+  if(!staff) h+='<div class="panel kt-top">'+LK.gauge(k.score,{size:128,light:1})+'<div><h3>Inspection ready</h3>'+
+    '<div><div class="b"><span>Service items current</span><b data-noi18n>'+k.item_pct+'%</b></div>'+LK.meter(k.item_pct)+'</div><div><div class="b"><span>Temperature checks, 7 days</span><b data-noi18n>'+k.temp_pct+'%</b></div>'+LK.meter(k.temp_pct)+'</div>'+
+    (k.out_of_range_7?LK.status('late',k.out_of_range_7+' out-of-range reading'+(k.out_of_range_7>1?'s':'')+' this week'):'')+'</div></div>';
+  h+='<div class="panel"><div class="ls-hd" style="margin-bottom:12px"><div class="eyebrow" style="margin:0">Temperature log</div>'+(k.due_now?LK.status('soon',k.due_now+' due now'):'')+'</div><div class="kt-g">';
   h+=k.points.map(p=>{
-    const last=p.last, lim=p.kind==='hot'?'min '+p.min_f+'°':'max '+p.max_f+'°';
-    const chk=p.checks>=2?('<span class="tag'+(p.am?' s-done':'')+'">AM '+(p.am?'✓':'')+'</span><span class="tag'+(p.pm?' s-done':'')+'">PM '+(p.pm?'✓':'')+'</span>'):'<span class="tag'+(p.today.length?' s-done':'')+'">today '+(p.today.length?'✓':'')+'</span>';
-    return '<div class="tpt'+(p.due_now?' due':'')+'"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="min-width:0"><div class="t">'+esc(p.name)+'</div>'+
-      '<div class="m">'+esc([p.location,p.apt,lim].filter(Boolean).join(' · '))+'</div></div><div style="display:flex;gap:4px;flex-shrink:0">'+chk+'</div></div>'+
-      '<div class="wk">'+p.week.map(d=>'<span title="'+esc(d.date)+'" class="'+(d.bad?'bad':d.n>=p.checks?'ok':d.n?'part':'none')+'">'+(d.n?(p.kind==='hot'?d.min:d.max):'')+'</span>').join('')+'</div>'+
-      (last?'<div class="m" style="margin-top:4px">Last '+last.reading+'°F '+(last.trend?'from BAS trend':'by '+esc(last.by))+' · '+esc(ago(last.at))+(last.ok?'':' <b style="color:var(--rose)">OUT OF RANGE</b>')+'</div>':'')+
-      (wr&&ME.role!=='viewer'?'<div class="row" style="margin-top:8px"><input type="number" inputmode="decimal" step="0.1" id="tp'+p.id+'" placeholder="°F" style="font-family:var(--mono);font-size:20px;font-weight:600;max-width:120px">'+
-        '<button class="btn" style="flex:1" onclick="logTemp('+p.id+')">Log reading</button></div>':'')+
-      (canWork()?'<span class="rm" style="font-size:11px" onclick="pointForm('+p.id+')">edit</span>':'')+'</div>';
-  }).join('');
+    const last=p.last, lim=p.kind==='hot'?'min '+p.min_f+'°':'max '+p.max_f+'°', out=last&&!last.ok;
+    const chk=(l,on)=>'<span class="tag'+(on?' s-done':'')+'">'+l+(on?' ✓':'')+'</span>';
+    return '<div class="tpt'+(out?' out':p.due_now?' due':'')+'"><div class="hd">'+LK.tile(p.kind==='hot'?'flame':'snow',out?'late':p.due_now?'soon':'')+'<div><div class="t">'+esc(p.name)+'</div>'+
+      '<div class="m">'+esc([p.location,p.apt,lim].filter(Boolean).join(' · '))+'</div></div>'+(last?'<div class="now'+(out?' bad':'')+'"><b data-noi18n>'+last.reading+'°</b><small>'+esc(ago(last.at))+'</small></div>':'')+'</div>'+
+      (out?'<div style="margin-top:11px">'+LK.status('late','Out of range')+'</div>':'')+
+      '<div class="wk">'+p.week.map(d=>'<span data-noi18n title="'+esc(d.date)+'" class="'+(d.bad?'bad':d.n>=p.checks?'ok':d.n?'part':'none')+'">'+(d.n?(p.kind==='hot'?d.min:d.max):'')+'</span>').join('')+'</div>'+
+      '<div class="wkl">'+p.week.map(d=>'<span>'+new Date(d.date+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'})+'</span>').join('')+'</div>'+
+      (wr&&ME.role!=='viewer'?'<div class="in"><input type="number" inputmode="decimal" step="0.1" id="tp'+p.id+'" placeholder="°F" aria-label="Temperature"><button class="'+(p.due_now?'btn':'btn-2')+'" onclick="logTemp('+p.id+')">Log reading</button></div>':'')+
+      '<div class="ft"><div style="display:flex;gap:6px">'+(p.checks>=2?chk('AM',p.am)+chk('PM',p.pm):chk('Today',p.today.length))+'</div>'+(last?'<span class="m" style="flex:1">'+(last.trend?'From BAS trend':'By '+esc(last.by))+'</span>':'')+(canWork()?'<span class="rm" onclick="pointForm('+p.id+')">Edit</span>':'')+'</div></div>';
+  }).join('')+'</div>';
   if(canWork()) h+='<button class="btn-2 full" style="margin-top:8px" onclick="pointForm()">+ Add a cooler, freezer, or hot-hold</button>';
-  h+='<div class="dim" style="margin-top:8px;font-size:12px">Coolers 41°F or below, freezers 0°F or below. An out-of-range reading opens a maintenance work order automatically.</div></div>';
+  h+='<div class="dim" style="margin-top:8px;font-size:13px">Coolers 41°F or below, freezers 0°F or below. An out-of-range reading opens a maintenance work order automatically.</div></div>';
   if(!staff){
     h+='<div class="panel"><div class="eyebrow">Scheduled kitchen service</div>'+k.items.map(i=>{
-      const col={late:'var(--rose)',never:'var(--rose)',soon:'var(--sulfur)',ok:'var(--mint)'}[i.state];
-      return '<div class="att" onclick="itemSheet('+i.id+')"><span class="lv" style="background:'+col+'"></span><div style="flex:1;min-width:0"><div class="t">'+esc(i.title)+'</div>'+
-        '<div class="m">'+(i.last_done?'Last '+esc(fmtDate(i.last_done))+' · ':'No record · ')+(i.days==null?'':i.days<0?'<span style="color:var(--rose)">'+(-i.days)+' days overdue</span>':'due in '+i.days+' days')+' · every '+esc(freqLabel(i.freq_days))+(i.vendor_name?' · '+esc(i.vendor_name):'')+'</div></div>'+
-        (canWork()?'<button class="btn-2" style="padding:6px 10px;font-size:12px" onclick="event.stopPropagation();doneForm('+i.id+')">Done</button>':'')+'</div>';
+      return '<div class="ln-r" onclick="itemSheet('+i.id+')">'+LK.tile(LK.cat(i.title)==='wrench'?'kitchen':LK.cat(i.title),i.state==='never'?'late':i.state)+'<div><div class="t">'+esc(i.title)+'</div>'+
+        '<div class="m">'+(i.days==null?'':i.days<0?'<span class="bad">'+(-i.days)+' days overdue</span> · ':'<span>due in '+i.days+' days</span> · ')+'<span>every '+esc(freqLabel(i.freq_days))+'</span></div><div class="m">'+(i.last_done?'<span>Last '+esc(fmtDate(i.last_done))+'</span>':'<span>No record</span>')+(i.vendor_name?' · '+esc(i.vendor_name):'')+'</div></div>'+
+        (canWork()?'<button class="btn-2" onclick="event.stopPropagation();doneForm('+i.id+')">Done</button>':'')+'</div>';
     }).join('')+(canWork()?'<button class="btn-2 full" style="margin-top:10px" onclick="itemForm()">+ Add an item</button>':'')+'</div>';
     h+='<div class="panel"><div class="eyebrow">Inspector binder</div><div class="mid" style="font-size:13px">Temperature logs by day and shift, every service date with who did it, and corrective actions. Print it or keep it on the phone for the inspector.</div>'+
       '<div class="acts" style="margin-top:10px"><button class="btn" onclick="openHtml(\'/kitchen/binder?days=30\')">Last 30 days</button><button class="btn-2" onclick="openHtml(\'/kitchen/binder?days=90\')">Last 90 days</button></div></div>';
@@ -382,7 +369,7 @@ async function backfillSheet(){
     h+=d.boxes.map(b=>'<div class="tpt"><div class="t">'+esc(b.box)+'</div><div class="m">'+
       (!b.point_id?'Not on the temperature log':!b.trend_n?'No trend history saved':'<b>'+b.adds+'</b> entr'+(b.adds===1?'y':'ies')+(b.days?' over '+b.days+' days, '+rng(b):'')+(b.out_of_range?' · <span style="color:var(--rose)">'+b.out_of_range+' out of range</span>':'')+
         '<br>Trend saved '+esc(fmtDate(String(b.trend_first).slice(0,10)))+' to '+esc(fmtDate(String(b.trend_last).slice(0,10)))+' · '+b.skipped_logged+' shifts already logged by hand')+'</div></div>').join('');
-    if(d.no_trend.length) h+='<div class="dim" style="font-size:12px;margin-top:6px">No BAS trend for: '+esc(d.no_trend.join(', '))+'</div>';
+    if(d.no_trend.length) h+='<div class="dim" style="font-size:13px;margin-top:6px">No BAS trend for: '+esc(d.no_trend.join(', '))+'</div>';
     h+='<div class="acts" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">'+(d.total?'<button class="btn" onclick="backfillRun()">Add '+d.total+' entr'+(d.total===1?'y':'ies')+'</button>':'<span class="dim">Nothing to add.</span>')+
       (d.already_added?'<button class="btn-2" style="color:var(--rose)" onclick="backfillUndo('+d.already_added+')">Remove the '+d.already_added+' filled-in entries</button>':'')+'</div>';
     $('bfBody').innerHTML=h;
@@ -427,7 +414,7 @@ async function itemSheet(id){
     '<div class="k">Last done</div><div>'+esc(i.last_done||'No record')+'</div><div class="k">Next due</div><div style="color:'+(i.days!=null&&i.days<0?'var(--rose)':'inherit')+'">'+esc(i.next_due||'')+'</div>'+
     (i.vendor_name?'<div class="k">Vendor</div><div>'+esc(i.vendor_name)+(i.vendor_phone?' · <a href="tel:'+esc(i.vendor_phone.replace(/[^0-9+]/g,''))+'" style="color:var(--ice)">'+esc(i.vendor_phone)+'</a>':'')+'</div>':'')+'</div>'+
     (canWork()?'<div class="acts" style="margin-top:12px"><button class="btn btn-good" onclick="doneForm('+id+')">Mark done</button><button class="btn-2" onclick="itemForm('+id+')">Edit</button></div>':'')+'</div>';
-  h+='<div class="panel"><div class="eyebrow">History</div>'+(log.length?'<table>'+log.map(l=>'<tr><td style="white-space:nowrap"><b>'+esc(l.done_on)+'</b></td><td>'+esc([l.vendor,l.note].filter(Boolean).join(' · ')||'Done')+'<br><span class="dim" style="font-size:11px">'+esc(l.by)+'</span></td></tr>').join('')+'</table>':'<div class="dim">No record yet.</div>')+'</div>';
+  h+='<div class="panel"><div class="eyebrow">History</div>'+(log.length?'<table>'+log.map(l=>'<tr><td style="white-space:nowrap"><b>'+esc(l.done_on)+'</b></td><td>'+esc([l.vendor,l.note].filter(Boolean).join(' · ')||'Done')+'<br><span class="dim" style="font-size:13px">'+esc(l.by)+'</span></td></tr>').join('')+'</table>':'<div class="dim">No record yet.</div>')+'</div>';
   sheet(i.title,'Kitchen service',h);
 }
 function doneForm(id){

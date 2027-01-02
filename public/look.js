@@ -65,7 +65,7 @@ const ST={ok:'check',soon:'clock',late:'alert',never:'none',failed:'stop',info:'
 const col=(p,a,b)=>p>=(a||90)?'ok':p>=(b||75)?'soon':'late';
 const num=p=>Math.max(0,Math.min(100,+p||0));
 /* What kind of work or equipment something is, by its category or type words. */
-const CAT=[[/life|fire|safety/i,'shield'],[/boiler|heater|heating|steam/i,'flame'],[/tower|chill|refriger|cooler|freez|ice/i,'snow'],[/water|plumb|pool|pump/i,'drop'],[/electr|light|power/i,'bolt'],[/kitchen|hood|grease/i,'kitchen'],[/hvac|air|fan|coil|heat pump|filter/i,'fan'],[/ground|golf|course/i,'pin'],[/build|door|roof/i,'building'],[/^pm$/i,'calendar'],[/control|bas/i,'chart']];
+const CAT=[[/life|fire|safety/i,'shield'],[/heat pump|rooftop|package|split|air hand|fan coil|hvac/i,'fan'],[/control|\bbas\b/i,'chart'],[/boiler|heater|heating|steam/i,'flame'],[/tower|chill|refriger|cooler|freez|ice/i,'snow'],[/water|plumb|pool|pump/i,'drop'],[/electr|light|power/i,'bolt'],[/kitchen|hood|grease/i,'kitchen'],[/hvac|air|fan|coil|heat pump|filter/i,'fan'],[/ground|golf|course/i,'pin'],[/build|door|roof/i,'building'],[/^pm$/i,'calendar']];
 const cat=s=>{const m=CAT.find(x=>x[0].test(s||''));return m?m[1]:'wrench'};
 const MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 window.LK={icon,has:n=>!!P[n],cat,
