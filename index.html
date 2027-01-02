@@ -1819,7 +1819,7 @@ Object.assign(window.ES_DICT, {
 "Loading rooms":"Cargando salones","Comfortable":"Cómodo","Not in use":"Sin uso","Room temperature":"Temperatura del salón","New setpoint":"Nueva consigna","Change setpoint":"Cambiar consigna","Note (optional)":"Nota (opcional)",
 "Event at 6, guests said it was cold":"Evento a las 6, los invitados dijeron que hacía frío","Rename room":"Cambiar nombre","Name people use for it":"Nombre que usa la gente","Save name":"Guardar nombre","Name saved":"Nombre guardado",
 "Changes the name in this app only. Leave it empty to go back to the original name.":"Cambia el nombre solo en esta app. Déjelo vacío para volver al nombre original.",
-"Only rooms off target get a color. Tap any room.":"Solo los salones fuera de objetivo tienen color. Toque cualquier salón.","Bigger":"Más grande","Fit to screen":"Ajustar a la pantalla","All rooms, as a list":"Todos los salones, en lista","Not on the plan":"Fuera del plano",
+"Only rooms off target get a color. Tap any room.":"Solo los salones fuera de objetivo tienen color. Toque cualquier salón.","Bigger":"Más grande","Fit to screen":"Ajustar a la pantalla","Show fewer":"Mostrar menos","All rooms, as a list":"Todos los salones, en lista","Not on the plan":"Fuera del plano",
 "Main level":"Nivel principal","Lower level":"Nivel inferior","Add your floor plan":"Agregue su plano","Choose the file":"Elegir el archivo","Change the floor plan":"Cambiar el plano","Remove it":"Quitarlo",
 "Load the floor plan file once and every floor shows here, for everyone who can see the plant.":"Cargue el archivo del plano una vez y cada piso aparece aquí, para todos los que pueden ver la planta.",
 "Floor plan added":"Plano agregado","Floor plan removed":"Plano quitado","No room readings right now":"No hay lecturas de salones ahora","No rooms are in use right now":"No hay salones en uso ahora",
@@ -1829,7 +1829,7 @@ Object.assign(window.ES_DICT, {
 "The HVAC PC is not answering right now, so this change will wait for it.":"La PC de HVAC no responde ahora, así que este cambio la esperará.","Sent. Waiting for the HVAC PC.":"Enviado. Esperando a la PC de HVAC.","Demo setpoint changed":"Consigna de demostración cambiada"
 }); P.push(
   [/^(\d+) of (\d+) rooms are comfortable$/, (m,a,b)=>a+' de '+b+' salones están cómodos'],[/^All (\d+) rooms are comfortable$/, (m,n)=>'Los '+n+' salones están cómodos'],
-  [/^(\d+) needs? a look$/, (m,n)=>n+(n==='1'?' necesita revisión':' necesitan revisión')],[/^(\d+) (?:has|have) no reading$/, (m,n)=>n+' sin lectura'],[/^(\d+) not in use$/, (m,n)=>n+' sin uso'],[/^(-?\d+)° outside$/, (m,n)=>n+'° afuera'],[/^(\d+) off$/, (m,n)=>n+' fuera'],
+  [/^(\d+) needs? a look$/, (m,n)=>n+(n==='1'?' necesita revisión':' necesitan revisión')],[/^(\d+) (?:has|have) no reading$/, (m,n)=>n+' sin lectura'],[/^(\d+) rooms have no reading$/, (m,n)=>n+' salones sin lectura'],[/^Show all (\d+)$/, (m,n)=>'Mostrar los '+n],[/^(\d+) not in use$/, (m,n)=>n+' sin uso'],[/^(-?\d+)° outside$/, (m,n)=>n+'° afuera'],[/^(\d+) off$/, (m,n)=>n+' fuera'],
   [/^Setpoint ([\d.]+)°$/, (m,n)=>'Consigna '+n+'°'],[/^Target ([\d.]+) to ([\d.]+)°$/, (m,a,b)=>'Objetivo '+a+' a '+b+'°'],[/^(\d+)° (warm|cool)$/, (m,n,k)=>n+'° '+(k==='warm'?'de más':'de menos')],
   [/^Setpoints go from (\d+) to (\d+)°$/, (m,a,b)=>'Las consignas van de '+a+' a '+b+'°'],[/^This room has its own air handler\. Its setpoints are on (.+)\.$/, (m,t)=>'Este salón tiene su propia manejadora. Sus consignas están en '+t+'.'],
   [/^No setpoint the app can change is matched for (.+) yet\. Open the unit below to set its Space setpoint point\.$/, (m,t)=>'Aún no hay una consigna que la app pueda cambiar para '+t+'. Abra la unidad abajo para asignar su punto de consigna.']);
@@ -11603,7 +11603,7 @@ async function ctlMapSave(k){
    - Setpoint changes use the same remote control path as Plant > Controls:
      the server queues them, the HVAC PC writes them and reads them back.
      Demo mode changes the simulation only. */
-let RM=null,RMC=null,RMT=null,RMLV=0,RMBIG=false,RMLIST=false,RMSP={};
+let RM=null,RMC=null,RMT=null,RMLV=0,RMBIG=false,RMLIST=false,RMALL=false,RMNONE=false,RMSP={};
 const RMOFF={}; // rooms shown off target now, so a reading on the line doesn't flicker
 const RM_AHU=[101101,101106,101107,101109,101111]; // air handlers that serve one room
 const RM_COMFORT=[66,76]; // used when the BAS gives no setpoint for the room
@@ -11615,6 +11615,7 @@ const RM_COMFORT=[66,76]; // used when the BAS gives no setpoint for the room
   '.rmcard{padding:4px 18px}.rmr{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:11px 0;border:0;border-top:1px solid var(--edge);border-radius:0;background:none;color:var(--text);text-align:left;font:inherit;cursor:pointer}'+
   '.rmr:first-child{border-top:0}.rmr>span:first-child{flex:1;min-width:0}.rmr b{display:block;font-size:16.5px;font-weight:600;line-height:1.3}.rmr small{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;font-size:14px;color:var(--dim);line-height:1.4}'+
   '.rmr small .ic{width:15px;height:15px;margin-right:3px;stroke-width:2.1;vertical-align:-.18em}.rmr .t{min-width:54px;text-align:right;font-size:26px;font-weight:700;letter-spacing:-.5px;font-variant-numeric:tabular-nums}'+
+  '.rmtog{min-height:52px;font-size:15.5px;font-weight:600;color:var(--mid)}.rmtog .ic{transition:transform var(--med)}.rmtog[aria-expanded=true] .ic{transform:rotate(180deg)}'+
   '.rmwarm{color:var(--late)!important}.rmcool{color:var(--info)!important}.rmr small .rmwarm,.rmr small .rmcool{font-weight:600}'+
   '.rmbar{position:relative;flex:none;width:96px;height:7px;border-radius:4px;background:var(--raised)}.rmbar i{position:absolute;top:0;bottom:0;border-radius:2px;background:var(--ok-line);opacity:.55}'+
   '.rmbar u{position:absolute;top:50%;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border-radius:50%;box-shadow:0 0 0 2.5px var(--panel);background:var(--late-line)}.rmbar u.rmcool{background:var(--info-line)}'+
@@ -11728,7 +11729,10 @@ function rmRefresh(){
   const head=!R.length||none.length===R.length?'No room readings right now':!all?'No rooms are in use right now':ok===all?'All '+all+' rooms are comfortable':ok+' of '+all+' rooms are comfortable';
   const say=[off.length?off.length+(off.length===1?' needs a look':' need a look'):'',none.length?none.length+(none.length===1?' has no reading':' have no reading'):'',idle.length?idle.length+' not in use':''].filter(Boolean);
   rmPut('rmSum','sum','<h2>'+head+'</h2><p>'+say.map(x=>'<span>'+x+'</span>').join(' · ')+(oa!=null?(say.length?' · ':'')+'<span>'+Math.round(oa)+'° outside</span>':'')+'</p>');
-  rmPut('rmTop','top',off.length||none.length?'<div class="panel rmcard">'+off.map(rmRow).join('')+none.map(rmRow).join('')+'</div>':'');
+  // Worst first. A long list stays short until asked, so the plan is never far down.
+  const top=RMALL||off.length<=6?off:off.slice(0,5),bar=(k,t,open)=>'<button class="rmr rmtog" aria-expanded="'+open+'" onclick="'+k+'=!'+k+';rmRefresh()"><span>'+t+'</span>'+LK.icon('down')+'</button>';
+  rmPut('rmTop','top',off.length||none.length?'<div class="panel rmcard">'+top.map(rmRow).join('')+(off.length>6?bar('RMALL',RMALL?'Show fewer':'Show all '+off.length,RMALL):'')+
+    (none.length===1?rmRow(none[0]):none.length?bar('RMNONE',none.length+' rooms have no reading',RMNONE)+(RMNONE?none.map(rmRow).join(''):''):'')+'</div>':'');
   document.querySelectorAll('.rmseg em').forEach((e,i)=>{const n=off.filter(r=>r.level===i).length,t=n?n+' off':'';if(e.textContent!==t)e.textContent=t});
   rmPlan(R);rmListDraw(R);
   const s=$('rmNow');if(s){const r=R.find(x=>x.eid===s.dataset.eid);if(r)rmPut('rmNow','now',rmNowHtml(r))}
