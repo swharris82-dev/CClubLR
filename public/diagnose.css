@@ -16,7 +16,7 @@
   .dxw:not(.res){display:flex}
   .dxw:not(.res) .dx-ctx{order:-1}.dxw:not(.res) .dx-ask,.dxw:not(.res) .dx-busy{order:1}
 }
-.on-dx #unitSeg{margin-top:2px}
+.on-dx #brief,.on-dx #plate{display:none!important}   /* this screen has its own unit card */
 .dx-main h3,.dx-ro h3{font-size:17px;font-weight:700;letter-spacing:-.15px;margin:0 0 10px}
 .dx-main p,.dx-side p,.dx-ro p{margin:0 0 8px;line-height:1.5}
 .dx-main .k,.dx-ro .k{font-size:13px;font-weight:600;color:var(--dim);margin:0 0 3px}

@@ -171,8 +171,7 @@ function causeRow(c,i){
     (S.conf?'':'<div class="acts">'+(c.r?'<button class="btn-2" data-undo="'+esc(c.cause)+'">Check it again</button>':'<button class="btn-2" data-cur="'+esc(c.cause)+'">Check this one now</button>')+'</div>')+'</div></details>';
 }
 function checkHtml(c){
-  const n=S.causes.filter(x=>x.r).length+1;
-  return '<div class="panel dx-chk" id="dxChk"><div class="hd"><span class="n" data-noi18n>'+n+'</span><div><div class="k">Check next</div><h3 data-noi18n>'+esc(c.cause)+'</h3></div><em data-noi18n>'+esc(c.odds)+'</em></div>'+
+  return '<div class="panel dx-chk" id="dxChk"><div class="hd"><div><div class="k">Check next</div><h3 data-noi18n>'+esc(c.cause)+'</h3></div><em data-noi18n>'+esc(c.odds)+'</em></div>'+
     (c.why?'<p class="why" data-noi18n>'+esc(c.why)+'</p>':'')+how(c)+
     '<label class="fl" for="dxFound">What did you find?</label><div class="dx-ta"><textarea id="dxFound" rows="2" placeholder="Reading, what you saw, or leave it blank"></textarea></div>'+
     '<div class="dx-ans"><button class="btn" data-ans="yes">'+I('check')+'This is it</button><button class="btn-2" data-ans="no">'+I('stop')+'Not this</button><button class="btn-2" data-ans="unsure">Can\'t tell</button></div></div>';
