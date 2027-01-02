@@ -452,24 +452,29 @@ async function delItem(id){ if(!confirm('Remove this item?')) return; KIT=await 
 const OQ_KEY='ciq_outbox';
 function outbox(){ try{ return JSON.parse(localStorage.getItem(OQ_KEY)||'[]'); }catch(e){ return []; } }
 function setOutbox(q){ try{ localStorage.setItem(OQ_KEY,JSON.stringify(q)); }catch(e){ toast('Phone storage is full. Some offline changes may not save.'); } drawNetBar(); }
+const oqId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 function queueWrite(path,o){
-  const q=outbox(); q.push({path,method:o.method,body:o.body||null,at:Date.now()}); setOutbox(q);
+  const q=outbox(); q.push({qid:oqId(),path,method:o.method,body:o.body||null,at:Date.now()}); setOutbox(q);
 }
 let SYNCING=false;
+/* Each change comes off the list the moment the server has answered for it
+   (1/2/2027). Before, the list was only written back at the end, so closing the
+   app part way, or one refused change, sent the others again. */
 async function flushOutbox(){
   if(SYNCING||!navigator.onLine||!TOKEN) return;
   let q=outbox(); if(!q.length) return;
+  if(q.some(x=>!x.qid)){ q.forEach(x=>{ if(!x.qid) x.qid=oqId(); if(x.path==='/workorders'&&x.body&&!x.body.req_id) x.body.req_id='q-'+x.qid; }); setOutbox(q); }
   SYNCING=true; drawNetBar();
-  let sent=0, failed=[];
+  let sent=0;
+  const off=id=>setOutbox(outbox().filter(x=>x.qid!==id));
   for(const item of q){
     try{
       const r=await fetch('/api'+item.path,{method:item.method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+TOKEN},body:item.body?JSON.stringify(item.body):undefined});
-      if(r.ok) sent++;
-      else if(r.status>=500) failed.push(item);
-      else { const d=await r.json().catch(()=>({})); toast('One offline change was refused: '+(d.error||r.status)); }
-    }catch(e){ failed.push(item); break; }
+      if(r.ok){ sent++; off(item.qid); }
+      else if(r.status===401) break; // signed out: keep them for after the next sign-in
+      else if(r.status<500&&r.status!==429){ const d=await r.json().catch(()=>({})); off(item.qid); toast('One offline change was refused: '+(d.error||r.status)); }
+    }catch(e){ break; }
   }
-  const rest=q.slice(sent+failed.length); setOutbox(failed.concat(rest));
   SYNCING=false; drawNetBar();
   if(sent){ toast(sent+' offline change'+(sent>1?'s':'')+' synced'); try{ showTab(TAB); refreshAlerts(); }catch(e){} }
 }

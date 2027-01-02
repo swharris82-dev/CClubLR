@@ -628,7 +628,9 @@ function mount(app, auth) {
     const b = req.body || {};
     if (!b64ok(b.data)) return res.status(400).json({ error: 'That photo could not be saved. Try a smaller one.' });
     const kind = ['before', 'after', 'other'].includes(b.kind) ? b.kind : 'other';
-    if (db.prepare('SELECT COUNT(*) c FROM wo_photos WHERE wo_id=?').get(w.id).c >= 12) return res.status(400).json({ error: 'Twelve photos is the limit per work order' });
+    // Photos that came in with a merge don't use up the twelve.
+    const came = db.prepare(`SELECT COUNT(*) c FROM wo_merge_rows r JOIN wo_merges m ON m.id=r.merge_id WHERE m.keep_id=? AND m.undone_at IS NULL AND r.tbl='wo_photos'`).get(w.id).c;
+    if (db.prepare('SELECT COUNT(*) c FROM wo_photos WHERE wo_id=?').get(w.id).c - came >= 12) return res.status(400).json({ error: 'Twelve photos is the limit per work order' });
     db.prepare('INSERT INTO wo_photos (wo_id, kind, data, by) VALUES (?,?,?,?)').run(w.id, kind, b.data, req.user.name);
     db.prepare(`INSERT INTO wo_notes (wo_id, kind, body, by) VALUES (?, 'status', ?, ?)`).run(w.id, `Added ${kind === 'other' ? 'a' : 'a ' + kind} photo.`, req.user.name);
     res.json({ photos: db.prepare('SELECT id, kind, by, at FROM wo_photos WHERE wo_id=? ORDER BY id').all(w.id) });

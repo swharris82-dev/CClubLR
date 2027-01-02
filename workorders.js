@@ -12,6 +12,7 @@ const { getProfile } = require('./profiles');
 const ops = require('./ops');
 const hooks = require('./pm2');
 const woai = require('./woai');
+const repeat = require('./worepeat');
 
 const STATUSES = ['new', 'open', 'in_progress', 'on_hold', 'done', 'cancelled'];
 const OPEN_STATUSES = ['new', 'open', 'in_progress', 'on_hold'];
@@ -76,6 +77,10 @@ function woFull(id) {
   delete w.uk_json;
   w.photo_count = db.prepare('SELECT COUNT(*) c FROM wo_photos WHERE wo_id=?').get(id).c;
   w.notes = db.prepare('SELECT * FROM wo_notes WHERE wo_id=? ORDER BY id').all(id);
+  const m = repeat.mergedInto(w.id);
+  w.merged = m.rows; w.last_merge = m.last;
+  w.seen = repeat.seen(w.id);
+  if (w.merged_into) { const r = db.prepare('SELECT id, title, status FROM work_orders WHERE id=?').get(repeat.rootId(w.id)); w.merged_to = r ? Object.assign(r, { label: STATUS_LABEL[r.status] || r.status }) : null; }
   w.parts = db.prepare(`SELECT t.qty, t.unit_cost, p.name, p.uom FROM part_txns t JOIN parts p ON p.id=t.part_id WHERE t.wo_id=? AND t.kind='use' ORDER BY t.id`).all(id);
   w.invoices = db.prepare(`SELECT i.id, i.invoice_no, i.amount, i.status, v.name vendor FROM invoices i JOIN vendors v ON v.id=i.vendor_id WHERE i.wo_id=? AND i.status!='void'`).all(id);
   if (w.pm_id) {
@@ -303,7 +308,7 @@ function dashboard() {
       SUM(CASE WHEN status IN ${OPEN_SQL} AND due_date IS NOT NULL AND date(due_date) < date(?) THEN 1 ELSE 0 END) overdue,
       SUM(CASE WHEN status='done' AND date(completed_at) >= date('now','-7 days') THEN 1 ELSE 0 END) done_7,
       SUM(CASE WHEN status='done' AND date(completed_at) >= date('now','-30 days') THEN 1 ELSE 0 END) done_30,
-      SUM(CASE WHEN source != 'pm' AND date(created_at) >= date('now','-30 days') THEN 1 ELSE 0 END) created_30,
+      SUM(CASE WHEN source != 'pm' AND merged_into IS NULL AND date(created_at) >= date('now','-30 days') THEN 1 ELSE 0 END) created_30,
       SUM(CASE WHEN status IN ${OPEN_SQL} AND source='pm' THEN 1 ELSE 0 END) open_pm,
       SUM(CASE WHEN source='request' AND date(created_at) >= date('now','-30 days') THEN 1 ELSE 0 END) requests_30
     FROM work_orders`, t);
@@ -354,7 +359,7 @@ function dashboard() {
   const monday = addDays(t, -dow);
   for (let i = 7; i >= 0; i--) {
     const start = addDays(monday, -7 * i), end = addDays(start, 7);
-    const c = one(`SELECT COUNT(*) n FROM work_orders WHERE source != 'pm' AND date(created_at) >= date(?) AND date(created_at) < date(?)`, start, end).n;
+    const c = one(`SELECT COUNT(*) n FROM work_orders WHERE source != 'pm' AND merged_into IS NULL AND date(created_at) >= date(?) AND date(created_at) < date(?)`, start, end).n;
     const d = one(`SELECT COUNT(*) n FROM work_orders WHERE source != 'pm' AND status='done' AND date(completed_at) >= date(?) AND date(completed_at) < date(?)`, start, end).n;
     weeks.push({ week: start, created: c, completed: d });
   }
@@ -370,7 +375,7 @@ function dashboard() {
 
   const byCategory = all(`
     SELECT category, COUNT(*) n FROM work_orders
-    WHERE date(created_at) >= date('now','-30 days') GROUP BY category ORDER BY n DESC`);
+    WHERE merged_into IS NULL AND date(created_at) >= date('now','-30 days') GROUP BY category ORDER BY n DESC`);
 
   const attention = all(`
     SELECT w.id, w.title, w.priority, w.status, w.due_date, w.source, w.created_at,
@@ -445,11 +450,12 @@ module.exports = function mount(app, auth) {
     else if (view === 'new') where.push(`w.status='new'`);
     else if (view === 'mine') { where.push(`w.status IN ${OPEN_SQL}`); where.push(`w.assigned_to=?`); args.push(req.user.name); }
     else if (view === 'pm') { where.push(`w.status IN ${OPEN_SQL}`); where.push(`w.source='pm'`); }
-    else if (view === 'done') where.push(`w.status IN ('done','cancelled')`);
+    else if (view === 'done') where.push(`w.status IN ('done','cancelled') AND w.merged_into IS NULL`);
     if (req.user.role === 'staff') {
       // Department staff only ever see their own requests.
       where.length = 0; args.length = 0;
-      where.push(view === 'done' ? `w.status IN ('done','cancelled')` : `w.status IN ${OPEN_SQL}`);
+      // A request that was merged follows the work order it went into.
+      where.push(`COALESCE((SELECT r.status FROM work_orders r WHERE r.id=w.merged_into), w.status) IN ${view === 'done' ? `('done','cancelled')` : OPEN_SQL}`);
       where.push('(w.created_by_id=? OR w.requested_by=? OR w.created_by=?)'); args.push(req.user.id, req.user.name, req.user.name);
     }
     if (req.query.vendor) { where.push('w.vendor_id=?'); args.push(parseInt(req.query.vendor, 10) || 0); }
@@ -464,7 +470,8 @@ module.exports = function mount(app, auth) {
     const rows = db.prepare(`
       SELECT w.id, w.title, w.description, w.category, w.priority, w.status, w.source, w.pm_id,
              w.location, w.requested_by, w.requester_dept, w.assigned_to, w.due_date,
-             w.created_at, w.updated_at, w.completed_at, w.hours,
+             w.created_at, w.updated_at, w.completed_at, w.hours, w.merged_into,
+             (SELECT COUNT(*) FROM work_orders m WHERE m.merged_into=w.id) merged,
              w.priority_source, w.ai_score, w.ai_reason,
              COALESCE(NULLIF(w.building,''), u.building, '') building,
              u.apt, u.system_type, v.name vendor_name, w.asset_id, a.name asset_name, w.upkeep_no,
@@ -480,17 +487,20 @@ module.exports = function mount(app, auth) {
       FROM work_orders`).get(req.user.name);
     Object.keys(counts).forEach(k => { counts[k] = counts[k] || 0; });
     if (req.user.role === 'staff') {
-      const c = db.prepare(`SELECT SUM(CASE WHEN status IN ${OPEN_SQL} THEN 1 ELSE 0 END) open FROM work_orders WHERE created_by_id=? OR requested_by=? OR created_by=?`)
+      const c = db.prepare(`SELECT SUM(CASE WHEN COALESCE((SELECT r.status FROM work_orders r WHERE r.id=w.merged_into), w.status) IN ${OPEN_SQL} THEN 1 ELSE 0 END) open FROM work_orders w WHERE w.created_by_id=? OR w.requested_by=? OR w.created_by=?`)
         .get(req.user.id, req.user.name, req.user.name);
       Object.keys(counts).forEach(k => { counts[k] = 0; });
       counts.open = c.open || 0;
     }
+    if (req.user.role === 'staff') rows.forEach(r => { if (r.merged_into) { const k = db.prepare('SELECT status FROM work_orders WHERE id=?').get(r.merged_into); if (k) r.status = k.status; } });
     res.json({ workorders: rows, counts, today: today() });
   });
 
   app.get('/api/workorders/:id', auth, (req, res) => {
     const w = woFull(req.params.id);
     if (!w) return res.status(404).json({ error: 'Work order not found' });
+    // Department staff see their own request, not what others wrote on ones merged into it.
+    if (req.user.role === 'staff') { w.notes = w.notes.filter(n => !n.from_wo); w.merged = []; w.last_merge = null; w.seen = null; if (w.merged_to) { w.status = w.merged_to.status; w.merged_to = null; w.merged_into = null; } }
     res.json({ workorder: w });
   });
 
@@ -504,8 +514,16 @@ module.exports = function mount(app, auth) {
 
   app.post('/api/workorders', auth, (req, res) => {
     const b = req.body || {};
-    const title = clip(b.title, 160);
+    let title = clip(b.title, 160);
     if (!title) return res.status(400).json({ error: 'Give the work order a short title' });
+    // The same request arriving twice (weak signal, a second tap) is one work order.
+    const same = (w, why) => { repeat.markRequest(b.req_id, w.id); res.json({ workorder: woFull(w.id), existing: true, why }); };
+    const sent = repeat.seenRequest(b.req_id);
+    if (sent && sent.created_by_id === req.user.id) return same(sent, 'sent');
+    // Raised from an alarm or an equipment screen: one open work order per problem.
+    const problem = req.user.role !== 'staff' && !b.separate ? repeat.problemOf(b) : null;
+    if (problem && problem.existing) return same(problem.existing, 'open');
+    if (problem && problem.free.length) title = clip(problem.free[0].title, 160) || title;
     let unit = null;
     if (b.apt) {
       unit = unitByTag(b.apt);
@@ -524,17 +542,25 @@ module.exports = function mount(app, auth) {
     const assigned = staff ? '' : clip(b.assigned_to, 80);
     let photo = null;
     if (b.photo && typeof b.photo === 'string' && b.photo.length < 2000000 && /^[A-Za-z0-9+/=]+$/.test(b.photo)) photo = b.photo;
+    const place = { building: clip(b.building, 80) || (asset && asset.building) || (unit && unit.building) || '', location: clip(b.location, 120) || (asset && asset.place) || '' };
+    if (!b.separate) {
+      const tap = repeat.secondTap(Object.assign({ title, description: clip(b.description, 4000), unit_id: unit ? unit.id : null }, place), req.user);
+      if (tap) return same(tap, 'tap');
+    }
     const info = db.prepare(`
       INSERT INTO work_orders (unit_id, building, location, title, description, category, priority, status,
                                source, assigned_to, due_date, requested_by, requester_dept, created_by, created_by_id, vendor_id, photo)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .run(unit ? unit.id : null, clip(b.building, 80) || (asset && asset.building) || (unit && unit.building) || '', clip(b.location, 120) || (asset && asset.place) || '',
+      .run(unit ? unit.id : null, place.building, place.location,
         title, clip(b.description, 4000), CATEGORIES.includes(b.category) ? b.category : 'General',
         priority, staff ? 'new' : 'open', staff ? 'request' : 'tech', assigned, due,
         staff ? req.user.name : clip(b.requested_by, 80), staff ? (req.user.dept || '') : '', req.user.name, req.user.id,
         staff ? null : (parseInt(b.vendor_id, 10) || null), photo);
     const newId = info.lastInsertRowid;
     db.prepare('UPDATE work_orders SET priority_source=?, priority_hint=?, asset_id=? WHERE id=?').run(picked ? 'user' : 'ai_pending', hint, asset ? asset.id : null, newId);
+    db.prepare('UPDATE work_orders SET keyed=1 WHERE id=?').run(newId);
+    repeat.markRequest(b.req_id, newId);
+    if (problem) repeat.link(newId, problem);
     addNote(newId, (staff ? 'Submitted by ' + req.user.name : 'Created') + (assigned ? `, assigned to ${assigned}` : '') + '.', req.user.name, 'status');
     ops.kick();
     if (picked) woai.rank(newId, { setPriority: false }).catch(() => {});
@@ -547,6 +573,7 @@ module.exports = function mount(app, auth) {
     const w = woRow(req.params.id);
     if (!w) return res.status(404).json({ error: 'Work order not found' });
     const b = req.body || {};
+    if (w.merged_into) return res.status(409).json({ error: `#${w.id} was merged into #${repeat.rootId(w.id)}. Change that one, or undo the merge there.` });
     const changes = [];
     const set = [];
     const args = [];
@@ -621,8 +648,11 @@ module.exports = function mount(app, auth) {
     if (!w) return res.status(404).json({ error: 'Work order not found' });
     const body = clip((req.body || {}).body, 2000);
     if (!body) return res.status(400).json({ error: 'Write a note first' });
-    addNote(w.id, body, req.user.name, 'note');
-    db.prepare(`UPDATE work_orders SET updated_at=datetime('now') WHERE id=?`).run(w.id);
+    // A note on a merged request goes to the work order being worked on.
+    const to = repeat.rootId(w.id);
+    addNote(to, to === w.id ? body : `${body} (added on #${w.id})`, req.user.name, 'note');
+    db.prepare(`UPDATE work_orders SET updated_at=datetime('now') WHERE id=?`).run(to);
+    if (to !== w.id && req.user.role === 'staff') addNote(w.id, body, req.user.name, 'note'); // so the sender still sees it
     res.json({ workorder: woFull(w.id) });
   });
 
@@ -630,6 +660,7 @@ module.exports = function mount(app, auth) {
     const w = woRow(req.params.id);
     if (!w) return res.status(404).json({ error: 'Work order not found' });
     if (w.status === 'done') return res.status(400).json({ error: 'Already completed' });
+    if (w.merged_into) return res.status(409).json({ error: `#${w.id} was merged into #${repeat.rootId(w.id)}. Close that one.` });
     const b = req.body || {};
     const hasReadings = Array.isArray(b.readings) && b.readings.some(r => r && r.value !== '' && r.value != null && !isNaN(parseFloat(r.value)));
     if (!clip(b.resolution, 10) && !(Array.isArray(b.checklist_done) && b.checklist_done.length) && !hasReadings) {
@@ -756,9 +787,11 @@ module.exports = function mount(app, auth) {
   app.get('/api/public/status/:code', (req, res) => {
     const code = String(req.params.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 8) return res.status(404).json({ error: 'Not found' });
-    const w = db.prepare('SELECT id, title, status, created_at, updated_at, completed_at, building, location FROM work_orders WHERE track_code=?').get(code);
+    const w = db.prepare('SELECT id, title, status, created_at, updated_at, completed_at, building, location, merged_into FROM work_orders WHERE track_code=?').get(code);
     if (!w) return res.status(404).json({ error: 'Not found' });
-    const last = db.prepare(`SELECT body, at FROM wo_notes WHERE wo_id=? AND kind='status' ORDER BY id DESC LIMIT 1`).get(w.id);
+    const at = repeat.rootId(w.id);
+    if (at !== w.id) Object.assign(w, db.prepare('SELECT status, updated_at, completed_at FROM work_orders WHERE id=?').get(at));
+    const last = db.prepare(`SELECT body, at FROM wo_notes WHERE wo_id=? AND kind='status' ORDER BY id DESC LIMIT 1`).get(at);
     res.json({ ticket: w.id, title: w.title, building: w.building, location: w.location,
                status: w.status, label: STATUS_LABEL[w.status] || w.status,
                created_at: w.created_at, updated_at: w.updated_at, completed_at: w.completed_at,

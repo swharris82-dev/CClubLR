@@ -68,7 +68,7 @@ function alDraw(){
     '<span class="tag '+(crit?'alt-act':'alt-warn')+'">'+(crit?'Critical':'Warning')+'</span>'+
     (a.score!=null&&active?'<span class="tag" title="Comfort '+a.comfort+', energy '+a.energy+', equipment risk '+a.risk+' (0 to 10)">Rank '+(+a.score).toFixed(1)+'</span>':'')+
     ((a.acked_by||a.acked)?'<span class="tag">Acknowledged'+(a.acked_by?' by '+esc(a.acked_by):'')+'</span>':'')+
-    (a.wo_id?'<span class="tag">Work order #'+a.wo_id+(d.workorder?' · '+esc(String(d.workorder.status||'').replace('_',' ')):'')+'</span>':'')+
+    (a.wo_id||d.workorder?'<span class="tag">Work order #'+(d.workorder?d.workorder.id:a.wo_id)+(d.workorder?' · '+esc(String(d.workorder.status||'').replace('_',' ')):'')+'</span>':'')+
     (d.demo?'<span class="tag alt-warn">Simulated</span>':'')+'</div>';
   h+='<div class="alfacts">'+
     '<div><div class="k">Equipment</div><div class="v">'+esc(a.equipment||'Plant')+'</div></div>'+
@@ -83,8 +83,9 @@ function alDraw(){
   // actions
   const acts=[];
   if(wr)acts.push('<button class="btn" id="alDxBtn" onclick="alDiagnose()">'+(d.diagnosis?'Diagnose again':'Diagnose')+'</button>');
-  if(a.wo_id)acts.push('<button class="btn-2" onclick="closeSheet();openWo('+a.wo_id+')">Open work order #'+a.wo_id+'</button>');
-  else if(wr)acts.push('<button class="btn'+(d.diagnosis?'':'-2')+'" id="alWoBtn" onclick="alWo()">Create work order</button>');
+  const wid=d.workorder?d.workorder.id:a.wo_id, wcl=d.workorder&&['done','cancelled'].includes(d.workorder.status);
+  if(wid)acts.push('<button class="btn-2" onclick="closeSheet();openWo('+wid+')">Open work order #'+wid+(wcl?' (closed)':'')+'</button>');
+  if(wr&&(!wid||(wcl&&active)))acts.push('<button class="btn'+(d.diagnosis?'':'-2')+'" id="alWoBtn" onclick="alWo()">Create work order</button>');
   if(wr&&active&&!(a.acked_by||a.acked))acts.push('<button class="btn-2" onclick="alAck()">Acknowledge</button>');
   const tr=alTrendFor(a);if(tr)acts.push('<button class="btn-2" onclick="alGoTrend()">Show trend</button>');
   if(d.unit||alAhuDev(a))acts.push('<button class="btn-2" onclick="alGoEquip()">Open '+esc(d.unit?d.unit.apt:'air handler')+'</button>');
@@ -171,7 +172,8 @@ function alSummary(withDx){
 }
 function alCopy(){copyOut(alSummary(true),'Alarm summary copied')}
 
-async function alWo(){
+function alWo(){ return woOnce('al.'+(AL&&AL.alarm&&AL.alarm.id),null,alWoGo); }
+async function alWoGo(){
   const d=AL,a=d.alarm,b=$('alWoBtn');if(b){b.disabled=true;b.innerHTML='<span class="spin"></span>Creating'}
   const {checks}=alChecks(a);
   const dev=alAhuDev(a),ahu=dev&&typeof ahuMeta==='function'?ahuMeta().find(x=>String(x.dev)===String(dev)):null;
@@ -182,11 +184,9 @@ async function alWo(){
   const pr=t&&t.priority==='emergency'?'high':a.level==='critical'?'high':'normal';
   try{
     const r=await api('/workorders',{method:'POST',body:{title:a.title.slice(0,160),apt:d.unit?d.unit.apt:'',building:d.unit&&d.unit.building?d.unit.building:ahu?ahu.building:'Central plant',
-      location:ahu?ahu.tag+' · '+ahu.name:(a.equipment||''),category:a.rule==='tower'||a.rule==='coldcw'||a.rule==='frz.cw'?'Cooling tower':'HVAC',priority:'auto',priority_hint:pr,description:desc.slice(0,4000)}});
-    const wo=r.workorder&&r.workorder.id;
-    if(wo&&!d.demo)try{await api('/plant/alarms/'+a.id+'/wo',{method:'POST',body:{wo_id:wo}})}catch(e){}
+      location:ahu?ahu.tag+' · '+ahu.name:(a.equipment||''),category:a.rule==='tower'||a.rule==='coldcw'||a.rule==='frz.cw'?'Cooling tower':'HVAC',alarm_id:d.demo?undefined:a.id,problem:d.demo?'equip:demo '+a.rule:undefined,priority:'auto',priority_hint:pr,description:desc.slice(0,4000)}});
     if(d.demo)PLDEMO_ACK.add('d-'+a.rule);
-    closeSheet();woMadeFromAlert(r.workorder);
+    closeSheet();woMadeFromAlert(r.workorder,r);
     try{PL=await api('/plant')}catch(e){}if(typeof plRefresh==='function')plRefresh();
   }catch(e){toast(e.message);if(b){b.disabled=false;b.textContent='Create work order'}}
 }

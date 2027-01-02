@@ -768,11 +768,11 @@ function plAlarmCards(A){
     const f=a.fault?PL_FAULTS.find(x=>x[0]===a.fault):null, checks=PL_CHECKS[a.rule]||(typeof plAhuChecks==='function'&&plAhuChecks(a.rule))||(typeof plEqChecks==='function'&&plEqChecks(a.rule))||(f?f[3]:[]);
     const id=String(a.id);
     return '<details class="plalm '+(a.level==='critical'?'':'pl-warn')+'" data-id="'+esc(id)+'"'+(PLALM_OPEN.has(id)?' open':'')+'><summary><span class="sev"></span><span class="ti"><b>'+esc(a.title)+'</b>'+
-      '<div class="m">'+(a.score!=null?'<span class="plscore" title="Comfort '+a.comfort+', energy '+a.energy+', equipment risk '+a.risk+' (0 to 10)">'+(+a.score).toFixed(1)+'</span> '+esc(WHY[a.main]||'')+(a.confirmed===false?' (just started)':'')+' · ':'')+esc(a.equipment||'')+' · since '+esc(a.since||'')+(a.acked?' · acknowledged'+(a.acked_by?' by '+esc(a.acked_by):''):'')+(a.wo_id?' · work order #'+a.wo_id:'')+'</div></span><span class="chev">›</span></summary>'+
+      '<div class="m">'+(a.score!=null?'<span class="plscore" title="Comfort '+a.comfort+', energy '+a.energy+', equipment risk '+a.risk+' (0 to 10)">'+(+a.score).toFixed(1)+'</span> '+esc(WHY[a.main]||'')+(a.confirmed===false?' (just started)':'')+' · ':'')+esc(a.equipment||'')+' · since '+esc(a.since||'')+(a.acked?' · acknowledged'+(a.acked_by?' by '+esc(a.acked_by):''):'')+(a.times>1?' · '+a.times+' times in 30 days':'')+(a.clearing?' · looks normal again, waiting to be sure':'')+(a.wo_id?' · work order #'+a.wo_id+(a.wo_open===false?' (closed)':''):'')+'</div></span><span class="chev">›</span></summary>'+
       '<div class="bd"><p>'+esc(a.detail)+'</p>'+(f?'<p>'+esc(f[2])+'</p>':'')+(checks.length?'<ul>'+checks.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul>':'')+
       '<div class="acts">'+(typeof alOpen==='function'?'<button class="btn-2" onclick="alOpen(\''+id+'\')">Details and diagnose</button>':'')+
         (wr?(a.acked?'':'<button class="btn-2" onclick="plAck(\''+id+'\')">Acknowledge</button>')+
-        (a.wo_id?'':'<button class="btn" onclick="plWo(\''+id+'\')">Make work order</button>'):'')+'</div></div></details>';
+        (a.wo_id&&a.wo_open!==false?'<button class="btn-2" onclick="openWo('+a.wo_id+')">Open work order #'+a.wo_id+'</button>':'<button class="btn" onclick="plWo(\''+id+'\',this)">Make work order</button>'):'')+'</div></div></details>';
   }).join('')+(A.length>MAX?'<button class="btn-2 psmore" onclick="PLALM_ALL=!PLALM_ALL;plRefresh()">'+(PLALM_ALL?'Show fewer':'Show all '+A.length)+'</button>':'');
 }
 function plTile(l,v,u,cls){return '<div class="pltile '+(cls?'pl-'+cls:'')+'"><div class="l">'+l+'</div><span class="v">'+v+'</span><span class="u">'+(u||'')+'</span></div>'}
@@ -828,7 +828,7 @@ function plLog(){
   const go=k=>' class="pllink" role="button" tabindex="0" onclick="alOpen(\''+k+'\')" onkeydown="if(event.key===\'Enter\')alOpen(\''+k+'\')"';
   const ok=typeof alOpen==='function';
   if(PLMODE==='demo')rows=PLDEMO_LOG.map(l=>'<div'+(ok&&l.a?go('log-'+l.k):'')+'><b>'+l.t+'</b> '+esc(l.m)+(ok&&l.a?'<span class="chev">›</span>':'')+'</div>');
-  else rows=(PL.history||[]).map(a=>'<div'+(ok?go(a.id):'')+'><b>'+plTime(a.started_at)+'</b> '+esc(a.title)+(a.cleared_at?' <span class="dim">· cleared '+plTime(a.cleared_at)+'</span>':' <span style="color:var(--rose);font-weight:700">· active</span>')+
+  else rows=(PL.history||[]).map(a=>'<div'+(ok?go(a.id):'')+'><b>'+plTime(a.started_at)+'</b> '+esc(a.title)+(a.count>1?' <b>×'+a.count+'</b> <span class="dim">since '+plTime(a.first_at)+'</span>':'')+(a.cleared_at?' <span class="dim">· cleared '+plTime(a.cleared_at)+'</span>':' <span style="color:var(--rose);font-weight:700">· active</span>')+
     (a.wo_id?' <span class="dim">· WO #'+a.wo_id+'</span>':'')+(a.has_dx?' <span class="dim">· diagnosed</span>':'')+(ok?'<span class="chev">›</span>':'')+'</div>');
   const el=$('plLog');if(!el)return;
   const html=rows.length?rows.slice(0,25).join(''):'<div class="dim">Nothing yet.</div>';
@@ -838,19 +838,18 @@ async function plAck(id){
   if(String(id).startsWith('d-')){PLDEMO_ACK.add(id);plRefresh();return}
   try{PL=await api('/plant/alarms/'+id+'/ack',{method:'POST'});plRefresh()}catch(e){toast(e.message)}
 }
-async function plWo(id){
+function plWo(id,btn){ return woOnce('pl.'+id,btn,()=>plWoGo(id)); }
+async function plWoGo(id){
   const a=plAlarms().find(x=>String(x.id)===String(id));if(!a)return;
   const demo=String(id).startsWith('d-');
   const f=a.fault?PL_FAULTS.find(x=>x[0]===a.fault):null, checks=PL_CHECKS[a.rule]||(typeof plAhuChecks==='function'&&plAhuChecks(a.rule))||(typeof plEqChecks==='function'&&plEqChecks(a.rule))||(f?f[3]:[]);
   const ahu=String(a.rule).startsWith('ahu.')&&typeof ahuMeta==='function'?ahuMeta().find(x=>'ahu.'+x.dev===String(a.rule).split('.').slice(0,2).join('.')):null;
   try{
     const r=await api('/workorders',{method:'POST',body:{title:a.title.slice(0,160),building:ahu?ahu.building:'Central plant',location:ahu?ahu.tag+' · '+ahu.name:(a.equipment||''),
-      category:a.rule==='tower'||a.rule==='coldcw'?'Cooling tower':'HVAC',priority:'auto',priority_hint:a.level==='critical'?'high':'normal',
+      category:a.rule==='tower'||a.rule==='coldcw'?'Cooling tower':'HVAC',alarm_id:demo?undefined:a.id,problem:demo?'equip:demo '+a.rule:undefined,priority:'auto',priority_hint:a.level==='critical'?'high':'normal',
       description:'From plant alarm at '+(a.since||'')+'.\n'+a.detail+'\n\nChecks:\n'+checks.map(c=>'- '+c).join('\n')+(demo?'\n\n(Raised from simulated plant data. The plant gateway was not reporting when this was made.)':'')}});
-    const wo=r.workorder&&r.workorder.id;
-    if(wo&&!demo)try{await api('/plant/alarms/'+id+'/wo',{method:'POST',body:{wo_id:wo}})}catch(e){}
     if(demo)PLDEMO_ACK.add(id);
-    woMadeFromAlert(r.workorder);try{PL=await api('/plant')}catch(e){}plRefresh();
+    woMadeFromAlert(r.workorder,r);try{PL=await api('/plant')}catch(e){}plRefresh();
   }catch(e){toast(e.message)}
 }
 function plFaults(){

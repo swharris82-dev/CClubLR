@@ -126,13 +126,13 @@ function readiness(ev, all) {
     });
     S.alarms.filter(a => tags.includes(a.equipment)).forEach(a => {
       if (issues.some(i => i.tag === a.equipment && /fan/.test(i.title) && a.rule.endsWith('.fan'))) return;
-      bad++; add(a.level === 'critical' ? 'red' : 'yellow', a.title, a.detail, { tag: a.equipment, wo: a.wo_id || undefined });
+      bad++; add(a.level === 'critical' ? 'red' : 'yellow', a.title, a.detail, { tag: a.equipment, alarm: a.id, wo: a.wo_open === false ? undefined : a.wo_id || undefined });
     });
     ok('Air handlers', !bad, tags.join(', '));
   }
   // plant: chiller, tower, boilers, pumps serve every room
   const pl = S.alarms.filter(a => !/^(ahu|fcu|ef|ref|zone)\./.test(a.rule));
-  pl.forEach(a => add(a.level === 'critical' ? 'red' : 'yellow', a.title, a.detail, { wo: a.wo_id || undefined, plant: 1 }));
+  pl.forEach(a => add(a.level === 'critical' ? 'red' : 'yellow', a.title, a.detail, { alarm: a.id, wo: a.wo_open === false ? undefined : a.wo_id || undefined, plant: 1 }));
   if (S.live) ok('Central plant', !pl.length, S.sample ? 'Sample data' : '');
 
   // open repairs and overdue PM on the units
@@ -193,11 +193,13 @@ function report(ev, all) {
       comfort: vals.length ? Math.round(100 * vals.filter(x => Math.abs(x - r.target) <= r.band).length / vals.length) : null };
   });
   const tags = new Set(m.list.flatMap(r => r.equip).map(id => (S.units[id] || {}).tag));
-  const alarms = db.prepare('SELECT title, level, equipment, rule, started_at, cleared_at FROM plant_alarms WHERE started_at BETWEEN ? AND ? ORDER BY started_at').all(a, b)
+  // Repeats counted once, and an alarm already on when the event began is in it too.
+  const G = require('./alarmgroup'), rows = db.prepare('SELECT id, title, detail, level, equipment, rule, started_at, cleared_at, wo_id FROM plant_alarms WHERE started_at<=? AND (cleared_at IS NULL OR cleared_at>=?) ORDER BY started_at').all(b, a)
     .filter(x => tags.has(x.equipment) || !/^(ahu|fcu|ef|ref|zone)\./.test(x.rule));
+  const alarms = G.rollup(G.condense(rows, { start: a, end: b })).map(x => ({ title: x.title, detail: x.units ? G.unitsText(x) : x.detail, level: x.level, equipment: x.equipment, count: x.count, minutes: Math.round(x.minutes), started_at: x.first, last_at: x.last, cleared_at: x.active ? null : x.last_cleared }));
   const bl = (ev.buildings || '').split(',').map(x => x.trim()).filter(Boolean);
-  const wos = db.prepare(`SELECT id, title, priority, status, building FROM work_orders WHERE source!='pm' AND datetime(created_at) BETWEEN datetime(?) AND datetime(?)`).all(a, b).filter(w => !bl.length || bl.includes(w.building));
-  return { rooms: rs, alarms, wos };
+  const wos = db.prepare(`SELECT id, title, priority, status, building FROM work_orders WHERE source!='pm' AND merged_into IS NULL AND datetime(created_at) BETWEEN datetime(?) AND datetime(?)`).all(a, b).filter(w => !bl.length || bl.includes(w.building));
+  return { rooms: rs, alarms, alarm_times: rows.length, wos };
 }
 
 /* ---------- screens ---------- */

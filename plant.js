@@ -97,14 +97,24 @@ const validKey = k => KEYS.has(k) || AHU_KEYS.has(k) || bas.validKey(k);
 function ahuHits(a, x, plant) {
   const out = [], on = x.fan_status != null ? x.fan_status >= 1 : x.fan_cmd != null && x.fan_cmd >= 1, sp = x.cd_sp, dk = a.mz ? 'cold deck' : 'supply air';
   out.push(...fanproof.hits(x, a.tag, a.name, 'ahu'));
-  if (on && x.chw_vlv >= 40 && x.hw_vlv >= 40)
-    out.push({ r: 'fight', level: 'warn', title: `${a.tag} heating and cooling at the same time`, detail: `CHW valve ${Math.round(x.chw_vlv)}%, HW valve ${Math.round(x.hw_vlv)}%. Look for an override on one of the valve outputs.` });
+  /* Heating and cooling together (1/2/2027). A multizone unit keeps a hot deck
+     and a cold deck on purpose, so both valves open is how it works, and this
+     alarm used to open and clear on those units all day. Now:
+       one air path   both valves 40%+ for 15 minutes. Once it is counting or open,
+                      it holds until one valve drops under 30%, so a valve moving
+                      around 40% is one alarm.
+       hot/cold deck  only both valves pinned at 95%+ for an hour, which is what a
+                      forgotten override looks like. */
+  const twoDeck = a.mz || x.hd != null, at = twoDeck ? 95 : 40, keep = twoDeck ? 90 : 30;
+  if (on && x.chw_vlv >= keep && x.hw_vlv >= keep)
+    out.push({ r: 'fight', level: 'warn', persist: twoDeck ? 60 : 15, soft: !(x.chw_vlv >= at && x.hw_vlv >= at), title: twoDeck ? `${a.tag} both valves wide open` : `${a.tag} heating and cooling at the same time`,
+      detail: `CHW valve ${Math.round(x.chw_vlv)}%, HW valve ${Math.round(x.hw_vlv)}%. ` + (twoDeck ? 'This unit runs a hot deck and a cold deck, so both valves open is normal, but not both wide open for an hour. Look for an override on one of the valve outputs.' : 'Look for an override on one of the valve outputs. It can be normal for a while if the unit is dehumidifying.') });
   if (on && x.chw_vlv >= 95 && x.cd != null && sp != null && x.cd - sp > 8)
-    out.push({ r: 'nocool', level: 'warn', title: `${a.tag} not making its ${dk} temperature`, detail: `${dk[0].toUpperCase() + dk.slice(1)} ${f1(x.cd)}°F against ${f1(sp)}°F with the CHW valve wide open. Plant CHW supply ${f1(plant.chws)}°F.` });
+    out.push({ r: 'nocool', level: 'warn', persist: 10, title: `${a.tag} not making its ${dk} temperature`, detail: `${dk[0].toUpperCase() + dk.slice(1)} ${f1(x.cd)}°F against ${f1(sp)}°F with the CHW valve wide open. Plant CHW supply ${f1(plant.chws)}°F.` });
   if (on && a.mz && x.hd != null && x.hd_sp != null && x.hd - x.hd_sp > 10)
-    out.push({ r: 'hothd', level: 'warn', title: `${a.tag} hot deck ${Math.round(x.hd - x.hd_sp)}°F over setpoint`, detail: `Hot deck ${f1(x.hd)}°F, setpoint ${f1(x.hd_sp)}°F, HW valve ${x.hw_vlv == null ? '?' : Math.round(x.hw_vlv) + '%'}.` });
+    out.push({ r: 'hothd', level: 'warn', persist: 10, title: `${a.tag} hot deck ${Math.round(x.hd - x.hd_sp)}°F over setpoint`, detail: `Hot deck ${f1(x.hd)}°F, setpoint ${f1(x.hd_sp)}°F, HW valve ${x.hw_vlv == null ? '?' : Math.round(x.hw_vlv) + '%'}.` });
   if (on && x.occ === 1 && x.oa_dmp != null && x.oa_dmp < 1)
-    out.push({ r: 'nooa', level: 'warn', title: `${a.tag} outside air damper closed while occupied`, detail: `OA damper ${Math.round(x.oa_dmp)}%. No fresh air to ${a.name}.` });
+    out.push({ r: 'nooa', level: 'warn', persist: 10, title: `${a.tag} outside air damper closed while occupied`, detail: `OA damper ${Math.round(x.oa_dmp)}%. No fresh air to ${a.name}.` });
   return out.map(h => Object.assign(h, { id: `ahu.${a.dev}.${h.r}`, eq: a.tag }));
 }
 function ahuValues(v, a) {
@@ -228,12 +238,15 @@ const RULES = [
 /* Some rules (the Guideline 36 air handler checks) only become alarms once
    the fault has held for a while, so a damper or valve moving through a
    change does not raise one. h.persist = minutes. Kept in memory; a restart
-   starts the clock over, which only delays an alarm, never loses one. */
+   starts the clock over, which only delays an alarm, never loses one.
+   h.soft = the reading is a little under the limit: it keeps an alarm that is
+   counting or open going, but does not start one. */
 const pendingSince = new Map();
 function persistFilter(hits) {
   const now = Date.now(), live = new Set();
   const out = hits.filter(h => {
     if (!h.persist) return true;
+    if (h.soft && !pendingSince.has(h.id)) return false;
     live.add(h.id);
     if (!pendingSince.has(h.id)) pendingSince.set(h.id, now);
     const t0 = pendingSince.get(h.id);
@@ -244,6 +257,17 @@ function persistFilter(hits) {
   for (const k of [...pendingSince.keys()]) if (!live.has(k)) pendingSince.delete(k);
   return out;
 }
+
+/* Clearing (1/2/2027). An alarm used to clear on the first scan that looked
+   right and open again, as a new alarm, on the next one that did not, so one
+   problem could fill the history and the reports. Now the condition has to stay
+   gone for a while before the alarm clears: 10 minutes for critical, 20 for a
+   warning. The time it is marked cleared is when the condition really went away.
+   The chiller's own trip message and the data feeds still clear at once.
+   Nobody is paged for an alarm while it is waiting to clear. */
+const CLEAR_MIN = { critical: 10, warn: 20 };
+const CLEAR_NOW = /^(stale|trip|wd\..*)$/;
+const goneSince = new Map(); // alarm id -> when the condition was last seen to be gone
 
 function evaluate() {
   const v = latest();
@@ -273,15 +297,29 @@ function evaluate() {
     if (!cur) {
       const info = db.prepare(`INSERT INTO plant_alarms (rule, level, equipment, title, detail, fault, started_at) VALUES (?,?,?,?,?,?,?)`)
         .run(h.id, h.level, h.eq, h.title, h.detail, h.fault || '', h.since || now);
+      // The same alarm back while its work order is still open belongs to that work order.
+      try { const w = require('./worepeat').openFor(h.id); if (w) db.prepare('UPDATE plant_alarms SET wo_id=? WHERE id=?').run(w.id, info.lastInsertRowid); } catch (e) { /* the link is extra */ }
       try { require('./native').plantAlarm({ rule: h.id, level: h.level, title: h.title, detail: h.detail }); } catch (e) { /* phone push is optional */ }
       try { watchdog.onOpened(db.prepare('SELECT * FROM plant_alarms WHERE id=?').get(info.lastInsertRowid)); } catch (e) { /* gap log is extra */ }
     }
-    else db.prepare('UPDATE plant_alarms SET detail=?, title=? WHERE id=?').run(h.detail, h.title, cur.id);
+    else {
+      db.prepare('UPDATE plant_alarms SET detail=?, title=? WHERE id=?').run(h.detail, h.title, cur.id);
+      // A warning that gets worse (a walk-in climbing) becomes critical on the same record, and pages as a new critical alarm would.
+      if (h.level === 'critical' && cur.level !== 'critical') db.prepare(`UPDATE plant_alarms SET level='critical', alerted_at=NULL, notified=0, nag_count=0, last_nag_at=NULL, acked_by=NULL, acked_at=NULL WHERE id=?`).run(cur.id);
+    }
   }
   const hitIds = new Set(hits.map(h => h.id));
-  for (const cur of open) if (!hitIds.has(cur.rule)) {
-    db.prepare('UPDATE plant_alarms SET cleared_at=? WHERE id=?').run(now, cur.id);
-    try { watchdog.onCleared(cur, now); } catch (e) { /* gap log is extra */ }
+  for (const cur of open) {
+    if (hitIds.has(cur.rule)) { goneSince.delete(cur.id); continue; }
+    let gone = now;
+    if (!CLEAR_NOW.test(cur.rule)) {
+      if (!goneSince.has(cur.id)) goneSince.set(cur.id, now);
+      gone = goneSince.get(cur.id);
+      if (Date.parse(now) - Date.parse(gone) < (CLEAR_MIN[cur.level] || CLEAR_MIN.warn) * 60000) continue;
+      goneSince.delete(cur.id);
+    }
+    db.prepare('UPDATE plant_alarms SET cleared_at=? WHERE id=?').run(gone, cur.id);
+    try { watchdog.onCleared(cur, gone); } catch (e) { /* gap log is extra */ }
   }
   return x;
 }
@@ -353,12 +391,26 @@ function status() {
     cmds: Object.values(cmds),
     starts_1h: startsSince(iso(new Date(Date.now() - 3600e3))),
     starts_2h: startsSince(iso(new Date(Date.now() - 2 * 3600e3))),
-    alarms: require('./faults').rank(db.prepare('SELECT * FROM plant_alarms WHERE cleared_at IS NULL ORDER BY level, started_at DESC').all().map(stripPrivate)),
-    history: db.prepare('SELECT * FROM plant_alarms ORDER BY started_at DESC LIMIT 40').all().map(stripPrivate),
+    alarms: require('./faults').rank(openAlarms()),
+    history: require('./alarmgroup').history(30, 40),
     advice: (() => { try { const x = {}; for (const k of KEYS) x[k] = v[k] ? num(v[k].value) : null; return require('./plantwx').advice(x); } catch (e) { return []; } })(),
     gaps: watchdog.gaps(15),
     feeds: (() => { const ls = watchdog.lastSeen(); return Object.entries(watchdog.FEEDS).map(([k, f]) => ({ source: k, label: f.label, last_at: ls[k] || null })); })()
   };
+}
+
+/* Open alarms, each with how often it has come back in 30 days and whether its
+   work order is still open (a closed one must not hide the button to make a new one). */
+function openAlarms() {
+  const since = iso(new Date(Date.now() - 30 * 86400e3));
+  const n = db.prepare('SELECT COUNT(*) n, MIN(started_at) f FROM plant_alarms WHERE rule=? AND started_at>=?'), w = db.prepare('SELECT status FROM work_orders WHERE id=?');
+  return db.prepare('SELECT * FROM plant_alarms WHERE cleared_at IS NULL ORDER BY level, started_at DESC').all().map(a => {
+    const o = stripPrivate(a), r = n.get(a.rule, since);
+    o.times = Math.max(1, r.n); o.first_at = r.f || a.started_at;
+    if (goneSince.has(a.id)) o.clearing = true;
+    if (a.wo_id) { const s = w.get(a.wo_id); o.wo_open = !!s && !['done', 'cancelled'].includes(s.status); }
+    return o;
+  });
 }
 
 const stripPrivate = a => { const o = Object.assign({}, a); delete o.po_receipt; if (o.dx_json) o.has_dx = true; delete o.dx_json; return o; };
@@ -554,6 +606,7 @@ function alarmNotices(nowDate) {
   const lastSent = db.prepare('SELECT MAX(alerted_at) t FROM plant_alarms WHERE rule=? AND notified=1 AND id<>?');
   const mark = db.prepare('UPDATE plant_alarms SET alerted_at=?, notified=? WHERE id=?');
   for (const a of pending) {
+    if (goneSince.has(a.id)) continue; // the condition is gone; waiting to clear
     const anytime = pagesAnytime(a, levels);
     const comfort = !anytime && comfortOn() && a.level === 'warn';
     if (!anytime && !comfort) { mark.run(iso(), 0, a.id); continue; }
@@ -580,6 +633,7 @@ function alarmNotices(nowDate) {
   if (nagMin > 0) {
     for (const a of db.prepare(`SELECT * FROM plant_alarms WHERE notified=1 AND cleared_at IS NULL AND acked_at IS NULL`).all()) {
       if (!pagesAnytime(a, levels)) continue;                           // comfort alarms don't repeat
+      if (goneSince.has(a.id)) continue;                                // gone, waiting to clear
       // Pushover repeats an emergency alert itself until it expires (3 hours by default).
       const poExp = Math.min(10800, Math.max(60, parseInt(process.env.PUSHOVER_EXPIRE_SEC || '10800', 10))) * 1000;
       if (a.po_receipt && now - Date.parse(a.alerted_at) < poExp) continue;
@@ -602,8 +656,10 @@ function alarmNotices(nowDate) {
 function alerts(user) {
   if (!user || user.role === 'staff') return [];
   try {
-    return db.prepare('SELECT * FROM plant_alarms WHERE cleared_at IS NULL').all().map(a => ({
-      level: a.level === 'critical' ? 'critical' : 'warn', kind: 'plant', title: a.title, detail: a.detail, go: { tab: 'plant' }
+    // The same warning on 3 or more units is one line that names them; critical alarms are always their own.
+    const G = require('./alarmgroup');
+    return G.rollup(G.condense(db.prepare('SELECT * FROM plant_alarms WHERE cleared_at IS NULL ORDER BY started_at').all())).map(a => ({
+      level: a.level === 'critical' ? 'critical' : 'warn', kind: 'plant', title: a.units ? `${a.title}: ${a.units.length} units` : a.title, detail: a.units ? a.units.map(u => u.equipment).join(', ') : a.detail, go: { tab: 'plant' }
     }));
   } catch (e) { return []; }
 }

@@ -333,12 +333,14 @@ function mount(app, auth) {
   app.post('/api/plant/advisor/:id/wo', auth, (req, res) => {
     if (!work(req)) return no(res, 'Your role can view this but not change it');
     const o = item(req); if (!o || o.status !== 'open') return res.status(409).json({ error: 'This suggestion is no longer open' });
+    const R = require('./worepeat'), key = 'adv:' + o.sig, have = R.openFor(key); // still open from last time
     const id = db.transaction(() => {
-      const w = db.prepare(`INSERT INTO work_orders (building, location, title, description, category, priority, status, source, created_by) VALUES (?,?,?,?,?,?,?,?,?)`)
+      const w = have ? have.id : db.prepare(`INSERT INTO work_orders (building, location, title, description, category, priority, status, source, created_by) VALUES (?,?,?,?,?,?,?,?,?)`)
         .run('Clubhouse', o.unit || '', o.title.slice(0, 160), [o.why, ...JSON.parse(o.facts || '[]'), 'From Plant Advisor.'].filter(Boolean).join('\n'), 'HVAC', o.level === 'critical' ? 'high' : 'normal', 'open', 'manual', req.user.name).lastInsertRowid;
+      R.addKey(key, w);
       db.prepare(`UPDATE adv_items SET status='wo', decided_by=?, decided_at=?, updated_at=?, wo_id=?, outcome=?, snooze_until=? WHERE id=?`).run(req.user.name, iso(), iso(), w, `Work order #${w}`, iso(Date.now() + 7 * 24 * HOUR), o.id); return w;
     })();
-    res.json(Object.assign(view(req.user), { wo_id: id }));
+    res.json(Object.assign(view(req.user), { wo_id: id, existing: !!have }));
   });
 }
 module.exports = { mount, evaluate, review, view, alerts, modes, STRATEGIES, autoBlock };

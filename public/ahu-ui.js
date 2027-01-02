@@ -104,7 +104,8 @@ function plAhuRules(V){
     const add=(r,level,title,detail)=>out.push({rule:'ahu.'+a.dev+'.'+r,level,equipment:a.tag,title,detail});
     if(fanState(x)==='failed') add('fan','critical',a.tag+' supply fan not proven',a.name+'. '+(x.fan_fail>=1?'The BAS fan failure point is active':'Commanded on, but the fan status is off')+'. The fan is not running, or its status switch is bad.');
     else if(x.fan_status===0&&x.occ>=1) add('fanoff','warn',a.tag+' supply fan off while occupied',a.name+'. The unit is occupied and the fan status is off.');
-    if(on&&x.chw_vlv>=40&&x.hw_vlv>=40) add('fight','warn',a.tag+' heating and cooling at the same time','CHW valve '+Math.round(x.chw_vlv)+'%, HW valve '+Math.round(x.hw_vlv)+'%. Look for an override on one of the valve outputs.');
+    // Hot deck and cold deck units run both valves on purpose (same rule as plant.js).
+    if(on&&!a.mz&&x.chw_vlv>=40&&x.hw_vlv>=40) add('fight','warn',a.tag+' heating and cooling at the same time','CHW valve '+Math.round(x.chw_vlv)+'%, HW valve '+Math.round(x.hw_vlv)+'%. Look for an override on one of the valve outputs.');
     if(on&&x.chw_vlv>=95&&x.cd!=null&&x.cd_sp!=null&&x.cd-x.cd_sp>8) add('nocool','warn',a.tag+' not making its '+dk+' temperature',dk[0].toUpperCase()+dk.slice(1)+' '+plF(x.cd)+'°F against '+plF(x.cd_sp)+'°F with the CHW valve wide open. Plant CHW supply '+plF(V&&V.chws)+'°F.');
     if(on&&a.mz&&x.hd!=null&&x.hd_sp!=null&&x.hd-x.hd_sp>10) add('hothd','warn',a.tag+' hot deck '+Math.round(x.hd-x.hd_sp)+'°F over setpoint','Hot deck '+plF(x.hd)+'°F, setpoint '+plF(x.hd_sp)+'°F, HW valve '+(x.hw_vlv==null?'?':Math.round(x.hw_vlv)+'%')+'.');
     if(on&&x.occ===1&&x.oa_dmp!=null&&x.oa_dmp<1) add('nooa','warn',a.tag+' outside air damper closed while occupied','OA damper '+Math.round(x.oa_dmp)+'%. No fresh air to '+a.name+'.');
@@ -250,7 +251,7 @@ function ahuOpen(dev){
       '<div class="pllegend" id="ahLeg"></div><div class="plstats" id="ahStats"></div><div class="plchart" style="height:220px"><svg id="ahChart"></svg></div></div>'+
     '<div class="panel"><div class="eyebrow">BAS points'+(typeof isMgr==='function'&&isMgr()?' and mapping':'')+'</div><div id="eqDetPts" class="dim" style="font-size:13px">'+(PLMODE==='demo'?'Shows every point on this controller once the BAS scanner sends data.':'Loading…')+'</div></div>'+
     '<div class="acts" style="margin-bottom:12px">'+(typeof canWork==='function'&&canWork()?'<button class="btn-2" onclick="ahuRecord(\''+esc(a.tag)+'\')">Equipment record</button>':'')+
-      (wr?'<button class="btn" onclick="ahuWo('+dev+')">Make work order</button>':'')+'</div>'+
+      (wr?'<button class="btn" onclick="ahuWo('+dev+',this)">Make work order</button>':'')+'</div>'+
     '<div id="ahDet"></div>';
   sheet(a.tag+' · '+a.name,a.building+(a.mz?' · multizone':'')+' · BAS '+a.dev,h);
   ahuDetRefresh(plAlarms()); ahuChart();
@@ -353,7 +354,8 @@ async function ahuChart(){
   svg.innerHTML=o;
 }
 function ahuRecord(tag){ closeSheet(); if($('aptIn')){ $('aptIn').value=tag; showTab('record'); if(typeof openUnit==='function') openUnit(); } }
-async function ahuWo(dev){
+function ahuWo(dev,btn){ return woOnce('ahu.'+dev,btn,()=>ahuWoGo(dev)); }
+async function ahuWoGo(dev){
   const a=ahuVals().find(x=>x.dev===dev); if(!a) return;
   const mine=plAlarms().filter(r=>String(r.rule||'').startsWith('ahu.'+dev+'.'));
   const demo=PLMODE==='demo';
@@ -362,10 +364,8 @@ async function ahuWo(dev){
     'Readings: '+(a.mz?'cold deck '+plF(x.cd)+'°F, hot deck '+plF(x.hd)+'°F':'supply '+plF(x.cd)+'°F')+', mixed air '+plF(x.mat)+'°F, CHW valve '+(x.chw_vlv==null?'?':Math.round(x.chw_vlv))+'%'+(a.mz?', HW valve '+(x.hw_vlv==null?'?':Math.round(x.hw_vlv))+'%':'')+', OA damper '+(x.oa_dmp==null?'?':Math.round(x.oa_dmp))+'%.'+(demo?'\n\n(Raised from simulated plant data. The plant gateway was not reporting when this was made.)':'');
   try{
     const r=await api('/workorders',{method:'POST',body:{title:(mine[0]?mine[0].title:a.tag+' '+a.name+' check').slice(0,160),building:a.building,location:a.tag+' · '+a.name,
-      category:'HVAC',priority:'auto',priority_hint:mine.length?(mine.some(m=>m.level==='critical')?'high':'normal'):'',description:desc}});
-    const wo=r.workorder&&r.workorder.id;
-    if(!demo) for(const m of mine) if(!m.wo_id) try{ await api('/plant/alarms/'+m.id+'/wo',{method:'POST',body:{wo_id:wo}}); }catch(e){}
-    woMadeFromAlert(r.workorder);
+      category:'HVAC',alarm_ids:demo?[]:mine.map(m=>m.id),problem:'equip:'+(demo?'demo ':'')+'ahu.'+dev,priority:'auto',priority_hint:mine.length?(mine.some(m=>m.level==='critical')?'high':'normal'):'',description:desc}});
+    woMadeFromAlert(r.workorder,r); if(typeof plRefreshData==='function') plRefreshData();
   }catch(e){ toast(e.message); }
 }
 

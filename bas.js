@@ -783,7 +783,7 @@ function hits(v) {
   const out = [], now = Date.now();
   for (const e of equipment(v)) {
     if (!e.ts || now - Date.parse(e.ts) > STALE_MIN * 60000) continue;
-    const x = e.values, add = (r, level, title, detail) => out.push({ id: `${e.id}.${r}`, level, eq: e.tag, title, detail });
+    const x = e.values, add = (r, level, title, detail, persist) => out.push({ id: `${e.id}.${r}`, level, eq: e.tag, title, detail, persist: persist || 0 });
     const sensorBad = t => t != null && (t < 10 || t > 120);
     if (e.kind === 'fcu' || e.kind === 'zone') {
       if (e.kind === 'fcu') fanproof.hits(x, e.tag, e.name, 'fcu').forEach(h => out.push({ id: `${e.id}.${h.r}`, level: h.level, eq: e.tag, title: h.title, detail: h.detail, persist: h.persist }));
@@ -793,17 +793,17 @@ function hits(v) {
         const band = x.htg_sp != null && x.clg_sp != null && x.htg_sp <= x.clg_sp ? [x.htg_sp, x.clg_sp, 4] : x.space_sp != null ? [x.space_sp, x.space_sp, 5] : null;
         if (band && (x.space - band[1] > band[2] || band[0] - x.space > band[2])) {
           const over = x.space > band[1], d = over ? x.space - band[1] : band[0] - x.space;
-          add('temp', 'warn', `${e.tag} space ${Math.round(d)}°F ${over ? 'over' : 'under'} setpoint`, `${e.name}: ${f1(x.space)}°F against ${band[0] === band[1] ? f1(band[0]) + '°F' : (over ? 'cooling setpoint ' + f1(band[1]) : 'heating setpoint ' + f1(band[0])) + '°F'}.`);
+          add('temp', 'warn', `${e.tag} space ${Math.round(d)}°F ${over ? 'over' : 'under'} setpoint`, `${e.name}: ${f1(x.space)}°F against ${band[0] === band[1] ? f1(band[0]) + '°F' : (over ? 'cooling setpoint ' + f1(band[1]) : 'heating setpoint ' + f1(band[0])) + '°F'}.`, 10);
         }
       }
-      if (x.chw_vlv >= 95 && x.sat != null && x.sat > 62 && x.fan_status !== 0 && !(x.dehum >= 1) && !(x.hw_vlv > 20)) add('nocool', 'warn', `${e.tag} CHW valve wide open, supply ${f1(x.sat)}°F`, x.chwst != null && x.chwst > 60 ? `${e.name}. Chilled water reaching the unit is ${f1(x.chwst)}°F, so there is no cooling to give: check the chiller or PHX and the CHW pump.` : `${e.name}. The coil isn't cooling: check CHW flow, isolation valves, actuator, or an override holding the valve.`);
+      if (x.chw_vlv >= 95 && x.sat != null && x.sat > 62 && x.fan_status !== 0 && !(x.dehum >= 1) && !(x.hw_vlv > 20)) add('nocool', 'warn', `${e.tag} CHW valve wide open, supply ${f1(x.sat)}°F`, x.chwst != null && x.chwst > 60 ? `${e.name}. Chilled water reaching the unit is ${f1(x.chwst)}°F, so there is no cooling to give: check the chiller or PHX and the CHW pump.` : `${e.name}. The coil isn't cooling: check CHW flow, isolation valves, actuator, or an override holding the valve.`, 10);
       // Hot air with the HW valve closed (12/22, FCU-2: 123°F supply, HW 0%, CW 99%):
       // hot water is getting through a valve that reads shut. Only once the
       // valve has read closed for 15 minutes, so a coil still cooling down
       // after the valve closes is left alone.
       if (e.kind === 'fcu' && hwLeak(e, x)) add('hwleak', 'warn', `${e.tag} supply air ${f1(x.sat)}°F with the HW valve closed`,
         `${e.name}. The HW valve reads ${Math.round(x.hw_vlv)}%${x.chw_vlv != null ? ` and the CW valve ${Math.round(x.chw_vlv)}%` : ''}${x.sa_htg_sp != null ? `, heating supply setpoint ${f1(x.sa_htg_sp)}°F` : ''}${x.space != null ? `, room ${f1(x.space)}°F` : ''}. Hot water is getting through: the HW valve may be passing or stuck open, its actuator may not be closing, or it is held open by hand. Feel the HW return at the coil; hot means flow. Also check the supply air sensor.`);
-      if (e.kind === 'fcu' && x.hw_vlv >= 95 && x.sat != null && x.sat < 75 && x.fan_status !== 0 && x.occ !== 0 && !(x.dehum >= 1) && !(x.chw_vlv > 20)) add('noheat', 'warn', `${e.tag} HW valve wide open, supply ${f1(x.sat)}°F`, x.hwst != null && x.hwst < 100 ? `${e.name}. Heating water reaching the unit is ${f1(x.hwst)}°F: check the boilers and the HW pump.` : `${e.name}. The coil isn't heating: check HW flow, isolation valves, the actuator, air in the coil, or an override holding the valve.`);
+      if (e.kind === 'fcu' && x.hw_vlv >= 95 && x.sat != null && x.sat < 75 && x.fan_status !== 0 && x.occ !== 0 && !(x.dehum >= 1) && !(x.chw_vlv > 20)) add('noheat', 'warn', `${e.tag} HW valve wide open, supply ${f1(x.sat)}°F`, x.hwst != null && x.hwst < 100 ? `${e.name}. Heating water reaching the unit is ${f1(x.hwst)}°F: check the boilers and the HW pump.` : `${e.name}. The coil isn't heating: check HW flow, isolation valves, the actuator, air in the coil, or an override holding the valve.`, 10);
     }
     if (e.kind === 'hwplant' || e.kind === 'dhw') for (const n of [1, 2]) {
       if (x[`b${n}_alarm`] >= 1) add(`b${n}alarm`, 'warn', `${e.kind === 'dhw' ? 'DHW boiler' : 'Heating boiler B-'}${n} in alarm`, `${e.name}. Read the code on the boiler's own display before resetting it.`);

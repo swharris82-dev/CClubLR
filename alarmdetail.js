@@ -135,7 +135,7 @@ function repeats(a) {
 
 function workOrder(id) {
   if (!id) return null;
-  try { return db.prepare('SELECT id, title, status, priority, assigned_to, due_date FROM work_orders WHERE id=?').get(id) || null; } catch (e) { return null; }
+  try { return db.prepare('SELECT id, title, status, priority, assigned_to, due_date FROM work_orders WHERE id=?').get(require('./worepeat').rootId(id)) || null; } catch (e) { return null; }
 }
 
 const fmtV = (v, u) => v == null ? '?' : (typeof v === 'number' ? (Math.round(v * 10) / 10) + (u ? ' ' + u : '') : String(v));
@@ -149,7 +149,7 @@ function detail(id) {
   let dx = null;
   try { dx = a.dx_json ? JSON.parse(a.dx_json) : null; } catch (e) { dx = null; }
   const unit = unitFor(a);
-  return { alarm: out, readings: readings(a), repeats: repeats(a), workorder: workOrder(a.wo_id), unit, diagnosis: dx, dx_at: a.dx_at || null, dx_by: a.dx_by || null };
+  return { alarm: out, readings: readings(a), repeats: repeats(a), workorder: (() => { const w = require('./worepeat').openFor(a.rule); return workOrder(w ? w.id : a.wo_id); })(), unit, diagnosis: dx, dx_at: a.dx_at || null, dx_by: a.dx_by || null };
 }
 
 /* The context block for the diagnosis prompt. */

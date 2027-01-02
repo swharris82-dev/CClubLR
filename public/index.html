@@ -222,6 +222,8 @@ const profileFor = n => TYPEMAP[n] || {fields:[],manufacturers:[],requiresErrorC
 
 async function api(p,o={}){
   const write=o.method&&o.method!=='GET', canQ=write&&QUEUEABLE.some(x=>x.test(p.split('?')[0]));
+  // One id per request, kept if the phone has to send it again, so the server makes one work order.
+  if(write&&p==='/workorders'&&o.body&&!o.body.req_id) o.body.req_id=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12)+Math.random().toString(36).slice(2,8);
   const offMsg='No signal. Saved on this phone and it will send when you are back online.';
   if(canQ&&!navigator.onLine){ queueWrite(p,o); throw new Error(offMsg); }
   let r;
@@ -1017,9 +1019,18 @@ function woAiRefresh(w){
 }
 // One way to open a work order made from an alarm or equipment screen: show
 // it, and make sure the Work list will have it the next time it is opened.
-function woMadeFromAlert(w){
+/* Second taps while the first is still going do nothing. */
+const WO_MAKING=new Set();
+async function woOnce(key,btn,fn){
+  if(WO_MAKING.has(key)) return;
+  WO_MAKING.add(key); const was=btn&&btn.innerHTML;
+  if(btn&&btn.tagName==='BUTTON'){ btn.disabled=true; btn.innerHTML='<span class="spin"></span>Opening'; }
+  try{ await fn(); }finally{ WO_MAKING.delete(key); if(btn&&btn.isConnected&&btn.tagName==='BUTTON'){ btn.disabled=false; btn.innerHTML=was; } }
+}
+function woMadeFromAlert(w,r){
   if(!w) return;
   WOFILTER='open'; WOUNIT=''; WOS=[];
+  if(r&&r.existing){ toast('Already open as #'+w.id+'. No second one was made.'); if(TAB==='work') loadWos(); openWo(w.id); return; }
   toast('Work order #'+w.id+' opened'+(w.priority_source==='ai_pending'?'. AI is setting the priority.':''));
   if(TAB==='work') loadWos();
   openWo(w.id); woAiRefresh(w);
@@ -1040,6 +1051,7 @@ function drawWos(t){
         (w.apt?'<span class="tag eq">'+esc(w.apt)+'</span>':'')+
         (w.asset_name?'<span class="tag" style="text-transform:none;letter-spacing:.3px" data-noi18n>'+esc(w.asset_name)+'</span>':'')+
         (late?'<span class="tag late">overdue '+esc(fmtDate(w.due_date))+'</span>':(w.due_date&&WOFILTER!=='done'?'<span class="tag">due '+esc(fmtDate(w.due_date))+'</span>':''))+
+        (w.merged?'<span class="tag">'+(w.merged+1)+' in one</span>':'')+
         (w.has_photo?'<span class="tag">photo</span>':'')+
         (w.vendor_name?'<span class="tag" style="text-transform:none;letter-spacing:.3px">'+esc(w.vendor_name)+'</span>':'')+
         (!['done','cancelled'].includes(w.status)?evTag(w.due_date,w.building):'')+
@@ -1088,7 +1100,8 @@ async function nwPhoto(input){
   try{ const d=await shrinkImage(f,1280,.72); NW_PHOTO=String(d).split(',').pop(); $('nwPhMsg').textContent='Photo attached.'; }
   catch(e){ $('nwPhMsg').textContent='Could not read that photo.'; }
 }
-async function saveNewWo(){
+function saveNewWo(){ const b=document.activeElement; return woOnce('new',b&&b.tagName==='BUTTON'?b:null,saveNewWoGo); }
+async function saveNewWoGo(){
   try{
     const d=await api('/workorders',{method:'POST',body:{
       title:$('nwT').value.trim(), building:$('nwB').value.trim(),
@@ -1097,7 +1110,7 @@ async function saveNewWo(){
       apt:$('nwA')?$('nwA').value.trim():'', photo:NW_PHOTO||undefined, asset_id:window.NW_ASSET||undefined
     }});
     NW_PHOTO=null; window.NW_ASSET=null;
-    $('woNewBox').innerHTML=''; toast((isStaff()?'Request #':'Work order #')+d.workorder.id+(isStaff()?' sent':' created')); refreshAlerts();
+    $('woNewBox').innerHTML=''; toast(d.existing?'#'+d.workorder.id+' was already sent. No second one was made.':(isStaff()?'Request #':'Work order #')+d.workorder.id+(isStaff()?' sent':' created')); refreshAlerts();
     WOFILTER='open'; WOUNIT=''; loadWos(); refreshUnitIfOpen(); woAiRefresh(d.workorder);
   }catch(e){ $('nwMsg').innerHTML='<span style="color:var(--rose)">'+esc(e.message)+'</span>'; }
 }
@@ -1113,15 +1126,17 @@ async function openWo(id){
 }
 function closeSheet(){ const s=$('sheetBg'); if(s) s.remove(); document.body.style.overflow=''; }
 function drawWoSheet(scrollTo){
-  const w=WO; const open=!['done','cancelled'].includes(w.status);
+  const w=WO; const open=!['done','cancelled'].includes(w.status), to=w.merged_to;
   let bg=$('sheetBg');
   if(!bg){ bg=document.createElement('div'); bg.id='sheetBg'; bg.className='sheet-bg';
     bg.onclick=e=>{ if(e.target===bg) closeSheet(); }; document.body.appendChild(bg); document.body.style.overflow='hidden'; }
   const where=[w.building,w.location].filter(Boolean).join(' · ');
   let h='<div class="sheet"><div class="sheet-hd"><div class="no">Work order #'+w.id+(w.source==='request'?' · staff request':w.source==='pm'?' · preventive maintenance':'')+'</div>'+
         '<div class="tt">'+esc(w.title)+'</div><button class="x" onclick="closeSheet()">✕</button>'+
-        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">'+stTag(w.status)+prTag(w.priority)+aiTag(w)+(w.apt?'<span class="tag eq" style="background:#fff">'+esc(w.apt)+'</span>':'')+'</div></div><div class="sheet-bd">';
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">'+(to?'<span class="tag">Merged</span>':stTag(w.status))+prTag(w.priority)+aiTag(w)+(w.apt?'<span class="tag eq" style="background:#fff">'+esc(w.apt)+'</span>':'')+'</div></div><div class="sheet-bd">';
 
+  if(to) h+='<div class="note n-hist" style="margin:0 0 12px"><b>Merged into #'+to.id+'</b>'+esc(to.title)+' · '+esc(to.label)+'. Its notes and photos are there. To split it back out, open #'+to.id+' and undo the merge.<div class="acts" style="margin-top:8px"><button class="btn" onclick="openWo('+to.id+')">Open #'+to.id+'</button></div></div>';
+  else if(window.rpSeen) h+=rpSeen(w);
   // actions
   if(open && canWork()){
     h+='<div class="panel"><div class="acts">';
@@ -1136,7 +1151,7 @@ function drawWoSheet(scrollTo){
     h+='<div class="panel"><div class="eyebrow">Resolution</div><div style="font-size:14px;white-space:pre-wrap;">'+esc(w.resolution)+'</div>'+
        '<div class="dim" style="margin-top:6px;">'+(w.hours?w.hours+' hr':'')+(w.cost_avoided?' · $'+Math.round(w.cost_avoided).toLocaleString()+' avoided':'')+(w.job_id?' · logged to '+esc(w.apt)+' history':'')+'</div>'+sigBlock(w)+
        (canWork()?'<button class="btn-2 full" style="margin-top:10px;" onclick="woSet({status:\'open\'})">Reopen</button>':'')+(window.worBtn?worBtn():'')+'</div>';
-  }else if(window.worBtn&&canWork()){
+  }else if(window.worBtn&&canWork()&&!to){
     h+='<div class="panel">'+worBtn()+'</div>';
   }
 
@@ -1167,10 +1182,12 @@ function drawWoSheet(scrollTo){
   const evw=open?eventOn(w.due_date,w.building):null;
   if(evw) h+='<div class="note n-warr" style="margin:0 0 12px"><b>Due during '+esc(evw.title)+'</b>'+esc(fmtDate(evw.start_date))+(evw.end_date!==evw.start_date?' to '+esc(fmtDate(evw.end_date)):'')+' in '+esc(evw.buildings||'the whole club')+'. Do it before or move the due date.</div>';
   h+='<div id="woPhotos"></div>';
+  if(window.rpMergedBlock) h+=rpMergedBlock(w);
   h+=woVendorBlock(w);
   // timeline
   h+='<div class="panel"><div class="eyebrow">Activity</div><div class="tl">'+
-     (w.notes||[]).map(n=>'<div class="it '+esc(n.kind)+'"><div>'+esc(n.body)+'</div><div class="w">'+esc(n.by||'')+' · '+esc(fmtWhen(n.at))+'</div></div>').join('')+
+     (w.notes||[]).filter(n=>!n.from_wo||n.kind==='note').map(n=>'<div class="it '+esc(n.kind)+'"><div>'+esc(n.body)+'</div><div class="w">'+esc(n.by||'')+' · '+esc(fmtWhen(n.at))+(n.from_wo?' · from #'+n.from_wo:'')+'</div></div>').join('')+
+     ((w.notes||[]).some(n=>n.from_wo&&n.kind!=='note')?'<details style="margin-top:6px"><summary class="dim" style="cursor:pointer;font-size:13.5px">History of the merged ones</summary>'+w.notes.filter(n=>n.from_wo&&n.kind!=='note').map(n=>'<div class="it status"><div>#'+n.from_wo+': '+esc(n.body)+'</div><div class="w">'+esc(n.by||'')+' · '+esc(fmtWhen(n.at))+'</div></div>').join('')+'</details>':'')+
      '</div>'+(ME.role==='viewer'?'':'<div class="row" style="margin-top:8px;"><input id="woNote" placeholder="'+(isStaff()?'Add a note for maintenance':'Add a note: parts ordered, vendor called, found...')+'"><button class="btn" style="flex:0 0 auto" onclick="woAddNote()">Add</button></div>')+'</div>';
   h+='</div></div>';
   bg.innerHTML=h;
@@ -1528,6 +1545,7 @@ function showDemoBanner(){
 <script src="/club-extras-ui.js"></script>
 <script src="/iq-more-ui.js"></script>
 <script src="/alarm-ui.js"></script>
+<script src="/repeat-ui.js"></script>
 <script src="/woreport-ui.js"></script>
 <script src="/native-ui.js"></script>
 <script>document.querySelectorAll('.langBtn').forEach(function(b){b.textContent='🌐 '+((window.LANG_NAMES||{})[window.LANG]||'English');b.onclick=function(){langPicker();};});</script>

@@ -435,7 +435,7 @@ function computeAlerts(user) {
   if (role === 'staff') {
     try { out.push(...require('./round2').alerts(user)); } catch (e) { /* optional module */ }
     const mine = all(`SELECT id, title, status, updated_at FROM work_orders
-      WHERE (created_by_id=? OR requested_by=?) AND status IN ('done','cancelled') AND date(updated_at) >= date('now','-3 days')
+      WHERE (created_by_id=? OR requested_by=?) AND status IN ('done','cancelled') AND merged_into IS NULL AND date(updated_at) >= date('now','-3 days')
       ORDER BY updated_at DESC LIMIT 5`, user.id, user.name);
     mine.forEach(w => push('info', 'mine', `Request #${w.id} ${w.status === 'done' ? 'completed' : 'closed'}`, w.title, { wo: w.id }));
     return out;
@@ -829,10 +829,10 @@ function monthlyData(monthIn) {
   const between = c => IN.replace(/%/g, c);
 
   const wo = one(`SELECT
-      SUM(CASE WHEN source!='pm' AND ${between('created_at')} THEN 1 ELSE 0 END) opened,
+      SUM(CASE WHEN source!='pm' AND merged_into IS NULL AND ${between('created_at')} THEN 1 ELSE 0 END) opened,
       SUM(CASE WHEN source!='pm' AND status='done' AND ${between('completed_at')} THEN 1 ELSE 0 END) closed,
       SUM(CASE WHEN source='request' AND ${between('created_at')} THEN 1 ELSE 0 END) staff_requests,
-      SUM(CASE WHEN priority='emergency' AND ${between('created_at')} THEN 1 ELSE 0 END) emergencies,
+      SUM(CASE WHEN priority='emergency' AND merged_into IS NULL AND ${between('created_at')} THEN 1 ELSE 0 END) emergencies,
       SUM(CASE WHEN source='pm' AND status='done' AND ${between('completed_at')} THEN 1 ELSE 0 END) pm_done,
       SUM(CASE WHEN source='pm' AND status='done' AND ${between('completed_at')} AND date(completed_at) <= date(due_date) THEN 1 ELSE 0 END) pm_on_time,
       AVG(CASE WHEN source!='pm' AND status='done' AND ${between('completed_at')} THEN julianday(completed_at)-julianday(created_at) END) avg_close
@@ -857,9 +857,9 @@ function monthlyData(monthIn) {
 
   const byBuilding = all(`SELECT COALESCE(NULLIF(w.building,''),u.building,'Unassigned') building, COUNT(*) n,
       SUM(CASE WHEN w.status='done' THEN 1 ELSE 0 END) done
-    FROM work_orders w LEFT JOIN units u ON u.id=w.unit_id WHERE w.source!='pm' AND ${between('w.created_at')}
+    FROM work_orders w LEFT JOIN units u ON u.id=w.unit_id WHERE w.source!='pm' AND w.merged_into IS NULL AND ${between('w.created_at')}
     GROUP BY 1 ORDER BY n DESC`);
-  const byCategory = all(`SELECT category, COUNT(*) n FROM work_orders WHERE source!='pm' AND ${between('created_at')} GROUP BY category ORDER BY n DESC`);
+  const byCategory = all(`SELECT category, COUNT(*) n FROM work_orders WHERE source!='pm' AND merged_into IS NULL AND ${between('created_at')} GROUP BY category ORDER BY n DESC`);
   const repeat = all(`SELECT u.apt, u.building, u.system_type, COUNT(*) n FROM jobs j JOIN units u ON u.id=j.unit_id
     WHERE date(j.job_date) >= date(?, '-90 days') AND date(j.job_date) < date(?) GROUP BY u.id HAVING n >= 2 ORDER BY n DESC LIMIT 8`, end, end);
   const completed = all(`SELECT w.id, w.title, w.completed_at, w.hours, w.source, COALESCE(NULLIF(w.building,''),u.building,'') building, u.apt

@@ -161,9 +161,22 @@ function saveReadings(w, pm, body, userName, addNote) {
     const title = `Out of range: ${r.step.label}${tag ? ' (' + tag + ')' : ''}`.slice(0, 160);
     const desc = `${r.step.label} read ${r.value}${r.step.uom ? ' ' + r.step.uom : ''} during PM "${pm.title}" (work order #${w.id}). ` +
       `Expected ${rangeText(r.step)}${r.step.uom ? ' ' + r.step.uom : ''}. Find out why and fix it, or correct the range on the PM if it is wrong.`;
+    // A reading that is still out from last time goes on the repair that is already open (1/2/2027;
+    // a daily log used to open a new one every day).
+    const R = require('./worepeat'), key = `reading:${w.unit_id || 'pm' + pm.id}:${r.step.label}`, have = R.openFor(key) ||
+      db.prepare(`SELECT w.* FROM work_orders w JOIN pm_readings p ON p.id=w.reading_id WHERE w.status IN ${OPEN_SQL} AND w.merged_into IS NULL AND COALESCE(w.unit_id,0)=? AND p.pm_id=? AND p.step=? ORDER BY w.id LIMIT 1`).get(w.unit_id || 0, pm.id, r.step.label);
+    if (have) {
+      R.addKey(key, have.id);
+      addNote(have.id, `Still out of range: ${r.value}${r.step.uom ? ' ' + r.step.uom : ''} on work order #${w.id}. Expected ${rangeText(r.step)}.`, 'PM reading', 'note');
+      db.prepare(`UPDATE work_orders SET updated_at=datetime('now') WHERE id=?`).run(have.id);
+      addNote(w.id, `${r.step.label} out of range. Added to work order #${have.id}, already open for it.`, userName, 'status');
+      opened.push(have.id);
+      continue;
+    }
     const wo = db.prepare(`INSERT INTO work_orders (unit_id, building, title, description, category, priority, status, source, due_date, created_by, reading_id)
       VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(w.unit_id, w.building || '', title, desc, w.category || 'HVAC', 'high', 'open', 'reading',
       addDays(today(), 1), 'PM reading', info.lastInsertRowid);
+    R.addKey(key, wo.lastInsertRowid);
     addNote(wo.lastInsertRowid, `Opened automatically from a PM reading on work order #${w.id}.`, 'PM reading', 'status');
     addNote(w.id, `${r.step.label} out of range. Opened work order #${wo.lastInsertRowid}.`, userName, 'status');
     opened.push(wo.lastInsertRowid);

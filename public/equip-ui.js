@@ -418,7 +418,7 @@ async function eqOpen(id){
     '<div class="panel"><div class="plbar" style="justify-content:space-between;margin-bottom:6px"><div class="eyebrow" style="margin:0">Trend</div>'+plRangeHtml('eqChart')+'</div><div class="pllegend" id="eqLeg"></div><div class="plstats" id="eqStats"></div><div class="plchart" style="height:200px"><svg id="eqChart"></svg></div></div>'+
     eqChartPanels(e)+
     '<div class="panel"><div class="eyebrow">BAS points'+(typeof isMgr==='function'&&isMgr()?' and mapping':'')+'</div><div id="eqDetPts" class="dim" style="font-size:13px">'+(PLMODE==='demo'?'Shows every point on this device once the BAS scanner sends data.':'Loading…')+'</div></div>'+
-    '<div class="acts" style="margin-bottom:12px">'+(wr?'<button class="btn" onclick="eqWo(\''+id+'\')">Make work order</button>':'')+'</div><div id="eqDet"></div>');
+    '<div class="acts" style="margin-bottom:12px">'+(wr?'<button class="btn" onclick="eqWo(\''+id+'\',this)">Make work order</button>':'')+'</div><div id="eqDet"></div>');
   eqDetRefresh(plAlarms()); eqChart(); if(PLMODE!=='demo') eqPts(id);
 }
 function eqDetRefresh(A){
@@ -519,7 +519,8 @@ function eqDrawChart(id,legId,statsId,S,TD,o){
   S.forEach(([k,,c,sc])=>{ const s=series[k]||[]; if(s.length>1) g+='<polyline fill="none" stroke="'+c+'" stroke-width="'+(sc?1.6:2.2)+'"'+(/_sp$/.test(k)?' stroke-dasharray="6 4"':'')+' points="'+s.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')+'"/>'; });
   svg.innerHTML=g;
 }
-async function eqWo(id){
+function eqWo(id,btn){ return woOnce('eq.'+id,btn,()=>eqWoGo(id)); }
+async function eqWoGo(id){
   const e=eqVals().find(x=>x.id===id); if(!e) return;
   const demo=PLMODE==='demo';
   const mine=plAlarms().filter(a=>String(a.rule||'').startsWith(id+'.'));
@@ -527,10 +528,8 @@ async function eqWo(id){
     'BAS readings: '+eqRoles(e.kind).map(([k,l,u])=>e.v[k]==null?'':l+' '+plF(e.v[k],u==='%'?0:1)+(u||'')).filter(Boolean).join(', ')+'.'+(demo?'\n\n(Raised from simulated plant data. The plant gateway was not reporting when this was made.)':'');
   try{
     const r=await api('/workorders',{method:'POST',body:{title:(mine[0]?mine[0].title:e.tag+' '+e.name+' check').slice(0,160),building:e.building||'',location:e.tag+' · '+e.name,
-      category:e.kind==='ref'?'Kitchen':'HVAC',priority:'auto',priority_hint:mine.length?(mine.some(m=>m.level==='critical')?'high':'normal'):'',description:desc}});
-    const wo=r.workorder&&r.workorder.id;
-    if(!demo) for(const m of mine) if(!m.wo_id) try{ await api('/plant/alarms/'+m.id+'/wo',{method:'POST',body:{wo_id:wo}}); }catch(_){}
-    woMadeFromAlert(r.workorder);
+      category:e.kind==='ref'?'Kitchen':'HVAC',alarm_ids:demo?[]:mine.map(m=>m.id),problem:'equip:'+(demo?'demo ':'')+id,priority:'auto',priority_hint:mine.length?(mine.some(m=>m.level==='critical')?'high':'normal'):'',description:desc}});
+    woMadeFromAlert(r.workorder,r); plRefreshData();
   }catch(err){ toast(err.message); }
 }
 
