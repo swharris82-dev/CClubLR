@@ -1824,4 +1824,16 @@ Object.assign(window.ES_DICT, {
   [/^(.+) is ([\d.]+)°F, target (\d+)°F$/, (m,r,t,g)=>r+' está a '+t+'°F, objetivo '+g+'°F'],[/^(\d+) overdue PM on (.+)$/, (m,n,u)=>n+' MP vencidos en '+u],[/^(\d+) life safety devices? out of service$/, (m,n)=>n+' dispositivos de seguridad fuera de servicio'],[/^(\d+) jobs? scheduled during the event$/, (m,n)=>n+' trabajos programados durante el evento'],
   [/^Target (\d+)°F, give or take (\d+)°$/, (m,a,b)=>'Objetivo '+a+'°F, más o menos '+b+'°']);
 })(window.ES_DICT, window.ES_PATTERNS);
-
+// ---- shared look, Jan 2027: work, PM, events, filters, kitchen, vendors
+(function(D,P){ const M=(m)=>({Jan:'ene',Feb:'feb',Mar:'mar',Apr:'abr',May:'may',Jun:'jun',Jul:'jul',Aug:'ago',Sep:'sep',Oct:'oct',Nov:'nov',Dec:'dic'}[m]||m);
+Object.assign(D,{
+"Emergency or overdue":"Emergencia o vencido","Scheduled":"Programado","Coming up":"Próximamente","Generate report":"Crear informe","When PM comes due":"Cuándo vence el MP","Week 2":"Semana 2","Week 3":"Semana 3","Week 4":"Semana 4",
+"What the standard plan adds":"Qué agrega el plan estándar","With conflicts":"Con conflictos","nothing planned":"nada planeado","Hours to work around":"Horarios a tener en cuenta","Add to my calendar":"Agregar a mi calendario","during an event":"durante un evento",
+"Temperature checks, 7 days":"Revisiones de temperatura, 7 días","Due in 2 weeks":"Vence en 2 semanas","Next 7 days":"Próximos 7 días","Next 120 days":"Próximos 120 días","Due today":"Vence hoy","All units":"Todas las unidades","never logged":"sin registro","Changed":"Cambiado","Washed":"Lavado","Wash screens":"Lavar mallas","Size not known":"Medida desconocida","From BAS trend":"De la tendencia del BAS","Filters to have on hand":"Filtros que hay que tener a mano","For changes due in the next 30 days":"Para cambios de los próximos 30 días"
+}); P.push(
+  [/^(\d+) conflicts?$/, (m,n)=>n+(n==='1'?' conflicto':' conflictos')],[/^(\d+) planned$/, (m,n)=>n+(n==='1'?' planeado':' planeados')],[/^(\d+) late$/, (m,n)=>n+(n==='1'?' vencido':' vencidos')],
+  [/^(\d+) during an event$/, (m,n)=>n+' durante un evento'],[/^late, was due (\w{3}) (\d+)$/, (m,a,d)=>'vencido, era para el '+d+' '+M(a)],[/^(\d+) jobs?$/, (m,n)=>n+(n==='1'?' trabajo':' trabajos')],
+  [/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (\w{3}) (\d+)$/, (m,w,a,d)=>({Mon:'lun',Tue:'mar',Wed:'mié',Thu:'jue',Fri:'vie',Sat:'sáb',Sun:'dom'}[w])+', '+d+' '+M(a)],
+  [/^(\d+) units? still need the size checked\. Tap a unit to fill it in\.$/, (m,n)=>'Falta revisar la medida en '+n+(n==='1'?' unidad':' unidades')+'. Toque una unidad para llenarla.'],
+  [/^By (.+)$/, (m,w)=>'Por '+w],[/^In warranty until (\w{3}) (\d+), (\d{4})$/, (m,a,d,y)=>'En garantía hasta el '+d+' '+M(a)+' '+y],[/^Warranty expired (\w{3}) (\d+), (\d{4})$/, (m,a,d,y)=>'Garantía vencida el '+d+' '+M(a)+' '+y]);
+})(window.ES_DICT, window.ES_PATTERNS);

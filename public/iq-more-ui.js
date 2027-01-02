@@ -46,7 +46,7 @@ function ddHtml(){
   return '<div class="eyebrow" style="margin-top:14px">Degree days, base '+DD.base+'°F</div>'+
     '<div class="mid" style="font-size:14px">'+e2(fmtDay(last.day))+': '+last.hdd+' heating, '+last.cdd+' cooling (high '+Math.round(last.hi)+'°, low '+Math.round(last.lo)+'°)</div>'+
     '<div class="mid" style="font-size:14px">This month so far: '+sum(mtd,k)+' '+nm+' degree days'+(lyd.length>=mtd.length-2&&lyd.length?', '+sum(lyd,k)+' by this date last year':'')+'.</div>'+
-    '<div class="dim" style="font-size:12px">From '+e2(DD.source_note)+'.</div>';
+    '<div class="dim" style="font-size:13px">From '+e2(DD.source_note)+'.</div>';
 }
 const fmtDay=d=>{try{return new Date(d+'T12:00:00').toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})}catch(e){return d}};
 
@@ -97,7 +97,7 @@ function refStatusLine(a){
 }
 function refEventRow(e){
   return '<div style="padding:7px 0;border-bottom:1px solid var(--edge);font-size:13.5px"><div style="display:flex;justify-content:space-between;gap:8px"><span><b>'+e2(e.kind_label||REF_EV[e.kind]||e.kind)+'</b>'+(e.lbs!=null?' · '+e.lbs+' lb':'')+(e.leak_rate!=null?' · '+e.leak_rate+'% a year':'')+(e.result?' · '+e2(e.result):'')+'</span><span class="dim">'+e2(fmtD(e.on_date))+'</span></div>'+
-    '<div class="dim" style="font-size:12px">'+[e.tech,e.cert?'cert '+e.cert:'',e.wo_id?'work order #'+e.wo_id:''].filter(Boolean).map(e2).join(' · ')+(e.notes?'<br>'+e2(e.notes):'')+
+    '<div class="dim" style="font-size:13px">'+[e.tech,e.cert?'cert '+e.cert:'',e.wo_id?'work order #'+e.wo_id:''].filter(Boolean).map(e2).join(' · ')+(e.notes?'<br>'+e2(e.notes):'')+
     (ME&&['admin','manager'].includes(ME.role)?' <a href="#" onclick="refDelEv('+e.id+');return false">Remove</a>':'')+'</div></div>';
 }
 function refApplianceHtml(a){
@@ -122,7 +122,7 @@ function refFormHtml(a,suggest){
     '<input id="refFn'+k+'" placeholder="Name, e.g. Walk-in cooler or Chiller circuit 1" value="'+e2(a.name||'')+'">'+
     '<div style="display:flex;gap:8px"><input id="refFg'+k+'" placeholder="Refrigerant, e.g. R-410A" value="'+e2(a.refrigerant||suggest||'')+'" style="flex:1"><input id="refFc'+k+'" type="number" step="0.1" min="0" placeholder="Full charge, lb" value="'+(a.charge_lb==null?'':a.charge_lb)+'" style="flex:1"></div>'+
     '<select id="refFk'+k+'">'+Object.entries(REF_KIND).map(([v,l])=>'<option value="'+v+'"'+(a.kind===v?' selected':'')+'>'+l+'</option>').join('')+'</select>'+
-    '<div class="dim" style="font-size:12px">Comfort cooling is air conditioning. Commercial refrigeration is the walk-in, reach-ins and ice machines. Take the full charge from the nameplate.</div>'+
+    '<div class="dim" style="font-size:13px">Comfort cooling is air conditioning. Commercial refrigeration is the walk-in, reach-ins and ice machines. Take the full charge from the nameplate.</div>'+
     '<button class="btn" onclick="refSaveAp(\''+k+'\')">Save</button></div>';
 }
 async function refLoad(){
@@ -200,9 +200,9 @@ async function mfLoad(){
 }
 function mfHtml(d){
   let h='<div class="eyebrow">Manual PDFs</div><div class="dim" style="font-size:13px">Diagnosis reads these and points to the page it used'+(d.model&&d.model.model?'. Shared with every '+e2([d.model.manufacturer,d.model.model].filter(Boolean).join(' ')):'')+'.</div>';
-  h+=(d.files||[]).map(f=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--edge)"><a href="'+e2(f.url)+'" target="_blank" rel="noopener">'+e2(f.title)+'</a><span class="dim" style="font-size:12px">'+Math.max(1,Math.round(f.bytes/1048576))+' MB'+(f.shared?' · same model':'')+
+  h+=(d.files||[]).map(f=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--edge)"><a href="'+e2(f.url)+'" target="_blank" rel="noopener">'+e2(f.title)+'</a><span class="dim" style="font-size:13px">'+Math.max(1,Math.round(f.bytes/1048576))+' MB'+(f.shared?' · same model':'')+
     (canEditX()&&!f.shared?' · <a href="#" onclick="mfDel('+f.id+');return false">Remove</a>':'')+'</span></div>'+mfExHtml(f)).join('');
-  if(canEditX()) h+='<div style="display:grid;gap:8px;margin-top:10px"><input id="mfT" placeholder="Title, e.g. Installation and service manual"><input id="mfF" type="file" accept="application/pdf"><button class="btn-2" onclick="mfUp(this)">Upload PDF</button><div class="dim" style="font-size:12px">Up to '+(d.max_mb||30)+' MB.</div></div>';
+  if(canEditX()) h+='<div style="display:grid;gap:8px;margin-top:10px"><input id="mfT" placeholder="Title, e.g. Installation and service manual"><input id="mfF" type="file" accept="application/pdf"><button class="btn-2" onclick="mfUp(this)">Upload PDF</button><div class="dim" style="font-size:13px">Up to '+(d.max_mb||30)+' MB.</div></div>';
   return h;
 }
 function mfExHtml(f){
@@ -211,9 +211,9 @@ function mfExHtml(f){
   if(!x){ return canEditX()?'<div style="padding:4px 0 8px"><button class="btn-2" id="mfX'+f.id+'" onclick="mfExtract('+f.id+')">Pull fault codes, service intervals and parts</button></div>':''; }
   const n=x.fault_codes.length+x.intervals.length+x.parts.length;
   h+='<details style="padding:4px 0 8px"><summary class="dim" style="cursor:pointer;font-size:13px">From this manual: '+x.fault_codes.length+' fault codes, '+x.intervals.length+' service intervals, '+x.parts.length+' parts</summary>';
-  if(x.fault_codes.length) h+='<div class="eyebrow" style="margin-top:8px">Fault codes</div>'+x.fault_codes.map(r=>'<div style="font-size:13px;padding:3px 0"><b>'+e2(r.code)+'</b> '+e2(r.meaning)+(r.action?'<div class="dim" style="font-size:12px">'+e2(r.action)+'</div>':'')+pg(r)+'</div>').join('');
+  if(x.fault_codes.length) h+='<div class="eyebrow" style="margin-top:8px">Fault codes</div>'+x.fault_codes.map(r=>'<div style="font-size:13px;padding:3px 0"><b>'+e2(r.code)+'</b> '+e2(r.meaning)+(r.action?'<div class="dim" style="font-size:13px">'+e2(r.action)+'</div>':'')+pg(r)+'</div>').join('');
   if(x.intervals.length) h+='<div class="eyebrow" style="margin-top:8px">Service intervals</div>'+x.intervals.map((r,i)=>'<div style="font-size:13px;padding:3px 0">'+e2(r.task)+' <span class="dim">· '+e2(r.every||'')+'</span>'+pg(r)+
-    (canEditX()&&r.every_days?' <button class="btn-2" style="padding:2px 8px;font-size:12px" onclick="mfPm('+f.id+','+i+')">Add as PM</button>':'')+'</div>').join('');
+    (canEditX()&&r.every_days?' <button class="btn-2" style="padding:2px 8px;font-size:13px" onclick="mfPm('+f.id+','+i+')">Add as PM</button>':'')+'</div>').join('');
   if(x.parts.length) h+='<div class="eyebrow" style="margin-top:8px">Parts</div>'+x.parts.map(r=>'<div style="font-size:13px;padding:3px 0">'+e2(r.part)+' <b>'+e2(r.part_no)+'</b>'+pg(r)+' <a href="https://www.grainger.com/search?searchQuery='+encodeURIComponent(r.part_no)+'" target="_blank" rel="noopener" class="dim">Grainger</a></div>').join('');
   if(!n) h+='<div class="dim" style="font-size:13px">Nothing found. The PDF may be scanned images.</div>';
   if(canEditX()) h+='<div style="margin-top:6px"><button class="btn-2" id="mfX'+f.id+'" onclick="mfExtract('+f.id+')">Read it again</button></div>';
@@ -272,8 +272,8 @@ async function openPartsLoad(){
     if(!d.parts.length) h+='<div class="dim">Nothing waiting. Parts from diagnoses show here until they are received or marked not needed.</div>';
     const w=canEditX();
     h+=d.parts.slice(0,60).map(x=>{ const k=x.list_id+'_'+x.index;
-      return '<div style="padding:8px 0;border-bottom:1px solid var(--edge)"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+e2(x.part)+(x.qty>1?' ×'+x.qty:'')+'</b><span class="dim" style="font-size:12px">'+e2(x.apt||'')+'</span></div>'+
-        (x.spec?'<div class="dim" style="font-size:12px">'+e2(x.spec)+'</div>':'')+
+      return '<div style="padding:8px 0;border-bottom:1px solid var(--edge)"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+e2(x.part)+(x.qty>1?' ×'+x.qty:'')+'</b><span class="dim" style="font-size:13px">'+e2(x.apt||'')+'</span></div>'+
+        (x.spec?'<div class="dim" style="font-size:13px">'+e2(x.spec)+'</div>':'')+
         (w?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><select onchange="ptSet('+x.list_id+','+x.index+',{status:this.value})">'+Object.entries(PST).map(([v,l])=>'<option value="'+v+'"'+((x.status||'')===v?' selected':'')+'>'+l+'</option>').join('')+'</select>'+
           '<input type="number" placeholder="WO #" value="'+(x.wo_id||'')+'" style="width:84px" onchange="ptSet('+x.list_id+','+x.index+',{wo_id:this.value})">'+
           '<input placeholder="Account" value="'+e2(x.account||d.account||'')+'" style="width:110px" onchange="ptSet('+x.list_id+','+x.index+',{account:this.value})">'+
@@ -281,8 +281,8 @@ async function openPartsLoad(){
           '<input placeholder="Grainger item #" value="'+e2(x.grainger_item||'')+'" style="width:120px" onchange="ptSet('+x.list_id+','+x.index+',{grainger_item:this.value})">'+
           '<input placeholder="Mfr part #" value="'+e2(x.mfr_part||'')+'" style="width:130px" onchange="ptSet('+x.list_id+','+x.index+',{mfr_part:this.value})">'+
           (x.grainger?'<a class="btn-2" href="'+e2(x.grainger)+'" target="_blank" rel="noopener">Grainger</a>':'')+'</div>'+
-          (x.mfr_part&&x.mfr_part_source?'<div class="dim" style="font-size:11px;margin-top:2px">Part # from '+e2(x.mfr_part_source)+'</div>':'')
-         :'<div class="dim" style="font-size:12px">'+e2(PST[x.status||''])+(x.wo_id?' · WO #'+x.wo_id:'')+'</div>')+'</div>'; }).join('');
+          (x.mfr_part&&x.mfr_part_source?'<div class="dim" style="font-size:13px;margin-top:2px">Part # from '+e2(x.mfr_part_source)+'</div>':'')
+         :'<div class="dim" style="font-size:13px">'+e2(PST[x.status||''])+(x.wo_id?' · WO #'+x.wo_id:'')+'</div>')+'</div>'; }).join('');
     p.innerHTML=h;
   }catch(e){ p.innerHTML='<div class="eyebrow">Parts to get</div><div class="dim">'+e2(e.message)+'</div>'; }
 }
@@ -359,8 +359,8 @@ let EN=null;
 function enNum(v,d){ return v==null?'':Number(v).toLocaleString('en-US',{maximumFractionDigits:d==null?0:d}); }
 function enMeterHtml(m){
   let h='<div style="margin-top:12px;border-top:1px solid var(--edge);padding-top:10px"><b>'+e2(m.name)+'</b> <span class="dim">'+e2(m.building||'')+' · '+e2(m.utility)+(m.account?' · acct '+e2(m.account):'')+(m.meter_no?' · meter '+e2(m.meter_no):'')+'</span>';
-  if(m.model) h+='<div class="dim" style="font-size:12px">Weather model from '+m.model.bills+' bills: about '+enNum(m.model.base_per_day)+' '+e2(m.units)+' a day base, plus '+m.model.per_hdd+' per heating degree day and '+m.model.per_cdd+' per cooling degree day.</div>';
-  else if(m.bills.length) h+='<div class="dim" style="font-size:12px">'+(m.bills.length<9?'With 9 or more bills, each bill is compared with what the weather explains. Until then it is compared with the same month last year.':'Degree days are missing for some bills, so these compare with last year.')+'</div>';
+  if(m.model) h+='<div class="dim" style="font-size:13px">Weather model from '+m.model.bills+' bills: about '+enNum(m.model.base_per_day)+' '+e2(m.units)+' a day base, plus '+m.model.per_hdd+' per heating degree day and '+m.model.per_cdd+' per cooling degree day.</div>';
+  else if(m.bills.length) h+='<div class="dim" style="font-size:13px">'+(m.bills.length<9?'With 9 or more bills, each bill is compared with what the weather explains. Until then it is compared with the same month last year.':'Degree days are missing for some bills, so these compare with last year.')+'</div>';
   const fl=m.bills.filter(b=>b.flag);
   fl.forEach(b=>h+='<div class="note n-hist" style="margin-top:6px"><b>'+e2(b.period_end)+'</b> '+e2(b.flag)+'</div>');
   if(m.bills.length){
@@ -369,7 +369,7 @@ function enMeterHtml(m){
     h+='</table>';
   }
   const df=m.days.filter(d=>d.flag).slice(0,5);
-  if(m.days.length) h+='<div class="dim" style="font-size:12px;margin-top:6px">Daily data: '+m.days.length+' recent days'+(m.days[0].peak_kw?', latest peak '+enNum(m.days[0].peak_kw,1)+' kW':'')+'.</div>';
+  if(m.days.length) h+='<div class="dim" style="font-size:13px;margin-top:6px">Daily data: '+m.days.length+' recent days'+(m.days[0].peak_kw?', latest peak '+enNum(m.days[0].peak_kw,1)+' kW':'')+'.</div>';
   df.forEach(d=>h+='<div class="note n-hist" style="margin-top:6px"><b>'+e2(d.day)+'</b> '+enNum(d.usage)+' '+e2(m.units)+', '+e2(d.flag)+'</div>');
   if(!m.bills.length&&!m.days.length) h+='<div class="dim">No bills yet.</div>';
   if(isMgr()) h+='<div class="acts" style="margin-top:6px"><button class="btn-2" onclick="enEdit('+m.id+')">Edit meter</button></div>';
@@ -448,23 +448,33 @@ window.wkGo=function(t,id){
 };
 function wkHtml(){
   if(!WK) return '<div class="eyebrow">Week of planned work</div><div class="dim"><span class="spin"></span></div>';
-  let h='<div class="eyebrow">Week of planned work</div>'+
-    '<div class="acts" style="margin:4px 0 8px"><button class="btn-2" onclick="wkShift(-7)">Last week</button><button class="btn-2" onclick="wkToday()">This week</button><button class="btn-2" onclick="wkShift(7)">Next week</button>'+
-    (isMgr()?'<button class="btn-2" onclick="wkFeed()">Add to my calendar</button>':'')+'</div><div id="wkFeedBox"></div>';
-  WK.days.forEach(d=>{
+  const day=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+  let h='<div class="wkh"><div><div class="eyebrow" style="margin:0">Week of planned work</div><div class="dim" data-noi18n>'+e2(day(WK.start))+' to '+e2(day(WK.end))+'</div></div>'+
+    '<div class="wkn"><button class="btn-2" aria-label="Last week" title="Last week" onclick="wkShift(-7)">'+LK.icon('left')+'</button><button class="btn-2" onclick="wkToday()">This week</button><button class="btn-2" aria-label="Next week" title="Next week" onclick="wkShift(7)">'+LK.icon('right')+'</button></div></div>';
+  const max=Math.max(1,...WK.days.map(d=>d.items.length));
+  h+='<div class="wks">'+WK.days.map((d,i)=>{ const bad=d.items.some(x=>x.late||x.clash);
+    return '<button class="'+(d.today?'on':'')+(d.date<WK.today?' gone':'')+'" onclick="const x=$(\'wkd'+i+'\');x&&x.scrollIntoView({behavior:\'smooth\',block:\'center\'})"><small>'+new Date(d.date+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'})+'</small><b data-noi18n>'+(+d.date.slice(8))+'</b><i class="'+(bad?'bad':'')+'" style="height:'+(d.items.length?Math.max(5,Math.round(d.items.length/max*34)):2)+'px"></i><span data-noi18n>'+(d.items.length||'')+'</span>'+(d.events.length?'<em title="Event"></em>':'')+'</button>'; }).join('')+'</div>';
+  WK.days.forEach((d,i)=>{
     const late=d.items.filter(x=>x.late).length, clash=d.items.filter(x=>x.clash).length;
-    h+='<div style="border-top:1px solid var(--edge);padding:8px 0'+(d.today?';background:var(--raised);border-radius:10px;padding-left:8px;padding-right:8px':'')+'">'+
-      '<div style="display:flex;justify-content:space-between;gap:8px"><b>'+e2(wkDay(d.date))+(d.today?' · today':'')+'</b><span class="dim" style="font-size:12px">'+
-      (d.items.length?d.items.length+' planned':'nothing planned')+(late?' · '+late+' late':'')+(clash?' · '+clash+' during an event':'')+'</span></div>';
-    d.events.forEach(ev=>h+='<div style="font-size:13px;margin-top:4px"><span class="tag">'+e2(ev.kind||'Event')+'</span> '+e2(ev.title)+(ev.start_time?' · '+e2(ev.start_time):'')+(ev.buildings?' · '+e2(ev.buildings):'')+(ev.no_work?' <span style="color:var(--rose)">no work</span>':'')+'</div>');
-    d.items.forEach(x=>h+='<div style="font-size:13px;margin-top:4px;cursor:pointer" onclick="wkGo(\''+x.type+'\','+x.id+')"><span class="tag"'+(x.late||x.clash?' style="color:var(--rose)"':'')+'>'+e2(WK_LABEL[x.type]||x.type)+'</span> '+e2(x.title)+
-      ([x.apt,x.building].filter(Boolean).length?' <span class="dim">· '+e2([x.apt,x.building].filter(Boolean).join(', '))+'</span>':'')+
-      (x.assigned_to?' <span class="dim">· '+e2(x.assigned_to)+'</span>':'')+(x.late?' <b style="color:var(--rose)">late, was due '+e2(x.date)+'</b>':'')+(x.clash?' <b style="color:var(--rose)">during an event</b>':'')+'</div>');
-    if(d.items.length&&d.windows.length) h+='<div class="dim" style="font-size:12px;margin-top:4px">'+d.windows.map(w=>e2(w.text)).join(' · ')+'</div>';
+    if(!d.items.length&&!d.events.length){ h+='<div class="wkd none" id="wkd'+i+'"><b>'+e2(wkDay(d.date))+(d.today?' · today':'')+'</b><span>nothing planned</span></div>'; return; }
+    h+='<div class="wkd'+(d.today?' on':'')+'" id="wkd'+i+'"><div class="wkt"><b>'+e2(wkDay(d.date))+(d.today?' · today':'')+'</b><span>'+d.items.length+' planned</span>'+(late?LK.status('late',late+' late'):'')+(clash?LK.status('late',clash+' during an event'):'')+'</div>';
+    d.events.forEach(ev=>h+='<div class="wke">'+LK.icon('people')+'<div><b data-noi18n>'+e2(ev.title)+'</b><span>'+e2([ev.kind||'Event',ev.start_time,ev.buildings].filter(Boolean).join(' · '))+(ev.no_work?' · <strong>no work</strong>':'')+'</span></div></div>');
+    d.items.forEach(x=>h+='<button class="wki'+(x.late||x.clash?' bad':'')+'" onclick="wkGo(\''+x.type+'\','+x.id+')">'+LK.icon({pm:'calendar',wo:'wrench',vendor:'truck',kitchen:'kitchen',lifesafety:'shield'}[x.type]||'calendar')+'<div><b>'+e2(x.title)+'</b><span>'+e2([WK_LABEL[x.type]||x.type,x.apt,x.building,x.assigned_to].filter(Boolean).join(' · '))+'</span>'+
+      (x.late?'<strong>late, was due '+e2(day(x.date))+'</strong>':'')+(x.clash?'<strong>during an event</strong>':'')+'</div></button>');
+    if(d.items.length&&d.windows.length) h+='<details class="wkw"><summary>Hours to work around</summary><div>'+d.windows.map(w=>'<span>'+e2(w.text)+'</span>').join('<br>')+'</div></details>';
     h+='</div>';
   });
-  return h;
+  if(isMgr()) h+='<button class="btn-2 full" style="margin-top:14px" onclick="wkFeed()">Add to my calendar</button>';
+  return h+'<div id="wkFeedBox" style="margin-top:12px"></div>';
 }
+(function(){ const s=document.createElement('style'); s.textContent=
+  '.wkh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 12px}.wkh .eyebrow{white-space:nowrap}.wkn{display:flex;gap:6px}.wkn button{min-height:42px;padding:0 13px;font-size:14px;white-space:nowrap}.wkn .ic{width:18px;height:18px}'+
+  '.wks{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:16px 0 8px}.wks button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:9px 2px 8px;min-height:118px;border-radius:12px;background:var(--deep);color:var(--text);border:1px solid transparent}.wks small{font-size:12.5px;font-weight:600;color:var(--dim)}.wks b{font-size:19px;line-height:1.25}.wks i{width:16px;margin-top:auto;border-radius:4px 4px 2px 2px;background:var(--ice-dim)}.wks i.bad{background:var(--late-line)}.wks span{font-size:13px;font-weight:600;min-height:18px;margin-top:3px;color:var(--mid)}.wks em{position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--brass)}'+
+  '.wks .on{background:var(--ice);color:#fff}.wks .on small,.wks .on span{color:#D5E0EF}.wks .on i:not(.bad){background:#8FB4E6}.wks .gone:not(.on){opacity:.62}'+
+  '.wkd{border-top:1px solid #E6EAF0;padding:15px 0 13px}.wkd.none{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--dim);padding:13px 0}.wkd.none b{font-weight:600}.wkt{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:5px}.wkt>b{font-size:15.5px}.wkt>span:not(.st){font-size:13.5px;color:var(--dim);margin-right:auto}.wkd.on .wkt>b{color:#2460A8}'+
+  '.wki,.wke{display:flex;gap:12px;align-items:flex-start;width:100%;padding:9px 0;text-align:left;background:none;border-radius:0;color:var(--text);font-weight:500}.wki .ic,.wke .ic{flex:none;width:20px;height:20px;margin-top:1px;color:var(--ice-dim)}.wki b,.wke b{display:block;font-size:15px;font-weight:600;line-height:1.35}.wki span,.wke span{display:block;font-size:13.5px;line-height:1.4;color:var(--dim)}.wki strong{display:block;font-size:13.5px;color:var(--late)}.wki.bad .ic{color:var(--late)}.wki:hover b{color:#2460A8}'+
+  '.wke{background:var(--brass-bg);border-radius:11px;padding:10px 12px;margin:6px 0}.wke .ic{color:var(--brass-ink)}.wke span{color:#67500F}.wke strong{color:var(--late)}'+
+  '.wkw{margin-top:5px;font-size:13.5px;color:var(--dim);line-height:1.5}.wkw summary{cursor:pointer}'; document.head.appendChild(s); })();
 async function wkLoad(){
   const p=$('wkPanel'); if(!p) return;
   try{ WK=await api('/plan-week'+(WK_START?'?start='+WK_START:'')); WK_START=WK.start; }catch(e){ p.innerHTML='<div class="eyebrow">Week of planned work</div><div class="dim">'+e2(e.message)+'</div>'; return; }
@@ -504,10 +514,10 @@ window.sgRun=async function(id){
   let d; try{ d=await api('/plant/bas/suggest',{method:'POST',body:{eid:id}}); }
   catch(e){ b.innerHTML='<div class="dim">'+e2(e.message)+'</div>'; return; }
   if(!d.suggestions.length){ b.innerHTML='<div class="dim">'+e2(d.note||'No good matches for the blank readings. They may not exist on this controller.')+'</div>'; return; }
-  b.innerHTML='<div class="eyebrow" style="margin-top:6px">Suggested points</div><div class="dim" style="font-size:12px;margin-bottom:6px">Check each against the live value before you use it. Nothing is saved until you tap Use.</div>'+
+  b.innerHTML='<div class="eyebrow" style="margin-top:6px">Suggested points</div><div class="dim" style="font-size:13px;margin-bottom:6px">Check each against the live value before you use it. Nothing is saved until you tap Use.</div>'+
     d.suggestions.map((s,i)=>'<div id="sg'+i+'" style="padding:6px 0;border-bottom:1px solid var(--edge);font-size:13px"><b>'+e2(s.label)+'</b> → '+e2(s.obj)+' '+e2(s.name)+
       ' <span class="dim">('+(s.value!=null?e2(s.value)+(s.units&&s.units!=='°F'&&s.units!=='%'?'':' '+e2(s.units||'')):e2(s.text||'no value'))+')</span>'+
-      '<span class="tag" style="margin-left:6px">'+e2(s.confidence)+'</span><div class="dim" style="font-size:12px">'+e2(s.why)+'</div>'+
+      '<span class="tag" style="margin-left:6px">'+e2(s.confidence)+'</span><div class="dim" style="font-size:13px">'+e2(s.why)+'</div>'+
       '<button class="btn-2" style="margin-top:4px" onclick="sgUse(\''+e2(id)+'\',\''+e2(s.role)+'\','+s.dev+',\''+e2(s.obj)+'\','+i+')">Use</button></div>').join('');
 };
 window.sgUse=async function(id,role,dev,obj,i){
