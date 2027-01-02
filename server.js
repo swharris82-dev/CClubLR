@@ -179,6 +179,7 @@ require('./assets').mount(app, auth);
 langs.mount(app, auth);
 require('./privacy').mount(app, auth);
 require('./native').mount(app, auth);
+require('./simple').mount(app, auth); // simple view, alarm bar, background work
 
 // Air handling units from the club's AHU sheet. Adds any that are missing,
 // never overwrites ones already edited in the app.
