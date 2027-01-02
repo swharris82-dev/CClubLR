@@ -228,7 +228,7 @@ function blrDemoRows(id){
   const src=typeof PLHIST!=='undefined'?PLHIST:[];
   return src.map(r=>{const t=r.t,hh=(t%1440)/60,o={t};
     if(id==='heat'){o.hws=r.hws;o.hwr=r.hwr;o.hws_sp=160-Math.max(0,Math.min(25,15*1.2))}
-    else if(id==='heatfire'){const f=Math.max(0,Math.min(100,(160-r.hws)*9+35));o.b1_fire=f>5?f:0;o.b2_fire=f>70?f-30:0}
+    else if(id==='heatfire'){const f=Math.max(0,Math.min(100,(160-r.hws)*9+35));o.b1_fire=r.b1!=null?r.b1:f>5?f:0;o.b2_fire=r.b2!=null?r.b2:f>70?f-30:0}
     else if(id==='rpk'){o.sys_supply=126+Math.sin(hh)*2;o.bldg_return=112+Math.sin(hh*.7+1)*3;o.sys_sp=127;o.blr_hws=138+Math.sin(hh*1.3)*4}
     else if(id==='rpkfire'){o.fire=Math.max(0,42+Math.sin(hh*1.3)*30)}
     else{const tank=125+5*Math.sin(t/53)+2*Math.sin(t/11);

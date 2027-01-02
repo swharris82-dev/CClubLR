@@ -266,7 +266,7 @@ function plStep(warm){
   s.hwr=s.bLock?Math.max(58,s.hwr+(s.hws-4-s.hwr)*.1):s.hws-(6+s.b1*.08+s.b2*.06)+plR(.2);
   if(sc!=='phx'){s.phxIn=s.lchw+1.5;s.phxOut=s.lchw}
   else{s.phxIn=57.5;s.phxOut=52.7}
-  PLHIST.push({t:s.t,lchwt:s.lchw,chwr:s.chwr,chws:s.chws,ecwt:s.ecwt,lcwt:s.lcwt,oa_wb:s.oaWb,tower_sig_hz:s.sig*.6,tower_hz:s.hz,fla_pct:s.fla,walkin_temp:s.walk,box_frz:s.frz,box_reach:s.reach,box_bar:s.bar,hws:s.hws,hwr:s.hwr,chw_gpm:s.flow});
+  PLHIST.push({t:s.t,lchwt:s.lchw,chwr:s.chwr,chws:s.chws,ecwt:s.ecwt,lcwt:s.lcwt,oa_wb:s.oaWb,tower_sig_hz:s.sig*.6,tower_hz:s.hz,fla_pct:s.fla,walkin_temp:s.walk,box_frz:s.frz,box_reach:s.reach,box_bar:s.bar,hws:s.hws,hwr:s.hwr,chw_gpm:s.flow,b1:s.b1,b2:s.b2});
   if(PLHIST.length>1440)PLHIST.shift();
   if(typeof ahuSimStep==='function')ahuSimStep(s);
   if(typeof eqSimStep==='function')eqSimStep(s);
