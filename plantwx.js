@@ -113,7 +113,7 @@ function hits(x) {
     const when = `${fz.low}°F low, below freezing from ${fmtTime(fz.first)}`;
     if (x.hw_pump === 0) out.push({ id: 'frz.hw', level: 'warn', eq: 'Heating hot water', persist: 10,
       title: 'Freeze coming and the hot water pump is off', detail: `Forecast: ${when}. Start the hot water pump so coils and fan coils on the loop keep water moving.` });
-    if (x.boiler1_on === 0 && x.boiler2_on === 0) out.push({ id: 'frz.boil', level: 'warn', eq: 'Boilers B-1 / B-2', persist: 10,
+    if (x.boiler1_on === 0 && x.boiler2_on === 0) out.push({ id: 'frz.boil', level: 'warn', eq: 'Boilers 3 and 4', persist: 10,
       title: 'Freeze coming and both boilers are off', detail: `Forecast: ${when}. Enable at least one boiler and check it fires before tonight.` });
   }
   if (x.oa_db != null && x.oa_db <= FREEZE_OA() && x.hw_pump === 0) out.push({ id: 'frz.oa', level: 'critical', eq: 'Heating hot water', persist: 10,

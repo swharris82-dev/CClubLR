@@ -1,6 +1,6 @@
 /* Plant > Heating boilers and Plant > Domestic hot water.
    Live values come from the BAS scanner through three pieces of equipment in
-   bas.js: blr.heat (heating plant B-1/B-2 on the VLX 120), dhw (domestic
+   bas.js: blr.heat (heating Boilers 3 and 4 on the VLX 120), dhw (domestic
    hot water Boilers 1 and 2 and the tank) and blr.commons (Commons Raypak,
    201110/202001). Points are matched by name; "Fix BAS points" opens the
    equipment sheet where a manager picks the right point for each role.
@@ -22,7 +22,7 @@ let BLRSIM=null;
   '.blrmiss{font-size:12.5px;color:var(--dim);margin-top:6px}'+
   'g.blrstale{opacity:.55}.blrstale svg{filter:grayscale(.7);opacity:.6}.blrstale *{animation-play-state:paused!important}'+
   '.blrold{background:#FFF6E5;border:1px solid #F0D29A;color:#7a5410;border-radius:10px;padding:8px 12px;font-size:13px;margin-bottom:10px}'+
-  '.blrch{margin-top:12px}.blrch h4{margin:0 0 2px;font-size:14.5px}.blrch .plchart{height:190px}.blrsrc{font-size:12px;color:var(--dim);margin-top:2px}'+
+  '.blrch{margin-top:12px}.blrch h4{margin:0 0 2px;font-size:14.5px}.blrch .plchart{height:220px}.blrsrc{font-size:12px;color:var(--dim);margin-top:2px}'+
   '.blr-steam{animation:blrsteam 2.6s ease-out infinite;opacity:0}@keyframes blrsteam{0%{opacity:0;transform:translateY(0)}20%{opacity:.55}100%{opacity:0;transform:translateY(-34px)}}'+
   '.blr-spin{transform-box:fill-box;transform-origin:50% 50%;animation:blrspin 1s linear infinite}.blr-spin.stop{animation:none}@keyframes blrspin{to{transform:rotate(360deg)}}'+
   '.blr-flow{stroke-dasharray:10 12;animation:blrflow 1.1s linear infinite}.blr-flow.stop{animation:none;opacity:.25}@keyframes blrflow{to{stroke-dashoffset:-22}}'+
@@ -122,7 +122,7 @@ function blrHeatSvg(x){
   const tc=t=>t==null?'#5d6b7d':t>150?'#e2603a':t>130?'#e0a83b':'#3d8fd6';
   return '<svg viewBox="0 0 640 260" role="img" aria-label="Heating boiler drawing">'+
     '<text x="20" y="28" font-size="13" font-weight="800" fill="#b8c7da" letter-spacing=".5">HEATING HOT WATER · CENTRAL PLANT</text>'+
-    blrBoilerSvg(70,120,'B-1',s1[0],blrN(x.b1_fire))+blrBoilerSvg(190,120,'B-2',s2[0],blrN(x.b2_fire))+
+    blrBoilerSvg(70,120,'BLR 3',s1[0],blrN(x.b1_fire))+blrBoilerSvg(190,120,'BLR 4',s2[0],blrN(x.b2_fire))+
     '<path d="M104 120 V90 H224 V120 M164 90 V70 H600" fill="none" stroke="#44536a" stroke-width="8"/>'+
     '<path class="blr-flow'+(pump&&r1?'':' stop')+'" d="M104 120 V90 H164" fill="none" stroke="'+tc(hws)+'" stroke-width="4"/>'+
     '<path class="blr-flow'+(pump&&r2?'':' stop')+'" d="M224 120 V90 H164" fill="none" stroke="'+tc(hws)+'" stroke-width="4"/>'+
@@ -185,7 +185,7 @@ function blrInner(view){
   }
   const H=blrVals('blr.heat'),x=H.v;
   return blrOldNote(H)+(d3?'':blrFig(blrHeatSvg(x),H))+
-    '<div class="blrcards">'+blrCard('Boiler B-1',x,1)+blrCard('Boiler B-2',x,2)+
+    '<div class="blrcards">'+blrCard('Boiler 3',x,1)+blrCard('Boiler 4',x,2)+
     '<div class="blrc '+(x.hws==null?'':'idle')+'"><h4>Heating loop</h4><div class="st">'+(x.hws==null?'NO DATA':blrT(blrN(x.hws))+' SUPPLY')+'</div><div class="rows">'+
       [['Supply',blrT(blrN(x.hws))],['Return',blrT(blrN(x.hwr))],['Setpoint',blrT(blrN(x.hws_sp))],['HW pump',blrOn(x.hw_pump)],['Outside air',blrT(blrN(x.oat))]].map(([l,v])=>'<div><span>'+l+'</span><b>'+v+'</b></div>').join('')+'</div></div></div>'+
     '<div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div class="eyebrow" style="margin:0">Central plant heating · '+(H.found?esc(blrAgo(H.ts))||'from the BAS':'waiting for the BAS scan')+'</div>'+blrFixBtn('blr.heat')+'</div>'+blrMissing('blr.heat',x,roles('hwplant'))+'</div>';
@@ -210,25 +210,25 @@ function blrRpkInner(){
    p: server key prefix. alt: a second key to use when the first has no
    readings (status on/off as 0 or 100 when there is no firing-rate point). */
 const BLR_CH={
-  heat:{n:'Heating loop, central plant',p:'blr.heat.',S:[['hws','Supply','#d2452b'],['hwr','Return','#e9a23b'],['hws_sp','Setpoint','#9aa3ad']],alt:[['hws','hws'],['hwr','hwr']]},
-  heatfire:{n:'Boilers B-1 and B-2 firing (%)',p:'blr.heat.',S:[['b1_fire','B-1','#e2603a'],['b2_fire','B-2','#3d8fd6']],alt:[['b1_fire','blr.heat.b1_status',100],['b2_fire','blr.heat.b2_status',100]]},
-  rpk:{n:'Commons Raypak',p:'blr.commons.',S:[['sys_supply','System supply','#e2603a'],['bldg_return','From building','#3d8fd6'],['sys_sp','Target','#9aa3ad'],['blr_hws','Boiler outlet','#a3372a']]},
-  rpkfire:{n:'Commons Raypak firing (%)',p:'blr.commons.',S:[['fire','Firing rate','#e2603a']]},
-  dhw:{n:'Domestic hot water tank',p:'dhw.',S:[['tank','Tank','#e2603a'],['tank_sp','Setpoint','#9aa3ad']]},
-  dhwfire:{n:'Boilers 1 and 2 firing (%)',p:'dhw.',S:[['b1_fire','Boiler 1','#e2603a'],['b2_fire','Boiler 2','#3d8fd6']],alt:[['b1_fire','dhw.b1_status',100],['b2_fire','dhw.b2_status',100]]}
+  heat:{n:'Heating loop, central plant',p:'blr.heat.',S:[['hws','Supply',{c:2}],['hwr','Return',{c:5}],['hws_sp','Setpoint',{target:1}]],alt:[['hws','hws'],['hwr','hwr']]},
+  heatfire:{n:'Boilers 3 and 4 firing',p:'blr.heat.',S:[['b1_fire','Boiler 3',{c:2,u:'%'}],['b2_fire','Boiler 4',{c:4,u:'%'}]],alt:[['b1_fire','blr.heat.b1_status',100],['b2_fire','blr.heat.b2_status',100]]},
+  rpk:{n:'Commons Raypak',p:'blr.commons.',S:[['sys_supply','Supply to the building',{c:2}],['bldg_return','Return',{c:5}],['blr_hws','Boiler outlet',{c:4}],['sys_sp','Target',{target:1}]]},
+  rpkfire:{n:'Commons Raypak firing',p:'blr.commons.',S:[['fire','Firing rate',{c:2,u:'%'}]]},
+  dhw:{n:'Domestic hot water tank',p:'dhw.',S:[['tank','Tank',{c:2}],['tank_sp','Setpoint',{target:1}]]},
+  dhwfire:{n:'Boilers 1 and 2 firing',p:'dhw.',S:[['b1_fire','Boiler 1',{c:2,u:'%'}],['b2_fire','Boiler 2',{c:4,u:'%'}]],alt:[['b1_fire','dhw.b1_status',100],['b2_fire','dhw.b2_status',100]]}
 };
 let BLRCH_T=0, BLRTL=null;
 function blrTrendsHtml(view){
   const ids=view==='dhw'?['dhw','dhwfire']:['heat','heatfire','rpk','rpkfire'];
   return '<div class="panel" style="margin-top:12px"><div class="plbar" style="justify-content:space-between;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div class="eyebrow" style="margin:0">Trends</div>'+plRangeHtml('blrCharts')+'</div>'+
-    ids.map(id=>'<div class="blrch"><h4>'+esc(BLR_CH[id].n)+'</h4><div class="pllegend" id="blrLeg-'+id+'"></div><div class="plstats" id="blrSt-'+id+'"></div><div class="plchart"><svg id="blrCh-'+id+'"></svg></div><div class="blrsrc" id="blrSrc-'+id+'"></div></div>').join('')+'</div>';
+    ids.map(id=>'<div class="blrch"><h4>'+esc(BLR_CH[id].n)+'</h4><div id="blrLeg-'+id+'"></div><div class="plchart"><svg id="blrCh-'+id+'"></svg></div><div class="blrsrc" id="blrSrc-'+id+'"></div></div>').join('')+'</div>';
 }
 /* Demo history: built from the plant simulation's minutes so the ranges work. */
 function blrDemoRows(id){
   const src=typeof PLHIST!=='undefined'?PLHIST:[];
   return src.map(r=>{const t=r.t,hh=(t%1440)/60,o={t};
     if(id==='heat'){o.hws=r.hws;o.hwr=r.hwr;o.hws_sp=160-Math.max(0,Math.min(25,15*1.2))}
-    else if(id==='heatfire'){const f=Math.max(0,Math.min(100,(160-r.hws)*9+35));o.b1_fire=f>5?f:0;o.b2_fire=f>70?f-30:0}
+    else if(id==='heatfire'){const f=Math.max(0,Math.min(100,(160-r.hws)*9+35));o.b1_fire=r.b1!=null?r.b1:f>5?f:0;o.b2_fire=r.b2!=null?r.b2:f>70?f-30:0}
     else if(id==='rpk'){o.sys_supply=126+Math.sin(hh)*2;o.bldg_return=112+Math.sin(hh*.7+1)*3;o.sys_sp=127;o.blr_hws=138+Math.sin(hh*1.3)*4}
     else if(id==='rpkfire'){o.fire=Math.max(0,42+Math.sin(hh*1.3)*30)}
     else{const tank=125+5*Math.sin(t/53)+2*Math.sin(t/11);
@@ -262,23 +262,8 @@ async function blrDrawChart(id,logs){
   if(!$('blrCh-'+id))return;
   const series=TD.series;
   c.S.forEach(([k])=>{if(!(series[k]||[]).length&&(series[k+'~']||[]).length)series[k]=series[k+'~']});
-  $('blrLeg-'+id).innerHTML=c.S.map(([,n,col])=>'<span><i style="background:'+col+'"></i>'+esc(n)+'</span>').join('')+(TD.prev.length>1?'<span class="prev"><i></i>'+esc(c.S[0][1])+', '+esc(TD.prevName.toLowerCase())+'</span>':'');
-  $('blrSt-'+id).innerHTML=plStatsHtml(c.S,series);
   $('blrSrc-'+id).textContent=blrSrcText(c,logs||[]);
-  const W=svg.clientWidth||600,H=svg.clientHeight||190,all=c.S.flatMap(([k])=>series[k]||[]);
-  if(all.length<2){svg.innerHTML='<text x="20" y="40" fill="var(--dim)" font-size="14">No readings in this window yet.</text>';return}
-  const xs=all.map(p=>p[0]),x0=Math.min(...xs),x1=Math.max(...xs),pv=TD.prev.filter(p=>p[0]>=x0&&p[0]<=x1);
-  let lo=Math.min(...all.map(p=>p[1]),...pv.map(p=>p[1])),hi=Math.max(...all.map(p=>p[1]),...pv.map(p=>p[1]));const pad=(hi-lo)*.1||2;lo-=pad;hi+=pad;
-  const L=34,R=8,T=8,B=24,X=v=>L+(W-L-R)*(v-x0)/((x1-x0)||1),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
-  let o='';for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;o+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--edge)"/><text x="'+(L-5)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="11" fill="var(--dim)">'+v.toFixed(0)+'</text>'}
-  for(let i=0;i<=3;i++){const v=x0+(x1-x0)*i/3;o+='<text x="'+X(v)+'" y="'+(H-6)+'" text-anchor="'+(i===0?'start':i===3?'end':'middle')+'" font-size="11" fill="var(--dim)">'+esc(plTLab(PLMODE==='demo'?Math.round(v):v))+'</text>'}
-  o+=plPrevLine(TD.prev,X,Y,x0,x1);
-  // a gap longer than an hour (BAS not reporting) breaks the line instead of joining across it
-  const gap=PLMODE==='demo'?90:3600e3;
-  c.S.forEach(([k,,col])=>{const s=series[k]||[];if(s.length<2)return;let seg=[],segs=[];
-    s.forEach((p,i)=>{if(i&&p[0]-s[i-1][0]>gap){segs.push(seg);seg=[]}seg.push(p)});segs.push(seg);
-    segs.forEach(g=>{if(g.length>1)o+='<polyline fill="none" stroke="'+col+'" stroke-width="2.2" points="'+g.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')+'"/>';else o+='<circle r="2" fill="'+col+'" cx="'+X(g[0][0]).toFixed(1)+'" cy="'+Y(g[0][1]).toFixed(1)+'"/>'})});
-  svg.innerHTML=o;
+  TR.draw($('blrCh-'+id),{title:c.n,legend:$('blrLeg-'+id),lines:trLines(c.S,series),prev:trPrev(TD),pct:/fire$/.test(id)});
 }
 let BLRKEY='';
 function blrRefresh(){

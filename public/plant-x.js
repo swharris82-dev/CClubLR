@@ -70,8 +70,8 @@ const PLX={
     tiles:V=>[['Box temperature',plF(V.walk),'°F'],['Limit','41','°F'],['Condenser water pump',V.cwp?'ON':'OFF','']],
     st:V=>V.walk>41?['bad','ABOVE 41°F']:['run','HOLDING'],
     checks:['Water-cooled: needs the condenser water pump running even with the chiller off.','High pressure control reset after a trip.','Door gasket and strip curtain.'],keys:['walkin_temp']},
-  boil:{n:'Boilers B-1 and B-2',box:[626,606,236,150],trend:'hw',
-    tiles:V=>[['B-1 firing',V.b1==null?'?':Math.round(V.b1),'%'],['B-2 firing',V.b2==null?'?':Math.round(V.b2),'%'],['HW supply',plF(V.hws,0),'°F'],['HW return',plF(V.hwr,0),'°F'],['HW flow',V.hwFlow==null?'?':Math.round(V.hwFlow),'gpm']],
+  boil:{n:'Boilers 3 and 4',box:[626,606,236,150],trend:'hw',
+    tiles:V=>[['Boiler 3 firing',V.b1==null?'?':Math.round(V.b1),'%'],['Boiler 4 firing',V.b2==null?'?':Math.round(V.b2),'%'],['HW supply',plF(V.hws,0),'°F'],['HW return',plF(V.hwr,0),'°F'],['HW flow',V.hwFlow==null?'?':Math.round(V.hwFlow),'gpm']],
     st:V=>V.bLock?['bad','NO-FLOW LOCKOUT']:(V.b1||0)>2||(V.b2||0)>2?['run','FIRING']:['','IDLE'],
     checks:['Lockout or error 59: confirm the hot water pump shaft is turning, not just the motor.','Flame sensor, igniter, and condensate trap at the annual service.','Outdoor reset: supply setpoint should fall as it warms up outside.'],keys:['hws','hwr']},
   hwp:{n:'Hot water pump',box:[922,610,80,140],trend:'hw',
@@ -93,7 +93,7 @@ function plxOpen(k){
   PLX_SEL=k;
   sheet(c.n,'Central plant'+(PLMODE==='demo'?' · demo':''),'<div class="plinsp"><div class="hero"><span class="st" id="plxSt">--</span><span class="dim" style="font-size:13px" id="plxWhen"></span></div>'+
     '<div id="plxAlm"></div><div class="pltiles" id="plxTiles"></div>'+
-    '<div class="panel" style="margin-top:12px"><div style="margin-bottom:6px">'+plRangeHtml('plxRe')+'</div><div class="pllegend" id="plxLeg"></div><div class="plchart" style="height:170px" id="plxBox"><svg id="plxChart"></svg></div></div>'+
+    '<div class="panel" style="margin-top:12px"><div style="margin-bottom:6px">'+plRangeHtml('plxRe')+'</div><div id="plxLeg"></div><div class="plchart" style="height:170px" id="plxBox"><svg id="plxChart"></svg></div></div>'+
     '<div class="panel"><div class="eyebrow">What to look at</div><ul style="margin:4px 0 0;padding-left:20px;font-size:14px">'+c.checks.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>'+
     '<div class="acts"><button class="btn" onclick="closeSheet();plxExitWall();PLVIEW=\'trends\';PLTREND=\''+c.trend+'\';plBuilt=\'\';drawPlant()">Full trend</button>'+
     (c.faults?'<button class="btn-2" onclick="closeSheet();plxExitWall();PLVIEW=\'faults\';plBuilt=\'\';drawPlant()">York faults</button>':'')+
@@ -110,25 +110,14 @@ function plxRefresh(){
   $('plxAlm').innerHTML=A.map(a=>'<div class="plalm '+(a.level==='critical'?'':'pl-warn')+'"><h4>'+esc(a.title)+'</h4><p>'+esc(a.detail)+'</p></div>').join('');
   plxChart(c);
 }
-const PLX_COL={lchwt:'#3d8fd6',chwr:'#e0663a',chws:'#8DB8E0',ecwt:'#2f8c94',lcwt:'#e0663a',tower_hz:'#B8322A',fla_pct:'#17325C',chw_gpm:'#3d8fd6',oa_wb:'#9aa3ad',walkin_temp:'#3d8fd6',hws:'#d2452b',hwr:'#e9a23b'};
-const PLX_LAB={lchwt:'Leaving CHW',chwr:'Return CHW',chws:'CHW supply',ecwt:'Cond to chiller',lcwt:'Cond from chiller',tower_hz:'Tower Hz',fla_pct:'% FLA',chw_gpm:'CHW gpm',oa_wb:'Wet bulb',walkin_temp:'Walk-in',hws:'HW supply',hwr:'HW return'};
+const PLX_LAB={lchwt:['Leaving chilled water',{c:1}],chwr:['Chilled water return',{c:2}],chws:['Chilled water supply',{c:3}],ecwt:['Tower water to the chiller',{c:3}],lcwt:['Tower water back',{c:2}],tower_hz:['Tower fan',{c:1,u:'Hz'}],fla_pct:['Motor load',{c:4,u:'%'}],chw_gpm:['Chilled water flow',{c:1,u:'gpm'}],oa_wb:['Outside wet bulb',{c:4}],walkin_temp:['Walk-in',{c:1}],hws:['Hot water supply',{c:2}],hwr:['Hot water return',{c:5}]};
 let PLX_LIVE={};
 async function plxChart(c){
-  const svg=$('plxChart');if(!svg)return;
+  if(!$('plxChart'))return;
   const TD=await plTrendData(c.keys.map(k=>[k,k]),PLHIST);if(!$('plxChart'))return;
-  const ser=TD.series;
-  $('plxLeg').innerHTML=c.keys.map(k=>'<span><i style="background:'+PLX_COL[k]+'"></i>'+PLX_LAB[k]+'</span>').join('')+(TD.prev.length>1?'<span class="prev"><i></i>'+PLX_LAB[c.keys[0]]+', '+TD.prevName.toLowerCase()+'</span>':'');
-  // keys with different units get their own scale so each line uses the height
-  const W=svg.clientWidth||500,H=svg.clientHeight||170,P=8;let o='',any=0;
-  const grp=k=>/hz|fla|gpm/.test(k)?k:'temp',rng={};
-  c.keys.forEach(k=>{const s=ser[k];if(!s||!s.length)return;const g=grp(k),v=s.map(p=>p[1]);rng[g]=rng[g]||[1e9,-1e9];rng[g][0]=Math.min(rng[g][0],...v);rng[g][1]=Math.max(rng[g][1],...v)});
-  c.keys.forEach(k=>{const s=ser[k];if(!s||s.length<2)return;any=1;
-    const xs=s.map(p=>p[0]),x0=Math.min(...xs),x1=Math.max(...xs);let[lo,hi]=rng[grp(k)];const mr=Math.max(1,Math.abs(hi)*.05);if(hi-lo<mr){const m=(hi+lo)/2;lo=m-mr/2;hi=m+mr/2}
-    const X=v=>P+(W-2*P)*(v-x0)/((x1-x0)||1),Y=v=>P+(H-2*P)*(1-(v-lo)/(hi-lo));
-    if(k===c.keys[0])o+=plPrevLine(TD.prev,X,v=>Y(Math.max(lo-(hi-lo)*.05,Math.min(hi+(hi-lo)*.05,v))),x0,x1);
-    o+='<polyline fill="none" stroke="'+PLX_COL[k]+'" stroke-width="2.2" stroke-linejoin="round" points="'+s.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')+'"/>';
-    const e=s[s.length-1];o+='<circle class="now" cx="'+X(e[0]).toFixed(1)+'" cy="'+Y(e[1]).toFixed(1)+'" r="4" fill="'+PLX_COL[k]+'" stroke="#fff" stroke-width="1.5"/>';});
-  svg.innerHTML=any?o:'<text x="12" y="30" fill="var(--dim)" font-size="13">No readings yet.</text>';
+  const S=c.keys.map(k=>[k,PLX_LAB[k][0],PLX_LAB[k][1]]),n=new Set(S.map(q=>q[2].u||'t')).size;
+  $('plxBox').style.height=(n>1?120+110*n:200)+'px';
+  TR.draw($('plxChart'),{title:c.n,legend:$('plxLeg'),lines:trLines(S,TD.series),prev:trPrev(TD)});
 }
 
 /* ---------- status strip ---------- */

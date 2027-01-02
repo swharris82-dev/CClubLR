@@ -5,7 +5,6 @@
    value calculated from its air handler's hot and cold deck and its damper,
    marked "calc" and drawn dashed. Tap a row for the unit's full sheet. */
 let DATGRP='', DATHIDE={}, DATDRAWN=0, DATSER=null, DATBUSY=false;
-const DAT_COL=['#3d8fd6','#e2603a','#1F7A56','#9A5BD6','#e0a23a','#17325C','#d2452b','#2aa3a3','#8a6d3b','#c2185b','#5d7aa3','#7cb342','#6d4c41'];
 function datUnits(){ return (typeof eqVals==='function'?eqVals():[]).filter(e=>e.kind==='fcu'||e.kind==='zone'); }
 function datVal(e){ const x=e.v||{}; if(x.sat!=null&&x.sat>-40&&x.sat<200) return {v:x.sat,src:'sensor'}; if(x.sat!=null) return {v:x.sat,src:'bad'}; if(x.sat_calc!=null) return {v:x.sat_calc,src:'calc'}; return {v:null,src:null}; }
 function datGroups(){
@@ -20,7 +19,7 @@ function datViewHtml(){
   return '<div class="ahsum" id="datSum"></div>'+
     '<div class="panel"><div class="plbar" style="justify-content:space-between;margin-bottom:4px">'+plRangeHtml('datChart')+
       '<select id="datGrp" aria-label="Which units" onchange="DATGRP=this.value;DATHIDE={};datChart()">'+G.map(g=>'<option value="'+g.id+'"'+(g.id===DATGRP?' selected':'')+'>'+esc(g.name)+'</option>').join('')+'</select></div>'+
-      '<div class="pllegend" id="datLeg"></div><div class="plchart" style="height:240px"><svg id="datChart"></svg></div>'+
+      '<div id="datLeg"></div><div class="plchart" style="height:320px"><svg id="datChart"></svg></div>'+
       '<div class="dim" style="font-size:12px;margin-top:4px">Tap a name above the chart to hide or show its line. Dashed lines are calculated, not measured.</div></div>'+
     '<div id="datList"></div><div class="dim" style="font-size:12.5px;margin:8px 2px 0" id="datNote"></div>';
 }
@@ -63,18 +62,8 @@ async function datChart(){
 }
 function datDraw(){
   const svg=$('datChart'); if(!svg||!DATSER) return;
-  const {g,s}=DATSER, col=i=>DAT_COL[i%DAT_COL.length];
-  $('datLeg').innerHTML=g.units.map((e,i)=>{ const r=s[e.id]||{pts:[]}, has=r.pts.length>1;
-    return '<span style="cursor:pointer;'+(DATHIDE[e.id]||!has?'opacity:.4;':'')+'" onclick="datToggle(\''+e.id+'\')" title="'+esc(e.name)+'"><i style="background:'+(r.calc?'repeating-linear-gradient(90deg,'+col(i)+' 0 4px,transparent 4px 7px)':col(i))+'"></i>'+esc(e.tag)+(has?'':' (none)')+'</span>'; }).join('');
-  const shown=g.units.map((e,i)=>({e,i,r:s[e.id]||{pts:[]}})).filter(u=>!DATHIDE[u.e.id]&&u.r.pts.length>1);
-  const all=shown.flatMap(u=>u.r.pts);
-  const W=svg.clientWidth||600,H=svg.clientHeight||240;
-  if(all.length<2){ svg.innerHTML='<text x="20" y="40" fill="var(--dim)" font-size="14">No discharge air readings in this window yet.</text>'; return; }
-  const xs=all.map(p=>p[0]),x0=Math.min(...xs),x1=Math.max(...xs);
-  let lo=Math.min(...all.map(p=>p[1])),hi=Math.max(...all.map(p=>p[1])); const pad=(hi-lo)*.1||2; lo-=pad; hi+=pad;
-  const L=34,R=8,T=8,B=24,X=v=>L+(W-L-R)*(v-x0)/((x1-x0)||1),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
-  let o=''; for(let i=0;i<=4;i++){ const v=lo+(hi-lo)*i/4; o+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--edge)"/><text x="'+(L-5)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="11" fill="var(--dim)">'+v.toFixed(0)+'</text>'; }
-  for(let i=0;i<=3;i++){ const v=x0+(x1-x0)*i/3; o+='<text x="'+X(v)+'" y="'+(H-6)+'" text-anchor="'+(i===0?'start':i===3?'end':'middle')+'" font-size="11" fill="var(--dim)">'+esc(plTLab(PLMODE==='demo'?Math.round(v):v))+'</text>'; }
-  shown.forEach(u=>{ o+='<polyline fill="none" stroke="'+col(u.i)+'" stroke-width="2.2"'+(u.r.calc?' stroke-dasharray="6 4"':'')+' points="'+u.r.pts.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')+'"><title>'+esc(u.e.tag+' '+u.e.name)+'</title></polyline>'; });
-  svg.innerHTML=o;
+  const {g,s}=DATSER;
+  // past five units the same colors come round again, lighter
+  TR.draw(svg,{title:g.name||g.n||'Supply air',legend:$('datLeg'),empty:'No supply air readings in this window yet.',lines:g.units.map((e,i)=>{ const r=s[e.id]||{pts:[]};
+    return {k:e.id,n:e.tag+(r.calc?' (calculated)':''),title:e.name,pts:r.pts,c:i%5+1,dim:i>=5,calc:r.calc,hidden:!!DATHIDE[e.id],tap:'datToggle(\''+e.id+'\')'}; })});
 }

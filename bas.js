@@ -107,9 +107,15 @@ ROLES.other = ROLES.zone;
 // Boilers. Heating plant and domestic hot water live on the VLX (120); the
 // Commons Raypak on the HWS controller (201110) and the VERSA (202001).
 // Matched by point description; a manager can fix any role on the sheet.
-const BLR = n => [[`b${n}_cmd`, `Boiler ${n} request`, ''], [`b${n}_status`, `Boiler ${n} status`, ''], [`b${n}_fire`, `Boiler ${n} firing rate`, '%'], [`b${n}_alarm`, `Boiler ${n} alarm`, '']];
-ROLES.hwplant = [['hws', 'HW supply', '°F'], ['hwr', 'HW return', '°F'], ['hws_sp', 'HW supply setpoint', '°F'], ['hw_pump', 'HW pump', ''], ['oat', 'Outside air', '°F'], ...BLR(1), ...BLR(2)];
-ROLES.dhw = [['tank', 'Tank temp', '°F'], ['tank_sp', 'Tank setpoint', '°F'], ['lead', 'Lead boiler', ''], ['recirc', 'Recirc pump', ''], ...BLR(1), ...BLR(2)];
+// The building heat boilers are Boilers 3 and 4; Boilers 1 and 2 are the
+// domestic hot water boilers (Compass pages, 11/14). The saved keys stay b1
+// and b2 for the first and second unit of each pair; only the number shown and
+// the number looked for in the BAS names differ. Change HEAT_UNITS if that is
+// ever corrected.
+const HEAT_UNITS = [3, 4], DHW_UNITS = [1, 2];
+const BLR = (n, no = n) => [[`b${n}_cmd`, `Boiler ${no} request`, ''], [`b${n}_status`, `Boiler ${no} status`, ''], [`b${n}_fire`, `Boiler ${no} firing rate`, '%'], [`b${n}_alarm`, `Boiler ${no} alarm`, '']];
+ROLES.hwplant = [['hws', 'HW supply', '°F'], ['hwr', 'HW return', '°F'], ['hws_sp', 'HW supply setpoint', '°F'], ['hw_pump', 'HW pump', ''], ['oat', 'Outside air', '°F'], ...BLR(1, HEAT_UNITS[0]), ...BLR(2, HEAT_UNITS[1])];
+ROLES.dhw = [['tank', 'Tank temp', '°F'], ['tank_sp', 'Tank setpoint', '°F'], ['lead', 'Lead boiler', ''], ['recirc', 'Recirc pump', ''], ...BLR(1, DHW_UNITS[0]), ...BLR(2, DHW_UNITS[1])];
 ROLES.raypak = [['sys_supply', 'System supply', '°F'], ['sys_sp', 'Supply target', '°F'], ['bldg_supply', 'To building', '°F'], ['bldg_return', 'From building', '°F'],
   ['blr_hws', 'Boiler outlet', '°F'], ['blr_hwr', 'Boiler inlet', '°F'], ['flow', 'Boiler flow', 'gpm'], ['pump', 'Boiler pump', ''], ['fire', 'Firing rate', '%'], ['err', 'Error code', ''], ['cycles', 'Cycle count', '']];
 /* Deck words (12/14). Multizone AZ60 points name the decks many ways: Hot
@@ -221,13 +227,25 @@ const PAT = {
   cycles: { re: /cycles?\b|cycle count/i, types: ['AI', 'AV'], not: /history|runtime|hours|pump|per\b/i },
   err: { re: /(error|alarm|fault) code|active (error|fault)|boiler alarm|lockout|^error$/i, types: ['AI', 'AV', 'MSV', 'MSI'], not: /history|\d\s*$/i }
 };
-for (const n of [1, 2]) {
-  const B = `(boiler|blr|b)[\\s#-]*0?${n}\\b`;
-  PAT[`b${n}_cmd`] = { re: new RegExp(`${B}.*(req|request|enable|cmd|command|start|call)|(req|request|enable|cmd|call).*${B}`, 'i'), types: ['BO', 'BV'] };
-  PAT[`b${n}_status`] = { re: new RegExp(`${B}.*(status|sts|firing|on|proof|run)|(status|firing).*${B}`, 'i'), types: ['BI', 'BV', 'MSV'], not: /alarm|fail|runtime|hours/i };
-  PAT[`b${n}_fire`] = { re: new RegExp(`${B}.*(fire|firing|mod|rate|%|signal|output)`, 'i'), types: ['AO', 'AV', 'AI'] };
-  PAT[`b${n}_alarm`] = { re: new RegExp(`${B}.*(alarm|fault|fail|lockout|trip)`, 'i'), types: ['BI', 'BV', 'MSV', 'AV'] };
+/* One boiler's points, by the number the BAS gives it. A pump is named after
+   its boiler ("Boiler 1 Pump Status"), so pump points never stand for the
+   boiler itself. Names that only say "HW Boiler 1" count for the first heating
+   boiler, but a plain "Boiler 1" belongs to domestic hot water. */
+const NOT_BOILER = /pump|\bp-?\d|circ|hwp/i;
+function boilerPats(no, heatNo) {
+  const q = k => `(boiler|blr|b)[\\s#-]*0?${k}\\b`, H = '(?=.*(\\bhw\\b|hhw|heating))';
+  const mk = (f, types, not) => ({ re: [new RegExp(f(q(no)), 'i'), ...(heatNo ? [new RegExp('^' + H + '.*(' + f(q(heatNo)) + ')', 'i')] : [])], types, not: not ? new RegExp(NOT_BOILER.source + '|' + not, 'i') : NOT_BOILER });
+  return {
+    cmd: mk(B => `${B}.*(req|request|enable|cmd|command|start|call)|(req|request|enable|cmd|call).*${B}`, ['BO', 'BV']),
+    status: mk(B => `${B}.*(status|sts|firing|\\bon\\b|proof|run|flame)|(status|firing|flame).*${B}`, ['BI', 'BV', 'MSV'], 'alarm|fail|runtime|hours'),
+    fire: mk(B => `${B}.*(fire|firing|mod|rate|%|signal|output)`, ['AO', 'AV', 'AI'], 'hours|runtime|temp'),
+    alarm: mk(B => `${B}.*(alarm|fault|fail|lockout|trip)`, ['BI', 'BV', 'MSV', 'AV'])
+  };
 }
+const BPAT = {};
+[['hwplant', HEAT_UNITS, true], ['dhw', DHW_UNITS, false]].forEach(([kind, units, heat]) => units.forEach((no, i) => {
+  for (const [k, p] of Object.entries(boilerPats(no, heat ? i + 1 : 0))) (BPAT[kind] = BPAT[kind] || {})[`b${i + 1}_${k}`] = p;
+}));
 
 /* ---------------- the club's BAS equipment ---------------- */
 const ZONE_NAMES = {
@@ -284,8 +302,8 @@ const EQUIP = [
     .flatMap(([ahu, at, an, d0, n]) => Array.from({ length: n }, (_, i) => d0 + i).filter(d => d !== 101031 && d !== 101032)
       .map(d => ({ id: `zone.${d}`, kind: 'zone', dev: d, ahu, tag: `Z-${an}-${d - d0 + 1}`, name: ZONE_NAMES[d] || `${at} zone ${d - d0 + 1}`, building: 'Clubhouse' }))),
   // Boilers
-  { id: 'blr.heat', kind: 'hwplant', devs: [120, 201110], only: /hw|hot water|heating|boiler|blr|\bb[\s-]?[12]\b|pump|outside|outdoor|\boat\b|reset/i, exclude: /dhw|domestic|tank|water heater|storage|recirc|commons|versa|lead blr/i, tag: 'HW plant', name: 'Heating boilers B-1 and B-2', building: 'Central Plant' },
-  { id: 'dhw', kind: 'dhw', devs: [120, 201110], only: /dhw|domestic|tank|water heater|storage|recirc/i, tag: 'DHW', name: 'Domestic hot water (Boilers 1 and 2, tank)', building: 'Clubhouse' },
+  { id: 'blr.heat', kind: 'hwplant', devs: [120, 201110], only: /hw|hot water|heating|boiler|blr|\bb[\s-]?[1-4]\b|pump|outside|outdoor|\boat\b|reset/i, exclude: /dhw|domestic|tank|water heater|storage|recirc|commons|versa|lead blr/i, tag: 'HW plant', name: `Heating boilers ${HEAT_UNITS.join(' and ')}`, building: 'Central Plant' },
+  { id: 'dhw', kind: 'dhw', devs: [120, 201110], only: /dhw|domestic|tank|water heater|storage|recirc/i, also: { dev: 120, re: /\b(boiler|blr|b)[\s#-]*0?[12]\b/i, not: /\bhw\b|hhw|heating|commons|raypak|versa/i }, tag: 'DHW', name: `Domestic hot water (Boilers ${DHW_UNITS.join(' and ')}, tank)`, building: 'Clubhouse' },
   { id: 'blr.commons', kind: 'raypak', devs: [202001, 201110], exclude: /dhw|domestic|tank|history|runtime/i, tag: 'B-C1', name: 'Commons Raypak (Mech 101)', building: 'Commons' }
 ];
 // Devices the plant monitor already reads point by point; the scanner skips
@@ -357,7 +375,8 @@ function mapEquip(e, ptsByDev, overrides) {
   let cands = [];
   if (e.devs) for (const d of e.devs) cands.push(...(ptsByDev[d] || []).map(p => Object.assign({ dev: d }, p)));
   else if (e.dev != null) cands = (ptsByDev[e.dev] || []).map(p => Object.assign({ dev: e.dev }, p));
-  if (e.only) cands = cands.filter(p => e.only.test(p.name));
+  const al = e.also; // names that belong here on one controller only
+  if (e.only) cands = cands.filter(p => e.only.test(p.name) || (al && p.dev === al.dev && al.re.test(p.name) && !al.not.test(p.name)));
   if (e.exclude) cands = cands.filter(p => !e.exclude.test(p.name));
   else if (e.match) for (const [d, pts] of Object.entries(ptsByDev)) for (const p of pts) if (e.match.test(p.name)) cands.push(Object.assign({ dev: +d }, p));
   if (e.match && e.dev != null) cands = cands.filter(p => e.match.test(p.name));
@@ -365,7 +384,7 @@ function mapEquip(e, ptsByDev, overrides) {
   const used = new Set(Object.values(m).map(x => x.dev + ':' + x.obj));
   for (const role of roles) {
     if (m[role]) continue;
-    const pat = PAT[role]; if (!pat) continue;
+    const pat = (BPAT[e.kind] || {})[role] || PAT[role]; if (!pat) continue;
     const hit = pickPoint(pat, cands, used);
     if (hit) { m[role] = { dev: hit.dev, obj: hit.obj, auto: true }; used.add(hit.dev + ':' + hit.obj); }
   }
@@ -453,7 +472,7 @@ function hwMap(byDev) {
     const p = (byDev[r.dev] || []).find(x => x.obj === r.obj); if (!p || p.value == null) continue;
     out[key] = { dev: r.dev, obj: r.obj, name: p.name, value: p.value, ts: p.ts };
   }
-  // B-1/B-2 fire: with no firing-rate point, a running status shows as 60%
+  // boiler fire: with no firing-rate point, a running status shows as 60%
   return out;
 }
 function writeHotWater(touched) {
@@ -814,7 +833,7 @@ function hits(v) {
       if (e.kind === 'fcu' && x.hw_vlv >= 95 && x.sat != null && x.sat < 75 && x.fan_status !== 0 && x.occ !== 0 && !(x.dehum >= 1) && !(x.chw_vlv > 20)) add('noheat', 'warn', `${e.tag} HW valve wide open, supply ${f1(x.sat)}°F`, x.hwst != null && x.hwst < 100 ? `${e.name}. Heating water reaching the unit is ${f1(x.hwst)}°F: check the boilers and the HW pump.` : `${e.name}. The coil isn't heating: check HW flow, isolation valves, the actuator, air in the coil, or an override holding the valve.`, 10);
     }
     if (e.kind === 'hwplant' || e.kind === 'dhw') for (const n of [1, 2]) {
-      if (x[`b${n}_alarm`] >= 1) add(`b${n}alarm`, 'warn', `${e.kind === 'dhw' ? 'DHW boiler' : 'Heating boiler B-'}${n} in alarm`, `${e.name}. Read the code on the boiler's own display before resetting it.`);
+      if (x[`b${n}_alarm`] >= 1) add(`b${n}alarm`, 'warn', `${e.kind === 'dhw' ? 'DHW boiler' : 'Heating boiler'} ${(e.kind === 'dhw' ? DHW_UNITS : HEAT_UNITS)[n - 1]} in alarm`, `${e.name}. Read the code on the boiler's own display before resetting it.`);
     }
     if (e.kind === 'dhw' && x.tank != null && x.tank > 20 && x.tank < 110) add('tank', 'critical', `DHW tank at ${f1(x.tank)}°F`, 'Domestic hot water is below 110°F. Check that a boiler is firing and the lead boiler is not locked out.');
     if (e.kind === 'raypak' && x.err >= 1 && !(x.fire > 2)) add('err', 'critical', `Commons Raypak error ${Math.round(x.err)}`, `Boiler holding off with error ${Math.round(x.err)}${x.flow != null ? `, flow ${f1(x.flow)} gpm` : ''}. Error 59 on this boiler was a flow error (broken pump coupler, Nov 14).`);

@@ -192,7 +192,7 @@ function plBoxSheet(k){
   PLB_SEL=k;
   sheet(d.n,'Kitchen and bar'+(PLMODE==='demo'?' · demo':''),'<div class="plinsp"><div class="hero"><span class="st" id="plbSt">--</span><span class="dim" style="font-size:13px" id="plbWhen"></span></div>'+
     '<div id="plbNote"></div><div class="pltiles" id="plbTiles"></div>'+
-    '<div class="panel" style="margin-top:12px"><div class="eyebrow" id="plbChartT">Readings</div><div class="plchart" style="height:150px"><svg id="plbChart"></svg></div></div>'+
+    '<div class="panel" style="margin-top:12px"><div class="eyebrow" id="plbChartT">Readings</div><div id="plbLeg"></div><div class="plchart" style="height:200px"><svg id="plbChart"></svg></div></div>'+
     '<div class="panel"><div class="eyebrow">What to look at</div><ul style="margin:4px 0 0;padding-left:20px;font-size:14px">'+PLB_CHECKS[d.kind].map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>'+
     '<div class="acts"><button class="btn" onclick="closeSheet();showTab(\'kitchen\')">Kitchen temperature log</button>'+
     (k==='frz'?'<button class="btn-2" onclick="closeSheet();if(typeof plxExitWall===\'function\')plxExitWall();PLVIEW=\'refs\';plBuilt=\'\';drawPlant()">Walk-ins on the BAS</button>':'')+
@@ -218,15 +218,8 @@ async function plBoxSheetRefresh(first){
   $('plbChartT').textContent=title;plBoxChart($('plbChart'),pts.filter(p=>p[1]!=null&&!isNaN(p[1])),b);
 }
 function plBoxChart(svg,pts,b){
-  if(pts.length<1){svg.innerHTML='<text x="12" y="30" fill="var(--dim)" font-size="13">No readings yet.</text>';return}
-  const W=svg.clientWidth||480,H=svg.clientHeight||150,P=10,xs=pts.map(p=>p[0]),vs=pts.map(p=>p[1]);
-  const x0=Math.min(...xs),x1=Math.max(...xs);let lo=Math.min(...vs,b.limit-6),hi=Math.max(...vs,b.limit+4);
-  const X=v=>P+(W-2*P)*(x1>x0?(v-x0)/(x1-x0):.5),Y=v=>P+(H-2*P)*(1-(v-lo)/(hi-lo));
-  const col=plBoxCls(b)==='bad'?'var(--rose)':'#3d8fd6';
-  let o='<line x1="'+P+'" x2="'+(W-P)+'" y1="'+Y(b.limit)+'" y2="'+Y(b.limit)+'" stroke="var(--rose)" stroke-dasharray="5 4"/><text x="'+(W-P)+'" y="'+(Y(b.limit)-5)+'" text-anchor="end" font-size="11" fill="var(--rose)">'+b.limit+'°F limit</text>';
-  if(pts.length>1)o+='<polyline fill="none" stroke="'+col+'" stroke-width="2.2" stroke-linejoin="round" points="'+pts.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')+'"/>';
-  pts.forEach((p,i)=>{if(b.src==='log'||i===pts.length-1)o+='<circle cx="'+X(p[0]).toFixed(1)+'" cy="'+Y(p[1]).toFixed(1)+'" r="'+(i===pts.length-1?4:2.6)+'" fill="'+(p[1]>b.limit?'var(--rose)':col)+'" stroke="#fff" stroke-width="1.2"/>'});
-  svg.innerHTML=o;
+  if(b.src==='sim')pts=pts.map(p=>[p[0]/60000,p[1]]); // the sheet hands over simulated minutes as milliseconds
+  TR.draw(svg,{real:b.src!=='sim',title:(b.n||'Box')+' temperature',legend:$('plbLeg'),lines:[{k:b.k,n:'Box temperature',pts,c:1,step:b.src==='log',gap:b.src==='log'?1e15:null}],limit:{v:b.limit,n:b.limit+'°F limit'},empty:'No readings yet.'});
 }
 
 /* keep an open sheet current as the plant refreshes */

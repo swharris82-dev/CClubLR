@@ -345,6 +345,7 @@ function eqViewHtml(view){
     (list.some(e=>e.verify)?' "Dev # to verify" means the BAS device number came from the numbering pattern and should be checked on its Compass page.':'')+'</div>';
 }
 function eqRefresh(view,A){
+  if(window.H3&&H3.busy&&H3.busy())return;
   if(view==='bas') return;
   const kind=EQ_VIEWS[view]; const list=eqVals().filter(e=>e.kind===kind); let c={run:0,alarm:0,off:0,none:0};
   list.forEach(e=>{ const st=eqState(e,A), el=$('eq-'+e.id.replace(/[^\w]/g,'_')); if(!el) return;
@@ -415,7 +416,7 @@ async function eqOpen(id){
     '<div class="eqbig">'+(window.H3?H3.holder('eq',e.id,true):'')+eqSvg(e,true).replace('<svg ','<svg id="eqBigSvg" ')+'<div id="eqDetFan"></div>'+'</div>'+
     '<div class="panel"><div class="eyebrow">Alarms</div><div id="eqDetAlm"></div></div>'+
     '<div class="panel"><div class="eyebrow">Readings</div><div class="pltiles" id="eqDetTiles"></div></div>'+
-    '<div class="panel"><div class="plbar" style="justify-content:space-between;margin-bottom:6px"><div class="eyebrow" style="margin:0">Trend</div>'+plRangeHtml('eqChart')+'</div><div class="pllegend" id="eqLeg"></div><div class="plstats" id="eqStats"></div><div class="plchart" style="height:200px"><svg id="eqChart"></svg></div></div>'+
+    '<div class="panel"><div class="plbar" style="justify-content:space-between;margin-bottom:6px"><div class="eyebrow" style="margin:0">Trend</div>'+plRangeHtml('eqChart')+'</div><div id="eqLeg"></div><div class="plchart" style="height:200px"><svg id="eqChart"></svg></div></div>'+
     eqChartPanels(e)+
     '<div class="panel"><div class="eyebrow">BAS points'+(typeof isMgr==='function'&&isMgr()?' and mapping':'')+'</div><div id="eqDetPts" class="dim" style="font-size:13px">'+(PLMODE==='demo'?'Shows every point on this device once the BAS scanner sends data.':'Loading…')+'</div></div>'+
     '<div class="acts" style="margin-bottom:12px">'+(wr?'<button class="btn" onclick="eqWo(\''+id+'\',this)">Make work order</button>':'')+'</div><div id="eqDet"></div>');
@@ -467,57 +468,39 @@ async function eqMap(id,dev,obj,role,prev){
 // (room, discharge, the heating and cooling setpoints in use), valves and fan,
 // and the water reaching the coils when the unit carries those points.
 function eqChartSets(e){
-  const x=(e&&e.v)||{};
+  const x=(e&&e.v)||{}, P=(c)=>({c,u:'%'}), SP={target:1};
   if(e.kind==='fcu'){
-    const sp=!e.sp_calc&&(x.htg_sp!=null||x.clg_sp!=null)?[['htg_sp','Heating setpoint','#e9a23b'],['clg_sp','Cooling setpoint','#7fb2e5']]:[['space_sp','Occupied setpoint','#9aa3ad']];
-    return [{id:'eqChart',S:[['space','Space','#17325C'],['sat','Discharge','#1F7A56']].concat(sp)},
-      {id:'eqChart2',S:[['chw_vlv','CHW valve %','#3d8fd6'],['hw_vlv','HW valve %','#e2603a'],['fan_status','Fan (on = 100)','#7a8796',100]],pct:true},
-      {id:'eqChart3',S:[['hwst','HW supply','#d2452b'],['chwst','CHW supply','#3d8fd6']].concat(x.ewt!=null?[['ewt','Coil water','#8a6fd1']]:[])}];
+    const sp=!e.sp_calc&&(x.htg_sp!=null||x.clg_sp!=null)?[['htg_sp','Heating setpoint',SP],['clg_sp','Cooling setpoint',SP]]:[['space_sp','Setpoint',SP]];
+    return [{id:'eqChart',n:'Temperatures',S:[['space','Room',{c:1}],['sat','Supply air',{c:3}]].concat(sp)},
+      {id:'eqChart2',n:'Valves and fan',S:[['chw_vlv','Cold water valve',P(1)],['hw_vlv','Hot water valve',P(2)],['fan_status','Fan',{c:3,bin:1}]],pct:true},
+      {id:'eqChart3',n:'Water to the coils',S:[['hwst','Hot water',{c:2}],['chwst','Cold water',{c:1}]].concat(x.ewt!=null?[['ewt','Coil water',{c:4}]]:[])}];
   }
-  const S=({ef:[['status','Status (on=1)','#1F7A56'],['temp','Room','#e2603a']],
-    ref:[['temp','Box','#3d8fd6']],raypak:[['sys_supply','System supply','#e2603a'],['bldg_return','From building','#3d8fd6'],['sys_sp','Target','#9aa3ad']],
-    hwplant:[['hws','HW supply','#d2452b'],['hwr','HW return','#e9a23b'],['hws_sp','Setpoint','#9aa3ad']],dhw:[['tank','Tank','#e2603a'],['tank_sp','Setpoint','#9aa3ad']],zone:[['space','Space','#17325C'],['sat','Supply','#e2603a'],['space_sp','Setpoint','#9aa3ad']]})[e.kind]||[['space','Space','#17325C']];
-  if(e.kind==='zone'&&x.sat==null&&x.sat_calc!=null){ const i=S.findIndex(z=>z[0]==='sat'); if(i>=0) S[i]=['sat_calc','Supply (calculated)','#e2603a']; }
-  return [{id:'eqChart',S}];
+  const S=({ef:[['temp','Room',{c:1}],['status','Fan',{c:3,bin:1}]],
+    ref:[['temp','Box temperature',{c:1}]],raypak:[['sys_supply','Supply to the building',{c:2}],['bldg_return','Return',{c:5}],['sys_sp','Target',SP]],
+    hwplant:[['hws','Hot water supply',{c:2}],['hwr','Hot water return',{c:5}],['hws_sp','Setpoint',SP]],dhw:[['tank','Tank',{c:2}],['tank_sp','Setpoint',SP]],
+    zone:[['space','Room',{c:1}],['sat','Supply air',{c:3}],['space_sp','Setpoint',SP],['damper','Damper, share of hot air',P(2)]]})[e.kind]||[['space','Room',{c:1}]];
+  if(e.kind==='zone'&&x.sat==null&&x.sat_calc!=null){ const i=S.findIndex(z=>z[0]==='sat'); if(i>=0) S[i]=['sat_calc','Supply air (calculated)',{c:3,calc:1}]; }
+  if(e.kind==='zone'&&x.damper==null) S.pop();
+  if(e.kind==='ef'&&x.temp==null) S.shift();
+  return [{id:'eqChart',n:'Trend',S}];
 }
 // The first chart's panel is in eqOpen; fan coils add two more.
 function eqChartPanels(e){
   if(e.kind!=='fcu') return '';
-  const p=(id,t,h)=>'<div class="panel"><div class="eyebrow">'+t+'</div><div class="pllegend" id="'+id+'Leg"></div><div class="plstats" id="'+id+'Stats"></div><div class="plchart" style="height:'+h+'px"><svg id="'+id+'"></svg></div></div>';
-  return p('eqChart2','Valves and fan',170)+p('eqChart3','Water to the coils',150);
+  const p=(id,t,h)=>'<div class="panel"><div class="eyebrow">'+t+'</div><div id="'+id+'Leg"></div><div class="plchart" style="height:'+h+'px"><svg id="'+id+'"></svg></div></div>';
+  return p('eqChart2','Valves and fan',240)+p('eqChart3','Water to the coils',200);
 }
 async function eqChart(){
   const e0=eqList().find(x=>x.id===EQSEL); if(!e0||!$('eqChart')) return;
   const e=eqVals().find(x=>x.id===EQSEL)||e0;
   for(const set of eqChartSets(e)){
-    const leg=set.id==='eqChart'?'eqLeg':set.id+'Leg', st=set.id==='eqChart'?'eqStats':set.id+'Stats';
     if(!$(set.id)) continue;
-    const TD=await plTrendData(set.S.map(([k,,,sc])=>[k,e.id+'.'+k,sc]),EQHIST[e.id],v=>v>-100);
-    // demo rows are scaled here; live rows are scaled in plTrendData
-    if(PLMODE==='demo') set.S.forEach(([k,,,sc])=>{ if(sc) TD.series[k]=(TD.series[k]||[]).map(([t,v])=>[t,v*sc]); });
-    eqDrawChart(set.id,leg,st,set.S,TD,{hi:set.id==='eqChart'?e.hi:null,pct:set.pct,prev:set.id==='eqChart'});
+    const TD=await plTrendData(set.S.map(([k])=>[k,e.id+'.'+k]),EQHIST[e.id],v=>v>-100), svg=$(set.id); if(!svg) return;
+    if(set.id==='eqChart') svg.parentElement.style.height=(set.S.every(q=>q[2].bin)?96:new Set(set.S.map(q=>q[2].bin?'b':q[2].u||'t')).size>1?320:250)+'px';
+    TR.draw(svg,{title:(e.tag||'')+(e.name&&e.name!==e.tag?', '+e.name:'')+(set.n==='Trend'?'':': '+set.n.toLowerCase()),legend:$(set.id==='eqChart'?'eqLeg':set.id+'Leg'),lines:trLines(set.S,TD.series),
+      prev:set.id==='eqChart'?trPrev(TD):null,limit:set.id==='eqChart'&&e.hi?{v:e.hi,n:e.hi+'°F limit'}:null,pct:set.pct,
+      empty:set.id==='eqChart3'?'Shows once this unit has a water temperature point.':''});
   }
-}
-function eqDrawChart(id,legId,statsId,S,TD,o){
-  const svg=$(id); if(!svg) return;
-  const series=TD.series, lab=x=>plTLab(x);
-  if($(legId)){ $(legId).innerHTML=S.map(([,n,c])=>'<span><i style="background:'+c+'"></i>'+n+'</span>').join('');
-    if(o.prev&&TD.prev.length>1) $(legId).innerHTML+='<span class="prev"><i></i>'+esc(S[0][1])+', '+esc(TD.prevName.toLowerCase())+'</span>'; }
-  if($(statsId)) $(statsId).innerHTML=plStatsHtml(S.filter(z=>!z[3]),series);
-  const W=svg.clientWidth||600,H=svg.clientHeight||200,all=S.flatMap(([k])=>series[k]||[]);
-  if(all.length<2){ svg.innerHTML='<text x="20" y="40" fill="var(--dim)" font-size="14">No readings in this window yet.</text>'+(id==='eqChart3'?'<text x="20" y="62" fill="var(--dim)" font-size="12">Shows once this unit has a water temperature point.</text>':''); return; }
-  const xs=all.map(p=>p[0]),x0=Math.min(...xs),x1=Math.max(...xs);
-  const pv=o.prev?TD.prev.filter(p=>p[0]>=x0&&p[0]<=x1):[];
-  let lo=Math.min(...all.map(p=>p[1]),...pv.map(p=>p[1])),hi=Math.max(...all.map(p=>p[1]),...pv.map(p=>p[1]));
-  if(o.hi){hi=Math.max(hi,o.hi+2)} if(o.pct){lo=Math.min(lo,0);hi=Math.max(hi,100)}
-  const pad=o.pct?0:((hi-lo)*.1||2); lo-=pad; hi+=pad;
-  const L=34,R=8,T=8,B=24,X=v=>L+(W-L-R)*(v-x0)/((x1-x0)||1),Y=v=>T+(H-T-B)*(1-(v-lo)/((hi-lo)||1));
-  let g=''; for(let i=0;i<=4;i++){ const v=lo+(hi-lo)*i/4; g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--edge)"/><text x="'+(L-5)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="11" fill="var(--dim)">'+v.toFixed(0)+'</text>'; }
-  if(o.hi) g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(o.hi)+'" y2="'+Y(o.hi)+'" stroke="#e0a23a" stroke-dasharray="5 4"/>';
-  for(let i=0;i<=3;i++){ const v=x0+(x1-x0)*i/3; g+='<text x="'+X(v)+'" y="'+(H-6)+'" text-anchor="'+(i===0?'start':i===3?'end':'middle')+'" font-size="11" fill="var(--dim)">'+esc(lab(PLMODE==='demo'?Math.round(v):v))+'</text>'; }
-  if(o.prev) g+=plPrevLine(TD.prev,X,Y,x0,x1);
-  S.forEach(([k,,c,sc])=>{ const s=series[k]||[]; if(s.length>1) g+='<polyline fill="none" stroke="'+c+'" stroke-width="'+(sc?1.6:2.2)+'"'+(/_sp$/.test(k)?' stroke-dasharray="6 4"':'')+' points="'+s.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')+'"/>'; });
-  svg.innerHTML=g;
 }
 function eqWo(id,btn){ return woOnce('eq.'+id,btn,()=>eqWoGo(id)); }
 async function eqWoGo(id){

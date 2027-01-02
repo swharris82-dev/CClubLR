@@ -153,7 +153,7 @@ function plSpark(ys,cls){
   if(!ys||ys.length<2)return '<svg viewBox="0 0 96 24" aria-hidden="true"></svg>';
   let lo=Math.min(...ys),hi=Math.max(...ys);const mr=Math.max(.6,Math.abs((lo+hi)/2)*.04);if(hi-lo<mr){const m=(hi+lo)/2;lo=m-mr/2;hi=m+mr/2}
   const n=ys.length,pts=ys.map((y,i)=>(i*94/(n-1)+1).toFixed(1)+','+(21-18*(y-lo)/(hi-lo)).toFixed(1)).join(' ');
-  const col=cls==='bad'?'var(--rose)':cls==='warn'?'#D99A06':'var(--mid)';
+  const col=cls==='bad'?'var(--rose)':cls==='warn'?'var(--soon)':'var(--c1)';
   const last=pts.split(' ').pop().split(',');
   return '<svg viewBox="0 0 96 24" aria-hidden="true"><polyline points="'+pts+'" fill="none" stroke="'+col+'" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><circle cx="'+last[0]+'" cy="'+last[1]+'" r="2.2" fill="'+col+'"/></svg>';
 }
