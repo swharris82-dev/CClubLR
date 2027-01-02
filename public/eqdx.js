@@ -231,7 +231,7 @@ drawPlate=(orig=>function(){
     '<button class="golive" onclick="startLive()">'+EQ_ACT.live+'Live video</button>'+
     '<button onclick="newWoForm(UNIT.apt)">'+EQ_ACT.wo+'Work order</button>'+
     '<button onclick="showTab(\'history\');window.scrollTo(0,0)">'+EQ_ACT.log+'Log a job</button>'+
-    (window.unit3d&&unit3d(UNIT.apt)&&allowedTabs().includes('plant')?'<button class="go3d" onclick="goUnit3d(UNIT.apt)">'+navIcons.cube+'See it in 3D</button>':'');
+    (window.unit3d&&unit3d(UNIT.apt)&&(ROLE_TABS[ME.role]||[]).includes('plant')?'<button class="go3d" onclick="goUnit3d(UNIT.apt)">'+navIcons.cube+'See it in 3D</button>':'');
   const wo=$('pWo');pl.insertBefore(chips,wo);pl.appendChild(acts);
 })(drawPlate);
 
