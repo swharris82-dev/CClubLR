@@ -1,0 +1,41 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Forecast, Advisor and Autopilot preview</title>
+<meta name="claude:search" content="Working preview of three redesigned Clubhouse IQ screens, Forecast, Advisor and Autopilot, on sample data. Switch screens and flip between phone and computer size. Below it, short research notes on what makes a building suggestion useful, what is built and what is suggested next.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Libre+Caslon+Text:wght@700&display=swap">
+<style>
+:root{color-scheme:light;--navy:#0b1b36;--brass:#dfc47f;--ink:#101a2e;--dim:#56617a;--line:#d8deea;--ok:#17704a}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:#fff;color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--navy);color:#fff;padding:20px max(16px,calc((100vw - 1240px)/2)) 0}
+h1{font:700 clamp(26px,4vw,38px)/1.1 "Libre Caslon Text",Georgia,serif;margin:0}header p{margin:6px 0 16px;color:#b9c6df;font-size:15px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-between;padding-bottom:16px}.set{display:flex;gap:6px}
+button{font:600 15px Figtree,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid #47597d;background:transparent;color:#fff;cursor:pointer}
+button[aria-pressed=true]{background:var(--brass);border-color:var(--brass);color:var(--navy)}button:focus-visible,a:focus-visible{outline:3px solid #8fc4ff;outline-offset:2px}
+#stage{background:var(--navy);padding:0 max(0px,calc((100vw - 1240px)/2)) 32px;display:grid;justify-items:center}
+#box{position:relative;overflow:hidden;background:#e9edf4}#box iframe{border:0;display:block;transform-origin:0 0}
+.phone #box{width:min(390px,100%);border-radius:34px;border:8px solid #26375a}.desk #box{width:100%;border-radius:12px}
+@media(max-width:430px){.phone #box{border:0;border-radius:0}}
+main{max-width:1240px;margin:0 auto;padding:40px 16px 64px}h2{font:700 28px/1.15 "Libre Caslon Text",Georgia,serif;margin:0 0 6px}main>p{margin:0 0 24px;color:var(--dim);max-width:68ch}
+.r{display:grid;gap:0}.r div{border-top:1px solid var(--line);padding:14px 0;display:grid;gap:2px}.r b{font-weight:700}.r span{color:var(--dim)}
+.two{display:grid;gap:36px;margin-top:44px}ul{margin:10px 0 0;padding:0;list-style:none}li{padding:10px 0 10px 30px;border-top:1px solid var(--line);position:relative}
+li::before{content:"";position:absolute;left:4px;top:17px;width:10px;height:10px;border-radius:50%;border:2px solid var(--dim)}.did li::before{background:var(--ok);border-color:var(--ok)}
+footer{margin-top:44px;border-top:1px solid var(--line);padding-top:16px;color:var(--dim);font-size:15px}footer a{color:#1b4f9c}
+@media(min-width:800px){.r div{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:32px}.two{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head><body>
+<header><h1>Forecast, Advisor and Autopilot</h1><p>The real screens, on sample data. Scroll and press inside them. Nothing here reaches the club, and nothing saves.</p>
+<div class="bar"><div class="set" id="sc"><button id="b-forecast">Forecast</button><button id="b-advisor">Advisor</button><button id="b-autopilot">Autopilot</button></div><div class="set" id="sz"><button id="b-phone">Phone</button><button id="b-desk">Computer</button></div></div></header>
+<div id="stage"><div id="box"></div></div>
+<main><h2>What makes a suggestion worth acting on</h2><p>I read the Department of Energy's work on sorting building faults, manuals from two fault detection products, Google's guide to explaining AI, and studies on how people read a forecast.</p>
+<div class="r" id="R"></div>
+<div class="two"><section class="did"><h2>Built</h2><ul><li>One ranked list. The same change no longer shows up twice.</li><li>Dismissing asks why, and the reason sets how long it stays quiet.</li><li>A check that has gone well at least five times, never worse, can be allowed to run by itself. It is still your press.</li><li>The forecast scores itself every hour against what really happened.</li><li>A reading that is already out of range no longer counts as in range.</li><li>Autopilot shows the points each fix adds and puts heating and cooling times up for approval on the main screen.</li></ul></section>
+<section><h2>Suggested next, not built</h2><ul><li><b>Dollar savings.</b> The app needs the club's electric and gas rates first, so it shows no dollar figures now.</li><li><b>Start times learned from each room.</b> Today it uses a set number of hours before an event.</li><li><b>Limits for air handlers.</b> They have none in the app, so the forecast follows them but can't call them good or bad.</li><li><b>Past comfort by room.</b> The share of hours each room stayed in its range.</li></ul></section></div>
+<footer>Sources: <a href="https://www.energy.gov/">U.S. Department of Energy</a>, fault prioritization; Clockworks Analytics and KODE Labs product manuals; Google People + AI Guidebook; Padilla and others, 2021, on showing uncertainty; Lawrence Berkeley National Laboratory field study on automatic fault correction.</footer></main>
+<script>{
+const $=i=>document.getElementById(i),F={};let s=['forecast','advisor','autopilot'].includes(location.hash.slice(1))?location.hash.slice(1):'forecast',z=innerWidth<800?'phone':'desk';
+$('R').innerHTML=[['Say why, and show the reading','Each one opens with its reason and the trend behind it.'],['Say how sure it is, and why','Three levels in words. A forecast also gets its chance as ten dots, worked out from past tests.'],['Sort by what matters','Freeze, food and hot water come ahead of comfort and energy.'],['Give the next step in order','A short numbered check, then one button: send the change or make a work order.'],['Report back','An hour later it says if the change helped, and keeps a 90-day record by kind.']].map(x=>'<div><b>'+x[0]+'</b><span>'+x[1]+'</span></div>').join('');
+function fit(){const f=$('box').firstChild;if(!f)return;const w=$('box').clientWidth,W=z==='desk'?Math.max(w,1280):w,k=w/W,h=z==='desk'?Math.max(460,Math.min(innerHeight-90,860)):Math.min(780,innerHeight-60);f.style.cssText='width:'+W+'px;height:'+Math.round(h/k)+'px;transform:scale('+k+')';$('box').style.height=h+(z==='phone'&&innerWidth>430?16:0)+'px'}
+function mark(){for(const i of ['forecast','advisor','autopilot'])$('b-'+i).setAttribute('aria-pressed',i===s);for(const i of ['phone','desk'])$('b-'+i).setAttribute('aria-pressed',i===z)}
+function load(){$('stage').className=z;$('box').innerHTML='';const f=document.createElement('iframe');f.title='Clubhouse IQ preview';f.src='app.html#'+s;$('box').append(f);fit();mark()}
+for(const i of ['forecast','advisor','autopilot'])$('b-'+i).onclick=()=>{s=i;mark();$('box').firstChild.contentWindow.postMessage(i,'*')};
+for(const i of ['phone','desk'])$('b-'+i).onclick=()=>{z=i;load()};
+addEventListener('resize',fit);load();
+}</script></body></html>
