@@ -195,7 +195,7 @@ function report(ev, all) {
   const tags = new Set(m.list.flatMap(r => r.equip).map(id => (S.units[id] || {}).tag));
   // Repeats counted once, and an alarm already on when the event began is in it too.
   const G = require('./alarmgroup'), rows = db.prepare('SELECT id, title, detail, level, equipment, rule, started_at, cleared_at, wo_id FROM plant_alarms WHERE started_at<=? AND (cleared_at IS NULL OR cleared_at>=?) ORDER BY started_at').all(b, a)
-    .filter(x => tags.has(x.equipment) || !/^(ahu|fcu|ef|ref|zone)\./.test(x.rule));
+    .filter(x => !require('./sensors').ignored(x.rule)).filter(x => tags.has(x.equipment) || !/^(ahu|fcu|ef|ref|zone)\./.test(x.rule));
   const alarms = G.rollup(G.condense(rows, { start: a, end: b })).map(x => ({ title: x.title, detail: x.units ? G.unitsText(x) : x.detail, level: x.level, equipment: x.equipment, count: x.count, minutes: Math.round(x.minutes), started_at: x.first, last_at: x.last, cleared_at: x.active ? null : x.last_cleared }));
   const bl = (ev.buildings || '').split(',').map(x => x.trim()).filter(Boolean);
   const wos = db.prepare(`SELECT id, title, priority, status, building FROM work_orders WHERE source!='pm' AND merged_into IS NULL AND datetime(created_at) BETWEEN datetime(?) AND datetime(?)`).all(a, b).filter(w => !bl.length || bl.includes(w.building));

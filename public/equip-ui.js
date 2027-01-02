@@ -88,7 +88,7 @@ function plEqRules(V){
     if(e.kind==='fcu'||e.kind==='zone'){
       if(e.kind==='fcu'&&fanState(x)==='failed') add('fan','critical',e.tag+' fan not proven',e.name+'. '+(x.fan_fail>=1?'The BAS fan failure point is active':'Commanded on, but the fan status is off')+'. The fan is not running, or its status switch is bad.');
       else if(e.kind==='fcu'&&x.fan_status===0&&x.occ>=1&&Math.max(x.chw_vlv||0,x.hw_vlv||0)>=20) add('fanoff','warn',e.tag+' fan off with a valve open',e.name+'. Occupied, valve at '+Math.round(Math.max(x.chw_vlv||0,x.hw_vlv||0))+'%, fan status off.');
-      if(bad(x.space)) add('sensor','warn',e.tag+' space sensor reads '+plF(x.space)+'°F',e.name+'. A reading like this is a failed or open wall sensor, not the room.');
+      if(bad(x.space)) add('sensor','warn',e.tag+' room sensor not working',e.name+'. It reads '+plF(x.space)+'°F. That is an unplugged, broken or missing sensor, not the real temperature.');
       else if(x.space!=null&&x.occ!==0){
         const band=x.htg_sp!=null&&x.clg_sp!=null&&x.htg_sp<=x.clg_sp?[x.htg_sp,x.clg_sp,4]:x.space_sp!=null?[x.space_sp,x.space_sp,5]:null;
         if(band&&(x.space-band[1]>band[2]||band[0]-x.space>band[2])){ const over=x.space>band[1], d=over?x.space-band[1]:band[0]-x.space;

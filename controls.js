@@ -15,6 +15,7 @@
  *   - The PC program has its own switch (allow_writes) and device allowlist.
  */
 const { db } = require('./db');
+const sensors = require('./sensors');
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS bas_ctl_map (key TEXT PRIMARY KEY, device INTEGER, object TEXT, updated_by TEXT, updated_at TEXT);
@@ -91,7 +92,7 @@ function zoneControls() {
       const ps = rs ? (ptsByDev[rs.dev] || []).find(p => p.obj === rs.obj) : null;
       return { key: 'zsp.' + e.id, group: 'Zones', zone: e.id, building: e.building || '', tag: e.tag, label: `${e.tag} ${e.name} setpoint`, kind: 'sp', units: '°F',
         min: ZONE_MIN, max: ZONE_MAX, step: 0.5, dev: r ? r.dev : e.dev, obj: r && /^(AV|AO)\b/.test(r.obj) ? r.obj : '', point: pv ? pv.name : '',
-        sp: pv && pv.value != null ? pv.value : null, space: ps && ps.value != null ? ps.value : null, ts: pv ? pv.ts : null,
+        sp: pv && pv.value != null ? pv.value : null, space: ps && ps.value != null && !sensors.failed(e.id + '.space', ps.value) ? ps.value : null, ts: pv ? pv.ts : null,
         help: r && !/^(AV|AO)\b/.test(r.obj) ? `The space setpoint is mapped to ${r.obj}, which can't be written. Map a writable AV on the equipment sheet.` : 'Changes the setpoint in the zone controller. The BAS schedule and occupancy still apply.' };
     });
   } catch (e) { return []; }
@@ -175,7 +176,7 @@ function zoneDampers() {
       const a = meta[e.ahu] || null;
       return { key: 'zdmp.' + e.id, group: a ? `${a.tag} zone dampers` : 'Zone dampers', zdmp: e.id, ahu_dev: e.ahu || null, tag: e.tag, label: `${e.tag} ${e.name} damper`,
         kind: 'ao', units: '%', min: 0, max: 100, step: 5, dev: e.dev, obj, point: pv ? pv.name : '', manual: o.damper !== undefined,
-        current: pv && pv.value != null ? { value: pv.value, ts: pv.ts, src: 'bas' } : null, space: sp && sp.value != null ? sp.value : null,
+        current: pv && pv.value != null ? { value: pv.value, ts: pv.ts, src: 'bas' } : null, space: sp && sp.value != null && !sensors.failed(e.id + '.space', sp.value) ? sp.value : null,
         help: (/slave/i.test(e.name) ? 'Slave zone: normally follows its master. ' : '') + '0% sends all cold deck air, 100% all hot deck air. Holds at priority 8; Auto gives it back to the zone controller.' };
     });
   } catch (e) { return []; }

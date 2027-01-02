@@ -80,6 +80,7 @@ const num = v => (v == null || v === '' || isNaN(+v)) ? null : +v;
 const f1 = v => v == null ? '?' : (+v).toFixed(1);
 const STALE_MIN = 15;
 const fanproof = require('./fanproof');
+const sensors = require('./sensors');
 
 /* ---------------- roles by kind ---------------- */
 const ROLES = {
@@ -568,7 +569,7 @@ function writeReadings(touched) {
         if (!ref || !touched.has(ref.dev)) continue;
         const p = (byDev[ref.dev] || []).find(x => x.obj === ref.obj); if (!p || p.value == null) continue;
         if (e.kind === 'fcu' || e.kind === 'zone') noteSrc(`${e.id}.${role}`, ref);
-        ins.run(p.ts || iso(), `${e.id}.${role}`, p.value, null); n++;
+        ins.run(p.ts || iso(), `${e.id}.${role}`, ...sensors.store(`${e.id}.${role}`, p.value)); n++;
       }
     }
     for (const dev of touched) {
@@ -578,7 +579,7 @@ function writeReadings(touched) {
         if (o[key] === null) continue;
         const use = o[key] ? o[key].obj : am[key];
         const p = pts.find(x => x.obj === use); if (!p || p.value == null) continue;
-        ins.run(p.ts || iso(), `ahu.${dev}.${key}`, p.value, null); n++;
+        ins.run(p.ts || iso(), `ahu.${dev}.${key}`, ...sensors.store(`ahu.${dev}.${key}`, p.value)); n++;
       }
     }
     // Every other controller: every numeric point, kept when it moves (analog
@@ -713,7 +714,7 @@ function satCalcSeries(dev, since, until, bucket) {
   const e = allEquip().find(x => x.id === `zone.${dev}`);
   if (!e || !e.ahu) return [];
   const q = db.prepare(`SELECT (CAST(strftime('%s', ts) AS INTEGER) / ${bucket}) * ${bucket} b, AVG(value) v
-    FROM plant_readings WHERE key=? AND ts>=? AND ts<=? AND value IS NOT NULL GROUP BY b ORDER BY b`);
+    FROM plant_readings WHERE key=? AND ts>=? AND ts<=? AND value>-100 GROUP BY b ORDER BY b`);
   const from = iso(new Date(Date.parse(since) - CALC_SKEW));
   const dmp = q.all(`${e.id}.damper`, since, until), hd = q.all(`ahu.${e.ahu}.hd`, from, until), cd = q.all(`ahu.${e.ahu}.cd`, from, until);
   if (!dmp.length || !hd.length || !cd.length) return [];
@@ -728,11 +729,13 @@ function satCalcSeries(dev, since, until, bucket) {
 }
 function equipment(v) {
   v = v || {};
-  return allEquip().map(e => {
+  const out = allEquip().map(e => {
     const roles = ROLES[e.kind] || ROLES.other, x = {}; let ts = '';
     roles.forEach(([r]) => { const rd = v[`${e.id}.${r}`]; x[r] = rd ? num(rd.value) : null; if (rd && rd.ts > ts) ts = rd.ts; });
     if (e.kind === 'ef') fanproof.dropOld(x, r => (v[`${e.id}.${r}`] || {}).ts, ts, fanproof.EF_ROLES);
     if (e.kind === 'fcu') fanproof.dropOld(x, r => (v[`${e.id}.${r}`] || {}).ts, ts);
+    // An unplugged or missing sensor is not a temperature (sensors.js).
+    const bad = e.kind === 'fcu' || e.kind === 'zone' || e.kind === 'other' ? sensors.clean(e.id, x, v) : null;
     // Discharge air: the unit's own sensor when one is mapped, else the calculated mix.
     let sat_src = null, sat_ts = null, sp_calc = false;
     // Fan coils with no heating or cooling setpoint point of their own: worked
@@ -746,8 +749,12 @@ function equipment(v) {
       if (x.sat != null) { sat_src = 'sensor'; sat_ts = rd ? rd.ts : null; }
       else { const c = satCalc(e, v); if (c) { x.sat_calc = c.value; sat_src = 'calc'; sat_ts = c.ts; } }
     }
-    return { id: e.id, kind: e.kind, ahu: e.ahu || null, dev: e.dev != null ? e.dev : (e.devs ? e.devs[0] : null), devs: e.devs || null, tag: e.tag, name: e.name, building: e.building, verify: !!e.verify, discovered: !!e.discovered, hi: e.hi || null, values: x, ts: ts || null, sat_src, sat_ts, sp_calc };
+    return { id: e.id, kind: e.kind, ahu: e.ahu || null, dev: e.dev != null ? e.dev : (e.devs ? e.devs[0] : null), devs: e.devs || null, tag: e.tag, name: e.name, building: e.building, verify: !!e.verify, discovered: !!e.discovered, hi: e.hi || null, values: x, ts: ts || null, sat_src, sat_ts, sp_calc, bad: bad || undefined };
   });
+  // A slave zone follows its master: no sensor of its own, so the master's room is its room.
+  const by = Object.fromEntries(out.map(e => [e.id, e]));
+  for (const e of out) { const m = by[sensors.masterId(e.id)]; if (m) e.follows = { id: m.id, tag: m.tag, name: m.name, space: m.values.space, space_sp: m.values.space_sp, ts: m.ts }; }
+  return out;
 }
 /* Supply air far too hot for a closed HW valve: over 95°F, 15°F over the
    room, and 10°F over the unit's own heating supply setpoint when it has
@@ -787,8 +794,9 @@ function hits(v) {
     const sensorBad = t => t != null && (t < 10 || t > 120);
     if (e.kind === 'fcu' || e.kind === 'zone') {
       if (e.kind === 'fcu') fanproof.hits(x, e.tag, e.name, 'fcu').forEach(h => out.push({ id: `${e.id}.${h.r}`, level: h.level, eq: e.tag, title: h.title, detail: h.detail, persist: h.persist }));
-      if (sensorBad(x.space)) add('sensor', 'warn', `${e.tag} space sensor reads ${f1(x.space)}°F`, `${e.name}. A reading like this is a failed or open wall sensor, not the room.`);
-      else if (x.space != null && x.occ !== 0) {
+      const sh = sensors.hit(e.id, e.tag, e.name, v); if (sh) out.push(sh);
+      // A slave runs on its master's room and setpoint, so only the master can be off setpoint.
+      if (x.space != null && x.occ !== 0 && !e.follows) {
         // Against the heating and cooling setpoints in use when the unit has them, else the one setpoint.
         const band = x.htg_sp != null && x.clg_sp != null && x.htg_sp <= x.clg_sp ? [x.htg_sp, x.clg_sp, 4] : x.space_sp != null ? [x.space_sp, x.space_sp, 5] : null;
         if (band && (x.space - band[1] > band[2] || band[0] - x.space > band[2])) {

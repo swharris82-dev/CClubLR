@@ -14,6 +14,7 @@
  * so thousands of setpoints that rarely change cost almost nothing.
  */
 const { db, DB_FILE } = require('./db');
+const { okHour } = require('./sensors'); // hours that hold an unplugged sensor's -148 are skipped
 const fs = require('fs'), path = require('path');
 
 db.exec(`
@@ -130,9 +131,9 @@ function free() { try { const s = fs.statfsSync(path.dirname(DB_FILE)); return s
 /* Hourly averages for one point: [[ms, avg, lo, hi]]. */
 function hourly(key, since, until) {
   const k = S.keyRow.get(key); if (!k) return [];
-  return hoursOf(k.id, Math.floor(since / HOUR), Math.ceil(until / HOUR)).map(r => [r.h * HOUR, r.a / 100, r.lo / 100, r.hi / 100]);
+  return hoursOf(k.id, Math.floor(since / HOUR), Math.ceil(until / HOUR)).filter(r => okHour(key, r.lo / 100)).map(r => [r.h * HOUR, r.a / 100, r.lo / 100, r.hi / 100]);
 }
-function daily(key, days) { const k = S.keyRow.get(key); return k ? S.days.all(k.id, dayFmt.format(new Date(Date.now() - days * 864e5))).map(r => ({ d: r.d, a: r.a / 100, lo: r.lo / 100, hi: r.hi / 100, n: r.n })) : []; }
+function daily(key, days) { const k = S.keyRow.get(key); return k ? S.days.all(k.id, dayFmt.format(new Date(Date.now() - days * 864e5))).filter(r => okHour(key, r.lo / 100)).map(r => ({ d: r.d, a: r.a / 100, lo: r.lo / 100, hi: r.hi / 100, n: r.n })) : []; }
 
 /* History before the oldest raw reading, averaged into the chart's buckets.
    rows: what the raw query gave ({ b: seconds, v }). */

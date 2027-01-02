@@ -99,7 +99,7 @@ function outside(now) {
   return { ok: F.size > 6, at: h => F.has(h) ? F.get(h) + off * Math.max(0, 1 - (h - now) / 12) : null };
 }
 // The last hour or two may not be in the hourly log yet: take them from the readings.
-const rawAvg = db.prepare('SELECT AVG(value) a FROM plant_readings WHERE key=? AND ts>=? AND ts<? AND value IS NOT NULL');
+const rawAvg = db.prepare('SELECT AVG(value) a FROM plant_readings WHERE key=? AND ts>=? AND ts<? AND value>-100');
 function recent(key, V, h) {
   for (const k of [h - 2, h - 1]) if (V.get(k) == null) { const r = rawAvg.get(key, new Date(k * HOUR).toISOString(), new Date((k + 1) * HOUR).toISOString()); if (r && r.a != null) V.set(k, r.a); }
   return V;
@@ -109,7 +109,7 @@ function predict(key, ctx) {
   const M = models.get(key); if (!M) return { state: 'wait' };
   if (!M.steps) return { state: 'learning', hours: M.hours, need: MIN_H };
   const cur = db.prepare('SELECT value, ts FROM plant_latest WHERE key=?').get(key);
-  if (!cur || Date.now() - Date.parse(cur.ts) > 30 * 60000) return { state: 'stale', ts: cur ? cur.ts : null };
+  if (!cur || cur.value == null || cur.value < -100 || Date.now() - Date.parse(cur.ts) > 30 * 60000) return { state: 'stale', ts: cur ? cur.ts : null };
   const h = Math.floor(Date.now() / HOUR), O = ctx.O, out = ctx.out, V = recent(key, map(tl.hourly(key, Date.now() - 40 * HOUR, Date.now())), h);
   V.set(h, cur.value);
   const pts = [];
