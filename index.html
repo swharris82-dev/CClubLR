@@ -3057,7 +3057,7 @@ input[type=checkbox],input[type=radio]{box-shadow:none;accent-color:var(--ice)}
 .flt .sts{margin-top:7px}.fltneed{gap:8px}.fltneed span{display:inline-flex;gap:7px;align-items:baseline;background:var(--deep);border:1px solid var(--edge);padding:8px 12px;font-size:14.5px}.fltneed b{font-size:17px;color:var(--ice)}
 .kpi.sel{box-shadow:0 0 0 2px var(--ice)}.kpi.sel:hover{box-shadow:0 0 0 2px var(--ice)}
 /* ---------- kitchen ---------- */
-.kt-top{display:flex;align-items:center;gap:18px}.kt-top .gauge{flex:none;margin:-4px 0 -8px -4px}.kt-top>div{flex:1;min-width:0;display:grid;gap:13px}.kt-top h3{font-family:var(--serif);font-size:21px;line-height:1.2;margin:0}.kt-top .b{font-size:14px;color:var(--mid);display:flex;justify-content:space-between;gap:10px;margin-bottom:6px}.kt-top .b b{color:var(--text)}
+.kt-top{display:flex;align-items:center;gap:18px}.kt-top .gauge{flex:none;margin:-4px 0 -8px -4px}.kt-top>div{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:13px;justify-items:stretch}.kt-top .st{white-space:normal;justify-self:start}.kt-top h3{font-family:var(--serif);font-size:21px;line-height:1.2;margin:0}.kt-top .b{font-size:14px;color:var(--mid);display:flex;justify-content:space-between;gap:10px;margin-bottom:6px}.kt-top .b b{color:var(--text)}
 .kt-g{display:grid;gap:12px}.tpt{padding:16px;margin:0;box-shadow:none;border-color:var(--edge)}.tpt.due{border-color:var(--soon-line);box-shadow:none;background:#FFFCF6}.tpt.out{border-color:#F0CBC6;background:#FFF8F7}
 .tpt .hd{display:flex;gap:13px;align-items:flex-start}.tpt .hd>div{flex:1;min-width:0}.tpt .t{font-size:16px;line-height:1.3}.tpt .m{font-size:13.5px;line-height:1.42;color:var(--dim)}.tpt .now{flex:none;text-align:right}.tpt .now b{display:block;font-size:30px;line-height:1;letter-spacing:-.8px;color:var(--ok)}.tpt .now.bad b{color:var(--late)}.tpt .now small{font-size:13px;color:var(--dim)}
 .tpt .wk{gap:5px;margin-top:13px}.tpt .wk span{height:30px;font-size:13.5px;border-radius:8px}.wk .ok{background:var(--ok-bg);color:var(--ok)}.wk .part{background:var(--soon-bg);color:var(--soon)}.wk .bad{background:var(--late);color:#fff}.wk .none{background:var(--deep)}
@@ -3074,7 +3074,8 @@ input[type=checkbox],input[type=radio]{box-shadow:none;accent-color:var(--ice)}
 .role{display:grid;grid-template-columns:118px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid #E6EAF0;font-size:14.5px;line-height:1.45;color:var(--mid);align-items:start}.role:first-of-type{border-top:0}.role .tag{justify-self:start}
 .mbar{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 0;font-size:14.5px}.mbar>span:first-child{font-weight:600}.mbar i{display:block;height:12px;min-width:3px;border-radius:3px 5px 5px 3px;background:var(--c3);transform-origin:0 50%;animation:lkgrow .7s var(--ease) both}.mbar.cat{grid-template-columns:126px minmax(0,1fr) 34px}.mbar.cat i{background:var(--c1)}.mbar b{text-align:right}.mbar small{display:block;font-size:13px;font-weight:500;color:var(--dim)}
 .age{height:38px;border-radius:10px}.age div{font-size:14.5px}.age-l{font-size:13px;color:var(--mid);display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:flex-start;margin-top:10px}.age-l i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
-/* ---------- equipment record ---------- */
+/* ---------- equipment list and record ---------- */
+.eqb-grp{font-size:15px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--text);margin:20px 0 10px}.eqb-grp::after{background:#E6EAF0}.eqc2{border:1px solid rgba(16,34,63,.09);box-shadow:var(--e1);padding:13px;border-radius:14px}.eqc2:hover{box-shadow:var(--e2);border-color:rgba(16,34,63,.09)}.eqb-tools{font-size:13.5px}
 #recordBody .equip{border:1px solid var(--edge);border-radius:14px;background:#fff;padding:14px 15px;margin-bottom:10px;display:flex;gap:13px;font-size:14.5px;line-height:1.5}#recordBody .equip>div{flex:1;min-width:0}#recordBody .equip .cn{font-size:16px;font-weight:700;line-height:1.3}
 .equip .sp{display:flex;flex-wrap:wrap;gap:3px 16px;font-size:13.5px;color:var(--mid);margin:5px 0 8px}.equip .rm{float:none;align-self:flex-start;font-size:13.5px;padding:2px 0 8px 8px}
 #rP div,#rF div{text-transform:lowercase}#rP div::first-letter,#rF div::first-letter{text-transform:uppercase}
@@ -3104,7 +3105,8 @@ table{font-size:14.5px}th{color:var(--dim);font-size:13px;border-bottom:1px soli
 .sheet-hd .tt{font-family:var(--serif);font-weight:700;font-size:23px;letter-spacing:-.2px;line-height:1.2}
 .sheet-hd .no{font-size:13.5px}.sheet-hd .x{width:42px;height:42px;top:13px}
 .kv{gap:10px 12px}.kv .k{font-weight:500}
-.tl{border-left-color:#D5DCE6}
+.tl{border-left-color:#D5DCE6}.tl .it{text-align:left;font-size:15px;line-height:1.45}.tl .it .w{font-size:13.5px}
+.wph.empty{border:1.5px dashed var(--edge-lit);background:var(--deep)!important;color:var(--dim);font-size:13.5px}
 
 /* ---------- Today ---------- */
 .td-hero{border-radius:20px;background:radial-gradient(120% 150% at 88% 0%,#2B5B97 0%,#1A3A6B 42%,#0E1F3D 100%);box-shadow:var(--e2)}
@@ -3129,6 +3131,8 @@ table{font-size:14.5px}th{color:var(--dim);font-size:13px;border-bottom:1px soli
   font-size:14.5px;font-weight:600;line-height:1.35;padding:13px 18px;border-radius:12px;box-shadow:var(--e3);animation:lkup .24s var(--ease)}
 @keyframes lkup{from{opacity:0;transform:translate(-50%,10px)}}
 
+@media(max-width:460px){.flt .go{padding:0 12px}.flt .go .ic{display:none}.kt-top{gap:12px}}
+@media(min-width:760px){.kt-g{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}.act3{grid-template-columns:repeat(3,minmax(0,1fr))}.act3 button{flex-direction:row;min-height:48px}}
 @media(min-width:980px){
   .nav{background:linear-gradient(180deg,#10223F,#0B1830);box-shadow:none}
   .area-b{min-height:46px;color:#C3D0E2}.area.on .area-b{background:rgba(255,255,255,.11)}
@@ -3207,7 +3211,7 @@ const ST={ok:'check',soon:'clock',late:'alert',never:'none',failed:'stop',info:'
 const col=(p,a,b)=>p>=(a||90)?'ok':p>=(b||75)?'soon':'late';
 const num=p=>Math.max(0,Math.min(100,+p||0));
 /* What kind of work or equipment something is, by its category or type words. */
-const CAT=[[/life|fire|safety/i,'shield'],[/boiler|heater|heating|steam/i,'flame'],[/tower|chill|refriger|cooler|freez|ice/i,'snow'],[/water|plumb|pool|pump/i,'drop'],[/electr|light|power/i,'bolt'],[/kitchen|hood|grease/i,'kitchen'],[/hvac|air|fan|coil|heat pump|filter/i,'fan'],[/ground|golf|course/i,'pin'],[/build|door|roof/i,'building'],[/^pm$/i,'calendar'],[/control|bas/i,'chart']];
+const CAT=[[/life|fire|safety/i,'shield'],[/heat pump|rooftop|package|split|air hand|fan coil|hvac/i,'fan'],[/control|\bbas\b/i,'chart'],[/boiler|heater|heating|steam/i,'flame'],[/tower|chill|refriger|cooler|freez|ice/i,'snow'],[/water|plumb|pool|pump/i,'drop'],[/electr|light|power/i,'bolt'],[/kitchen|hood|grease/i,'kitchen'],[/hvac|air|fan|coil|heat pump|filter/i,'fan'],[/ground|golf|course/i,'pin'],[/build|door|roof/i,'building'],[/^pm$/i,'calendar']];
 const cat=s=>{const m=CAT.find(x=>x[0].test(s||''));return m?m[1]:'wrench'};
 const MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 window.LK={icon,has:n=>!!P[n],cat,
@@ -3362,7 +3366,7 @@ window.LK={icon,has:n=>!!P[n],cat,
       <div class="avatar lg" id="moreAv" data-noi18n></div>
       <div style="flex:1;min-width:0">
         <div class="nm" id="who" onclick="closeMore();accountSheet()" title="My account"></div>
-        <div class="dim" style="font-size:12.5px">Tap your name for account and alert settings</div>
+        <div class="dim" style="font-size:13px">Tap your name for account and alert settings</div>
       </div>
       <button class="x" onclick="closeMore()" aria-label="Close">✕</button>
     </div>
@@ -3417,7 +3421,7 @@ window.LK={icon,has:n=>!!P[n],cat,
     </div>
     <details id="dir" open>
       <summary id="dirSum">All equipment by building</summary>
-      <div class="dim" style="margin:2px 0 4px;font-size:12.5px;">Type a new tag and press Open to add equipment.</div>
+      <div class="dim" style="margin:2px 0 4px;font-size:13px;">Type a new tag and press Open to add equipment.</div>
       <div id="chips"></div>
     </details>
   </div>
@@ -3733,7 +3737,7 @@ async function drawReorder(){
     window._RO=d.groups;
     $('pPane').innerHTML=d.groups.map((g,gi)=>'<div class="panel"><div class="eyebrow">'+esc(g.vendor)+' · '+money2(g.total)+'</div>'+
       '<table><tr><th>Part</th><th style="text-align:right">Have</th><th style="text-align:right">Order</th></tr>'+
-      g.items.map(p=>'<tr onclick="partSheet('+p.id+')" style="cursor:pointer"><td><span style="color:var(--text);font-weight:600">'+esc(p.name)+'</span>'+(p.part_no?'<br><span class="dim" style="font-size:11px">'+esc(p.part_no)+'</span>':'')+'</td>'+
+      g.items.map(p=>'<tr onclick="partSheet('+p.id+')" style="cursor:pointer"><td><span style="color:var(--text);font-weight:600">'+esc(p.name)+'</span>'+(p.part_no?'<br><span class="dim" style="font-size:13px">'+esc(p.part_no)+'</span>':'')+'</td>'+
         '<td style="text-align:right;color:'+(p.on_hand<=0?'var(--rose)':'var(--sulfur)')+'">'+qn(p.on_hand)+'</td><td style="text-align:right"><b>'+qn(p.order_qty)+'</b> '+esc(p.uom)+'</td></tr>').join('')+'</table>'+
       '<div class="acts" style="margin-top:10px"><button class="btn-2" onclick="copyOrder('+gi+')">Copy order</button>'+
       (g.email?'<button class="btn-2" onclick="mailOrder('+gi+')">Email order</button>':'')+
@@ -3766,8 +3770,8 @@ async function partSheet(id){
       '<div id="txF"></div><button class="btn full" style="margin-top:12px" onclick="saveTxn()">Save</button>'+errBox('txMsg')+'</div>';
   }
   h+='<div class="panel"><div class="eyebrow">History</div>'+(p.txns.length?'<table>'+p.txns.map(t=>'<tr><td style="white-space:nowrap">'+esc(fmtDate(t.at))+'</td><td>'+
-      esc({use:'Used',receive:'Received',count:'Count',adjust:'Adjust'}[t.kind]||t.kind)+(t.apt?' · '+esc(t.apt):'')+(t.wo_id?' · WO #'+t.wo_id:'')+(t.note&&!t.wo_id?'<br><span class="dim" style="font-size:11px">'+esc(t.note)+'</span>':'')+
-      '<br><span class="dim" style="font-size:11px">'+esc(t.by||'')+'</span></td><td style="text-align:right;font-family:var(--mono);color:'+(t.qty<0?'var(--rose)':'var(--mint)')+'">'+(t.qty>0?'+':'')+qn(t.qty)+'</td></tr>').join('')+'</table>'
+      esc({use:'Used',receive:'Received',count:'Count',adjust:'Adjust'}[t.kind]||t.kind)+(t.apt?' · '+esc(t.apt):'')+(t.wo_id?' · WO #'+t.wo_id:'')+(t.note&&!t.wo_id?'<br><span class="dim" style="font-size:13px">'+esc(t.note)+'</span>':'')+
+      '<br><span class="dim" style="font-size:13px">'+esc(t.by||'')+'</span></td><td style="text-align:right;font-family:var(--mono);color:'+(t.qty<0?'var(--rose)':'var(--mint)')+'">'+(t.qty>0?'+':'')+qn(t.qty)+'</td></tr>').join('')+'</table>'
       :'<div class="dim">No movement yet.</div>')+'</div>';
   if(canWork()) h+='<div class="acts" style="margin-bottom:12px"><button class="btn-2" onclick="partForm(window._P)">Edit part</button><button class="btn-2" style="color:var(--rose)" onclick="delPart('+p.id+')">Remove</button></div>';
   sheet(p.name,p.category,h);
@@ -4007,7 +4011,7 @@ function drawTeam(){
     '<div class="m">'+esc(u.email)+(u.dept?' · '+esc(u.dept):'')+'</div><div class="m" style="color:var(--dim)">'+(u.last_login?'Last in '+esc(ago(u.last_login)):'Never signed in')+(u.phone?' · texts on':'')+(u.must_change?' · temp password':'')+'</div></div></div>';
   let h='<button class="btn full" style="margin-bottom:12px" onclick="userForm()">+ Add a person</button>';
   if(pend.length) h+='<div class="panel"><div class="eyebrow">Waiting for approval · '+pend.length+'</div>'+pend.map(u=>'<div class="att"><div style="flex:1"><div class="t">'+esc(u.name)+'</div><div class="m">'+esc(u.email)+' · signed up '+esc(ago(u.created_at))+'</div></div>'+
-      '<button class="btn" style="padding:7px 12px;font-size:12px" onclick="userSheet('+u.id+')">Review</button></div>').join('')+'</div>';
+      '<button class="btn" style="padding:7px 12px;font-size:13px" onclick="userSheet('+u.id+')">Review</button></div>').join('')+'</div>';
   h+='<div class="sec-h"><span>Active</span><b data-noi18n>'+act.length+'</b></div>'+act.map(card).join('');
   if(off.length) h+='<div class="eyebrow" style="margin-top:14px">Turned off</div>'+off.map(card).join('');
   h+='<div class="panel" style="margin-top:14px"><div class="eyebrow">What each role can do</div>'+TEAM.roles.map(r=>'<div class="role"><span class="tag rl-'+r.key+'">'+esc(r.label)+'</span><span>'+esc(r.help)+'</span></div>').join('')+'</div>';
@@ -4034,7 +4038,7 @@ function showTemp(u,pw,isNew){
   const url=location.origin;
   const msg='Hi '+u.name.split(' ')[0]+', '+(isNew?'your Clubhouse IQ account is set up':'your Clubhouse IQ password was reset')+'.\n\nSign in at '+url+'\nEmail: '+u.email+'\nTemporary password: '+pw+'\n\nIt will ask you to pick your own password.';
   window._INV=msg;
-  sheet(u.name,isNew?'Account created':'Password reset','<div class="panel"><div class="eyebrow">Temporary password</div><div class="linkbox" style="font-size:18px;letter-spacing:1px;text-align:center">'+esc(pw)+'</div>'+
+  sheet(u.name,isNew?'Account created':'Password reset','<div class="panel"><div class="eyebrow">Temporary password</div><div class="linkbox" style="font-size:18px;text-align:center">'+esc(pw)+'</div>'+
     '<div class="dim" style="margin-top:8px">Shown once. They will be asked to change it when they sign in.</div>'+
     '<div class="acts" style="margin-top:12px"><button class="btn" onclick="copyOut(window._INV,\'Invite copied\')">Copy invite</button>'+
     '<button class="btn-2" onclick="location.href=\'mailto:'+esc(u.email)+'?subject=Clubhouse%20IQ%20account&body=\'+encodeURIComponent(window._INV)">Email it</button>'+
@@ -4140,7 +4144,7 @@ async function previewDigest(){
 }
 async function loadAlertLog(){
   try{ const d=await api('/alerts/log');
-    $('alLog').innerHTML=d.log.length?'<table>'+d.log.map(l=>'<tr><td style="white-space:nowrap">'+esc(fmtWhen(l.at))+'</td><td>'+esc(l.channel)+' · '+esc(l.kind)+'<br><span class="dim" style="font-size:11px">'+esc(l.sent_to)+'</span></td><td style="color:'+(l.ok?'var(--mint)':'var(--rose)')+'">'+(l.ok?'sent':'failed')+'</td></tr>').join('')+'</table>':'<div class="dim">Nothing sent yet.</div>'; }
+    $('alLog').innerHTML=d.log.length?'<table>'+d.log.map(l=>'<tr><td style="white-space:nowrap">'+esc(fmtWhen(l.at))+'</td><td>'+esc(l.channel)+' · '+esc(l.kind)+'<br><span class="dim" style="font-size:13px">'+esc(l.sent_to)+'</span></td><td style="color:'+(l.ok?'var(--mint)':'var(--rose)')+'">'+(l.ok?'sent':'failed')+'</td></tr>').join('')+'</table>':'<div class="dim">Nothing sent yet.</div>'; }
   catch(e){}
 }
 
@@ -4153,8 +4157,8 @@ function woVendorBlock(w){
       (META.vendors||[]).map(v=>'<option value="'+v.id+'"'+(v.id===w.vendor_id?' selected':'')+'>'+esc(v.name)+(v.trade?' · '+esc(v.trade):'')+'</option>').join('')+'</select>';
   }else if(w.vendor_name) h+='<div>Sent to <b>'+esc(w.vendor_name)+'</b></div>';
   if(w.vendor_phone&&canWork()) h+='<div style="margin-top:6px"><a href="tel:'+esc(w.vendor_phone.replace(/[^0-9+]/g,''))+'" style="color:var(--ice)">Call '+esc(w.vendor_name)+' · '+esc(w.vendor_phone)+'</a></div>';
-  if((w.invoices||[]).length) h+='<div style="margin-top:8px">'+w.invoices.map(i=>'<div class="m" style="font-family:var(--mono);font-size:11px">Invoice '+esc(i.invoice_no||'#'+i.id)+' · '+esc(i.vendor)+' · '+money2(i.amount)+' · '+esc(i.status)+'</div>').join('')+'</div>';
-  if((w.parts||[]).length) h+='<div style="margin-top:8px">'+w.parts.map(p=>'<div class="m" style="font-family:var(--mono);font-size:11px">'+qn(-p.qty)+' '+esc(p.uom)+' '+esc(p.name)+' · '+money2(-p.qty*p.unit_cost)+'</div>').join('')+'</div>';
+  if((w.invoices||[]).length) h+='<div style="margin-top:8px">'+w.invoices.map(i=>'<div class="m" style="font-family:var(--mono);font-size:13px">Invoice '+esc(i.invoice_no||'#'+i.id)+' · '+esc(i.vendor)+' · '+money2(i.amount)+' · '+esc(i.status)+'</div>').join('')+'</div>';
+  if((w.parts||[]).length) h+='<div style="margin-top:8px">'+w.parts.map(p=>'<div class="m" style="font-family:var(--mono);font-size:13px">'+qn(-p.qty)+' '+esc(p.uom)+' '+esc(p.name)+' · '+money2(-p.qty*p.unit_cost)+'</div>').join('')+'</div>';
   if(canWork()&&w.vendor_id) h+='<button class="btn-2 full" style="margin-top:10px" onclick="invoiceForm('+w.vendor_id+','+w.id+')">Enter their invoice</button>';
   return h+'</div>';
 }
@@ -4227,13 +4231,13 @@ function mapSvg(){
 }
 function drawMap(){
   const n=MAP.buildings, em=n.filter(b=>b.status==='critical').length, wa=n.filter(b=>b.status==='warn').length;
-  const legend='<div class="legend" style="margin-bottom:8px;flex-wrap:wrap;display:flex;gap:12px;font-size:11px;font-family:var(--mono)">'+
+  const legend='<div class="legend" style="margin-bottom:8px;flex-wrap:wrap;display:flex;gap:12px;font-size:13px;font-family:var(--mono)">'+
     [['critical','Emergency'],['warn','Needs attention'],['busy','Open work'],['ok','All clear']].map(([k,l])=>'<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+ST_FILL[k][1]+';margin-right:4px;vertical-align:-1px"></i>'+l+'</span>').join('')+'</div>';
   const use3d=!MAPEDIT&&typeof map3dMount==='function'&&!!document.createElement('canvas').getContext;
   let h='<div class="panel" style="padding:10px"><div class="eyebrow" style="margin-bottom:6px">The grounds'+(MAPEDIT?' · arranging the plan':'')+'</div>'+legend;
-  if(use3d) h+='<div id="map3dHost"></div><div class="dim" style="margin-top:6px;font-size:11px">Drag sideways to turn the grounds. Pinch to zoom, two fingers to move. Tap a building to fly in. Schematic, not to scale.</div>';
+  if(use3d) h+='<div id="map3dHost"></div><div class="dim" style="margin-top:6px;font-size:13px">Drag sideways to turn the grounds. Pinch to zoom, two fingers to move. Tap a building to fly in. Schematic, not to scale.</div>';
   else h+='<div id="mapWrap" style="border-radius:4px;overflow:hidden;border:1px solid var(--edge)">'+mapSvg()+'</div>'+
-    '<div class="dim" style="margin-top:6px;font-size:11px">'+(MAPEDIT?'Drag buildings into place. Drag the dark corner to resize. The 3D view follows this plan.':'Tap a building to see its equipment and open work. Schematic, not to scale.')+'</div>';
+    '<div class="dim" style="margin-top:6px;font-size:13px">'+(MAPEDIT?'Drag buildings into place. Drag the dark corner to resize. The 3D view follows this plan.':'Tap a building to see its equipment and open work. Schematic, not to scale.')+'</div>';
   if(isMgr()) h+='<div class="acts" style="margin-top:10px">'+(MAPEDIT?'<button class="btn" onclick="saveMapLayout()">Save layout</button><button class="btn-2" onclick="MAPEDIT=false;loadMap()">Cancel</button><button class="btn-2" onclick="resetMapLayout()">Reset</button>':'<button class="btn-2" onclick="MAPEDIT=true;drawMap()">Arrange buildings</button>')+'</div>';
   h+='</div>';
   h+='<div class="panel"><div class="eyebrow">Buildings</div>'+n.slice().sort((a,b)=>({critical:0,warn:1,busy:2,ok:3}[a.status]-{critical:0,warn:1,busy:2,ok:3}[b.status])).map(b=>
@@ -4449,7 +4453,7 @@ async function woPhotosBlock(){
   let ph=[]; try{ ph=(await api('/workorders/'+WO.id+'/photos')).photos; }catch(e){}
   const add=canWork()?'<div class="acts" style="margin-top:8px"><button class="btn-2" onclick="pickWoPhoto(\'before\')">+ Before photo</button><button class="btn-2" onclick="pickWoPhoto(\'after\')">+ After photo</button></div>':'';
   if(!ph.length&&!add){ box.innerHTML=''; return; }
-  const col=k=>{ const l=ph.filter(p=>p.kind===k); return '<div style="flex:1;min-width:0"><div style="font-family:var(--mono);font-size:9px;letter-spacing:1.6px;text-transform:uppercase;color:var(--dim);margin:0 0 5px">'+(k==='before'?'Before':k==='after'?'After':'Other')+'</div>'+
+  const col=k=>{ const l=ph.filter(p=>p.kind===k); return '<div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:600;color:var(--dim);margin:0 0 5px">'+(k==='before'?'Before':k==='after'?'After':'Other')+'</div>'+
     (l.length?l.map(p=>'<img class="wph" data-id="'+p.id+'" alt="'+k+' photo" onclick="viewPhoto('+p.id+')">').join(''):'<div class="wph empty">none</div>')+'</div>'; };
   box.innerHTML='<div class="panel"><div class="eyebrow">Photos</div><div style="display:flex;gap:10px">'+col('before')+col('after')+'</div>'+
     (ph.some(p=>p.kind==='other')?'<div style="margin-top:8px">'+col('other')+'</div>':'')+add+'</div>';
@@ -4486,7 +4490,7 @@ function clearSig(){ if(SIG){ SIG.x.clearRect(0,0,SIG.c.width,SIG.c.height); SIG
 function sigPayload(){ const o={signed_by:val('cmSB')}; if(SIG&&SIG.drawn) o.signature=SIG.c.toDataURL('image/png').split(',').pop(); return o; }
 function sigBlock(w){
   if(!w.has_signature&&!w.signed_by) return '';
-  return '<div style="margin-top:10px;border-top:1px solid var(--edge);padding-top:10px"><div style="font-family:var(--mono);font-size:9px;letter-spacing:1.6px;text-transform:uppercase;color:var(--dim);margin:0 0 5px">Signed off'+(w.signed_by?' by '+esc(w.signed_by):'')+'</div>'+
+  return '<div style="margin-top:10px;border-top:1px solid var(--edge);padding-top:10px"><div style="font-size:13.5px;font-weight:600;color:var(--dim);margin:0 0 5px">Signed off'+(w.signed_by?' by '+esc(w.signed_by):'')+'</div>'+
     (w.has_signature?'<img id="woSigImg" alt="Signature" style="max-width:260px;width:100%;background:#fff;border:1px solid var(--edge);border-radius:3px">':'')+'</div>';
 }
 async function loadSig(){ const el=$('woSigImg'); if(!el) return; try{ const r=await fetch('/api/workorders/'+WO.id+'/signature',{headers:{Authorization:'Bearer '+TOKEN}}); if(r.ok) el.src=URL.createObjectURL(await r.blob()); }catch(e){} }
@@ -4518,7 +4522,7 @@ function drawKitchen(){
       '<div class="ft"><div style="display:flex;gap:6px">'+(p.checks>=2?chk('AM',p.am)+chk('PM',p.pm):chk('Today',p.today.length))+'</div>'+(last?'<span class="m" style="flex:1">'+(last.trend?'From BAS trend':'By '+esc(last.by))+'</span>':'')+(canWork()?'<span class="rm" onclick="pointForm('+p.id+')">Edit</span>':'')+'</div></div>';
   }).join('')+'</div>';
   if(canWork()) h+='<button class="btn-2 full" style="margin-top:8px" onclick="pointForm()">+ Add a cooler, freezer, or hot-hold</button>';
-  h+='<div class="dim" style="margin-top:8px;font-size:12px">Coolers 41°F or below, freezers 0°F or below. An out-of-range reading opens a maintenance work order automatically.</div></div>';
+  h+='<div class="dim" style="margin-top:8px;font-size:13px">Coolers 41°F or below, freezers 0°F or below. An out-of-range reading opens a maintenance work order automatically.</div></div>';
   if(!staff){
     h+='<div class="panel"><div class="eyebrow">Scheduled kitchen service</div>'+k.items.map(i=>{
       return '<div class="ln-r" onclick="itemSheet('+i.id+')">'+LK.tile(LK.cat(i.title)==='wrench'?'kitchen':LK.cat(i.title),i.state==='never'?'late':i.state)+'<div><div class="t">'+esc(i.title)+'</div>'+
@@ -4541,7 +4545,7 @@ async function backfillSheet(){
     h+=d.boxes.map(b=>'<div class="tpt"><div class="t">'+esc(b.box)+'</div><div class="m">'+
       (!b.point_id?'Not on the temperature log':!b.trend_n?'No trend history saved':'<b>'+b.adds+'</b> entr'+(b.adds===1?'y':'ies')+(b.days?' over '+b.days+' days, '+rng(b):'')+(b.out_of_range?' · <span style="color:var(--rose)">'+b.out_of_range+' out of range</span>':'')+
         '<br>Trend saved '+esc(fmtDate(String(b.trend_first).slice(0,10)))+' to '+esc(fmtDate(String(b.trend_last).slice(0,10)))+' · '+b.skipped_logged+' shifts already logged by hand')+'</div></div>').join('');
-    if(d.no_trend.length) h+='<div class="dim" style="font-size:12px;margin-top:6px">No BAS trend for: '+esc(d.no_trend.join(', '))+'</div>';
+    if(d.no_trend.length) h+='<div class="dim" style="font-size:13px;margin-top:6px">No BAS trend for: '+esc(d.no_trend.join(', '))+'</div>';
     h+='<div class="acts" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">'+(d.total?'<button class="btn" onclick="backfillRun()">Add '+d.total+' entr'+(d.total===1?'y':'ies')+'</button>':'<span class="dim">Nothing to add.</span>')+
       (d.already_added?'<button class="btn-2" style="color:var(--rose)" onclick="backfillUndo('+d.already_added+')">Remove the '+d.already_added+' filled-in entries</button>':'')+'</div>';
     $('bfBody').innerHTML=h;
@@ -4586,7 +4590,7 @@ async function itemSheet(id){
     '<div class="k">Last done</div><div>'+esc(i.last_done||'No record')+'</div><div class="k">Next due</div><div style="color:'+(i.days!=null&&i.days<0?'var(--rose)':'inherit')+'">'+esc(i.next_due||'')+'</div>'+
     (i.vendor_name?'<div class="k">Vendor</div><div>'+esc(i.vendor_name)+(i.vendor_phone?' · <a href="tel:'+esc(i.vendor_phone.replace(/[^0-9+]/g,''))+'" style="color:var(--ice)">'+esc(i.vendor_phone)+'</a>':'')+'</div>':'')+'</div>'+
     (canWork()?'<div class="acts" style="margin-top:12px"><button class="btn btn-good" onclick="doneForm('+id+')">Mark done</button><button class="btn-2" onclick="itemForm('+id+')">Edit</button></div>':'')+'</div>';
-  h+='<div class="panel"><div class="eyebrow">History</div>'+(log.length?'<table>'+log.map(l=>'<tr><td style="white-space:nowrap"><b>'+esc(l.done_on)+'</b></td><td>'+esc([l.vendor,l.note].filter(Boolean).join(' · ')||'Done')+'<br><span class="dim" style="font-size:11px">'+esc(l.by)+'</span></td></tr>').join('')+'</table>':'<div class="dim">No record yet.</div>')+'</div>';
+  h+='<div class="panel"><div class="eyebrow">History</div>'+(log.length?'<table>'+log.map(l=>'<tr><td style="white-space:nowrap"><b>'+esc(l.done_on)+'</b></td><td>'+esc([l.vendor,l.note].filter(Boolean).join(' · ')||'Done')+'<br><span class="dim" style="font-size:13px">'+esc(l.by)+'</span></td></tr>').join('')+'</table>':'<div class="dim">No record yet.</div>')+'</div>';
   sheet(i.title,'Kitchen service',h);
 }
 function doneForm(id){
@@ -5619,7 +5623,7 @@ function onMfr(){
   const sel=$('rMfr'), out=$('mfrCodes'); if(!sel||!out) return;
   const p=profileFor($('rType').value);
   const m=(p.manufacturers||[]).find(x=>x.name===sel.value);
-  out.innerHTML = m ? '<b style="color:var(--mid);font-family:var(--mono);font-size:9px;letter-spacing:1.4px;">WHERE CODES ARE READ</b><br>'+esc(m.codes) : '';
+  out.innerHTML = m ? '<b style="color:var(--mid);font-family:var(--mono);font-size:13px;">WHERE CODES ARE READ</b><br>'+esc(m.codes) : '';
 }
 function drawSysFields(){
   const box=$('sysFields'); if(!box) return;
@@ -5628,7 +5632,7 @@ function drawSysFields(){
   if(!p.fields||!p.fields.length){ box.innerHTML=''; return; }
   let h='<label class="fl">'+esc(name)+' details</label>';
   p.fields.forEach(f=>{
-    h+='<div class="dim" style="font-size:11.5px;margin:6px 0 3px;">'+esc(f.label)+'</div>'+
+    h+='<div class="dim" style="font-size:13px;margin:6px 0 3px;">'+esc(f.label)+'</div>'+
        '<input type="text" style="margin-bottom:4px;" data-sys="'+esc(f.id)+'" placeholder="'+esc(f.label)+'" value="'+esc(meta[f.id]||'')+'">';
   });
   box.innerHTML=h;
@@ -5829,7 +5833,7 @@ async function loadReports(){
       h+='<div class="mid" style="margin-bottom:10px;">Chiller, boilers, tower, pumps, PHX-1, expansion tank, water treatment, air handlers and fan coils. Several of these logging problems close together usually points to the plant or a water loop, not one unit.</div>'+
          '<table><tr><th>Date</th><th>Equipment</th><th>Reported</th></tr>';
       risk.loopEvents.forEach(e=>h+='<tr><td style="white-space:nowrap">'+esc(fmtDate(e.job_date))+'</td><td><b>'+esc(e.apt)+'</b></td><td>'+
-        (e.error_code?'<span style="font-family:var(--mono);font-weight:600;color:var(--sulfur);font-size:12px">['+esc(e.error_code)+']</span> ':'')+esc(e.reported)+'</td></tr>');
+        (e.error_code?'<span style="font-family:var(--mono);font-weight:600;color:var(--sulfur);font-size:13px">['+esc(e.error_code)+']</span> ':'')+esc(e.reported)+'</td></tr>');
       h+='</table>';
     }
     h+='</div>';
@@ -5839,7 +5843,7 @@ async function loadReports(){
     else{
       h+='<div class="mid" style="margin-bottom:10px;">'+risk.switchRisk.length+' piece'+(risk.switchRisk.length>1?'s':'')+' of equipment with a safety device missing, failed, or bypassed.</div>'+
          '<table><tr><th>Equipment</th><th>Device</th><th>Status</th></tr>';
-      risk.switchRisk.forEach(u=>h+='<tr><td><b>'+esc(u.apt)+'</b><br><span class="dim" style="font-size:11px">'+esc(u.building||'')+'</span></td><td>'+esc(u.safety_label)+
+      risk.switchRisk.forEach(u=>h+='<tr><td><b>'+esc(u.apt)+'</b><br><span class="dim" style="font-size:13px">'+esc(u.building||'')+'</span></td><td>'+esc(u.safety_label)+
         '</td><td>'+LK.status('failed',u.switch_present==='no'?'Missing':'Not working')+'</td></tr>');
       h+='</table>';
     }
@@ -6040,7 +6044,7 @@ function newWoForm(apt){
     '<div><label class="fl">Category</label><select id="nwC">'+(META.categories||['General']).map(c=>'<option'+(c==='General'?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div></div>'+
     '<div class="row"><div><label class="fl">Assign to</label><select id="nwS">'+staffOptions(ME?ME.name:'')+'</select></div>'+
     '<div><label class="fl">Due</label><input type="date" id="nwDue"></div></div>'+
-    '<div class="dim" style="margin-top:6px;font-size:12px;">Leave priority on Let AI decide and the AI reads the work order and sets it. Leave due blank and it is set from priority: emergency today, high tomorrow, normal a week, low a month.</div>'+
+    '<div class="dim" style="margin-top:6px;font-size:13px;">Leave priority on Let AI decide and the AI reads the work order and sets it. Leave due blank and it is set from priority: emergency today, high tomorrow, normal a week, low a month.</div>'+
     '<div class="row" style="margin-top:12px;"><button class="btn-2" onclick="$(\'woNewBox\').innerHTML=\'\'">Cancel</button><button class="btn" onclick="saveNewWo()">Create</button></div>'+
     '<div class="dim" id="nwMsg" style="margin-top:8px;"></div>'+tagList()+bldgList()+'</div>';
   $('nwT').focus();
@@ -6135,7 +6139,7 @@ function drawWoSheet(scrollTo){
   if(w.description) h+='<div style="margin-top:12px;font-size:14px;white-space:pre-wrap;line-height:1.55;">'+esc(w.description)+'</div>';
   if(w.has_photo) h+='<div style="margin-top:12px;"><img class="wo-photo" id="woImg" alt="Photo from the request"></div>';
   if(open && canWork()){
-    h+='<div class="row" style="margin-top:12px;"><div><label class="fl" style="margin-top:0;">Priority</label><select onchange="woSet({priority:this.value})">'+
+    h+='<div class="row" style="margin-top:12px;"><div><label class="fl" style="margin-top:0;">Priority</label><select style="text-transform:capitalize" onchange="woSet({priority:this.value})">'+
        META.priorities.map(p=>'<option'+(p===w.priority?' selected':'')+'>'+p+'</option>').join('')+'</select></div>'+
        '<div><label class="fl" style="margin-top:0;">Assigned</label><select onchange="woSet({assigned_to:this.value})">'+staffOptions(w.assigned_to)+'</select></div></div>'+
        '<div class="row"><div><label class="fl">Due</label><input type="date" value="'+esc(w.due_date||'')+'" onchange="woSet({due_date:this.value})"></div>'+
@@ -6260,7 +6264,7 @@ function drawPm(t){
     '<div class="stat"><div class="n">'+soon.length+'</div><div class="l">next 14 days</div></div></div>'+
     '<div class="row" style="margin-top:12px;"><button class="btn" onclick="newPmForm()">+ PM task</button>'+
     '<button class="btn-2" onclick="starterPlan()">Load standard plan</button></div>'+
-    '<div class="dim" style="margin-top:8px;font-size:12px;">Standard plan adds the usual PM for every piece of equipment on file by type: LWCO tests, tower inspections, pump rotation, filter changes, water tests. Skips anything already scheduled.</div>'+
+    '<div class="dim" style="margin-top:8px;font-size:13px;">Standard plan adds the usual PM for every piece of equipment on file by type: LWCO tests, tower inspections, pump rotation, filter changes, water tests. Skips anything already scheduled.</div>'+
     '<div id="pmNewBox"></div></div>';
   if(!PMS.length) h+='<div class="empty"><div class="big">No PM scheduled</div>Load the standard plan or add tasks one at a time.</div>';
   const sec=(title,list)=>{ if(!list.length) return '';
@@ -6349,7 +6353,7 @@ function drawDash(d){
   h+='<div class="panel"><div class="eyebrow">Repairs and requests, last 8 weeks</div>'+
      '<div class="legend"><span><i style="background:'+C_CREATED+'"></i>Opened</span><span><i style="background:'+C_DONE+'"></i>Closed</span></div>'+
      '<div class="chart-wrap" id="trendWrap">'+trendSvg(d.weeks)+'<div class="chart-tip" id="trendTip"></div></div>'+
-     '<details style="margin-top:6px"><summary class="dim" style="cursor:pointer;font-size:12px">Table view</summary><table style="margin-top:6px"><tr><th>Week of</th><th>Opened</th><th>Closed</th></tr>'+
+     '<details style="margin-top:6px"><summary class="dim" style="cursor:pointer;font-size:13px">Table view</summary><table style="margin-top:6px"><tr><th>Week of</th><th>Opened</th><th>Closed</th></tr>'+
      d.weeks.map(x=>'<tr><td><b>'+esc(fmtDate(x.week))+'</b></td><td>'+x.created+'</td><td>'+x.completed+'</td></tr>').join('')+'</table></details>'+
      '<div class="stats" style="margin-top:12px">'+
        '<div class="stat"><div class="n">'+w.done_30+'</div><div class="l">closed, 30 days</div></div>'+
@@ -6365,7 +6369,7 @@ function drawDash(d){
     const A=[[ag.d0,'#5F82B0','Under a day','&lt;1 day'],[ag.d1,'#2460A8','1 to 3 days','1-3 days'],[ag.d3,'#17325C','3 to 7 days','3-7 days'],[ag.d7,'var(--late-line)','Over a week','7+ days']];
     h+='<div class="age">'+A.map(x=>seg(x[0],x[1],x[2])).join('')+'</div><div class="age-l">'+A.map(x=>'<span><i style="background:'+x[1]+'"></i>'+x[3]+' '+x[0]+'</span>').join('')+'</div>';
   }
-  h+='<div class="dim" style="margin-top:6px;font-size:12px;">PM work orders are left out of this and the trend. They have their own due dates.</div></div>';
+  h+='<div class="dim" style="margin-top:6px;font-size:13px;">PM work orders are left out of this and the trend. They have their own due dates.</div></div>';
 
   // PM
   h+='<div class="panel"><div class="eyebrow">Preventive maintenance</div><div class="stats">'+
@@ -6390,7 +6394,7 @@ function drawDash(d){
      '<div class="stat"><div class="n" style="color:var(--mint)">$'+d.month.cost_avoided.toLocaleString()+'</div><div class="l">avoided this month</div></div>'+
      '<div class="stat"><div class="n">'+d.month.hours+'</div><div class="l">hours this month</div></div>'+
      '<div class="stat"><div class="n" style="color:var(--mint)">$'+d.ytd.cost_avoided.toLocaleString()+'</div><div class="l">avoided this year</div></div></div>'+
-     '<div class="dim" style="margin-top:8px;font-size:12px;">What the same work would have cost from an outside contractor, as logged on each job.</div></div>';
+     '<div class="dim" style="margin-top:8px;font-size:13px;">What the same work would have cost from an outside contractor, as logged on each job.</div></div>';
 
   if(d.byCategory.length){
     h+='<div class="panel"><div class="eyebrow">What the work is, last 30 days</div>'+
@@ -6575,7 +6579,7 @@ window.newPmForm = function (apt, pm) {
       '<label class="ck-row" style="border:0;padding-top:12px"><input type="checkbox" id="pmSD"' + (e.needs_shutdown ? ' checked' : '') + '><span>Needs the unit shut down. Keeps it off no-work event days and shows the club-hours window.</span></label>' +
       '<label class="fl">Checklist <span style="text-transform:none;letter-spacing:0">(one step per line)</span></label>' +
       '<textarea id="pmC" rows="6" placeholder="Replace filters&#10;Cold deck temp [°F 50-60]&#10;Blower motor amps [A]">' + esc(e.checklist || '') + '</textarea>' +
-      '<div class="dim" style="font-size:12px;margin-top:4px">To log a number, end the line with the unit and range in brackets: <code>Cold deck temp [°F 50-60]</code>, <code>Filter pressure drop [in. w.c. max 1.0]</code>, or just <code>Motor amps [A]</code>. A reading outside the range opens a repair work order.</div>' +
+      '<div class="dim" style="font-size:13px;margin-top:4px">To log a number, end the line with the unit and range in brackets: <code>Cold deck temp [°F 50-60]</code>, <code>Filter pressure drop [in. w.c. max 1.0]</code>, or just <code>Motor amps [A]</code>. A reading outside the range opens a repair work order.</div>' +
       '<label class="fl">Parts kit <span style="text-transform:none;letter-spacing:0">(pre-fills close-out and the shopping list)</span></label><div id="kitList"></div>' +
       '<input id="kitQ" placeholder="Search stock to add a part" autocomplete="off"><div id="kitRes"></div>' +
       '<div class="row" style="margin-top:12px;"><button class="btn-2" onclick="$(\'pmNewBox\').innerHTML=\'\'">Cancel</button>' +
@@ -6589,11 +6593,11 @@ window.newPmForm = function (apt, pm) {
       if (v === 'seasonal') {
         h = '<div class="row"><div><label class="fl">Month</label>' + sel('pmSM', MONTHS_FULL.map((m, i) => [i + 1, m]), sm) + '</div>' +
           '<div><label class="fl">Day</label><input id="pmSDay" type="number" min="1" max="31" value="' + sd + '"></div></div>' +
-          '<input type="hidden" id="pmF" value="365"><div class="dim" style="font-size:12px;margin-top:4px">Good for spring tower startup, fall boiler service, and the free cooling test before cold weather.</div>';
+          '<input type="hidden" id="pmF" value="365"><div class="dim" style="font-size:13px;margin-top:4px">Good for spring tower startup, fall boiler service, and the free cooling test before cold weather.</div>';
       } else if (v === 'runtime') {
         h = '<div class="row"><div><label class="fl">Run hours between</label><input id="pmRH" type="number" min="1" value="' + esc(e.run_hours || 2000) + '"></div>' +
           '<div>' + freqSel('Or at most') + '</div></div>' +
-          '<div class="dim" style="font-size:12px;margin-top:4px">Log the hour meter on the equipment record or when closing out. It comes due when the hours run out, or after the day limit if nobody reads the meter.</div>';
+          '<div class="dim" style="font-size:13px;margin-top:4px">Log the hour meter on the equipment record or when closing out. It comes due when the hours run out, or after the day limit if nobody reads the meter.</div>';
       } else {
         h = '<div class="row"><div>' + freqSel('Repeats') + '</div><div><label class="fl">Next due</label><input type="date" id="pmD" value="' + esc(e.next_due || today()) + '"></div></div>';
       }
@@ -6627,7 +6631,7 @@ function drawKit() {
   el.innerHTML = PMKIT.map((x, i) => '<div class="pkr on"><span style="flex:1">' + esc(x.name) + '</span>' +
     '<input type="number" step="any" min="0" value="' + x.qty + '" style="width:70px;padding:6px" onchange="PMKIT[' + i + '].qty=+this.value">' +
     '<span class="dim" style="width:34px">' + esc(x.uom || '') + '</span><span class="rm" onclick="PMKIT.splice(' + i + ',1);drawKit()">✕</span></div>').join('') ||
-    '<div class="dim" style="font-size:12px;margin-bottom:6px">No kit. Filter and belt kits can be set up from the sizes on each record (PM, then Parts).</div>';
+    '<div class="dim" style="font-size:13px;margin-bottom:6px">No kit. Filter and belt kits can be set up from the sizes on each record (PM, then Parts).</div>';
 }
 window.savePm = async function (id) {
   const tt = $('pmTT').value;
@@ -6660,21 +6664,21 @@ async function drawRounds() {
     '<div class="row" style="margin-top:8px"><input id="scanType" placeholder="Or type a tag: AHU-2" style="font-family:var(--mono);text-transform:uppercase" list="tagList">' +
     '<button class="btn-2" style="flex:0 0 auto" onclick="scanOpen($(\'scanType\').value)">Go</button></div>' + tagList() +
     '<input type="file" id="scanIn" accept="image/*" capture="environment" style="display:none">' +
-    '<div class="dim" id="scanMsg" style="margin-top:6px;font-size:12px">Scan the QR tag on a unit to open the PM due on it. Walk names come from where each unit is; rename one on its record.</div></div>';
+    '<div class="dim" id="scanMsg" style="margin-top:6px;font-size:13px">Scan the QR tag on a unit to open the PM due on it. Walk names come from where each unit is; rename one on its record.</div></div>';
   if (!d.routes.length) h += '<div class="empty"><div class="big">Nothing due in this window</div>Pick a longer window, or check the Schedule.</div>';
   d.routes.forEach((r, ri) => {
     h += '<div class="panel"><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">' +
       '<div style="font-family:var(--disp);font-size:17px;font-weight:700;line-height:1.25">' + esc(r.name) + '</div>' +
-      '<div class="dim" style="font-size:12px;margin-top:2px">' + r.stops.length + ' stop' + (r.stops.length > 1 ? 's' : '') + ' · ' + r.count + ' task' + (r.count > 1 ? 's' : '') +
+      '<div class="dim" style="font-size:13px;margin-top:2px">' + r.stops.length + ' stop' + (r.stops.length > 1 ? 's' : '') + ' · ' + r.count + ' task' + (r.count > 1 ? 's' : '') +
       (r.late ? ' · <span style="color:var(--rose)">' + r.late + ' overdue</span>' : '') + (r.shutdown ? ' · ' + r.shutdown + ' need shutdown' : '') + '</div></div>' +
-      '<button class="btn-2" style="flex:0 0 auto;padding:7px 10px;font-size:12px" onclick="printTags(' + ri + ')">Tags</button></div>';
+      '<button class="btn-2" style="flex:0 0 auto;padding:7px 10px;font-size:13px" onclick="printTags(' + ri + ')">Tags</button></div>';
     if (r.parts.length) h += '<div class="note n-warr" style="margin:10px 0 4px;color:var(--text)"><b style="color:var(--mint)">Pull before you go</b>' +
       r.parts.map(p => esc(qn(p.qty) + ' ' + p.uom + ' ' + p.name) + (p.on_hand < p.qty ? ' <span style="color:var(--rose)">(' + qn(p.on_hand) + ' on hand)</span>' : '') + (p.location ? ' <span class="dim">· ' + esc(p.location) + '</span>' : '')).join('<br>') + '</div>';
     r.stops.forEach((s, i) => {
       h += '<div style="border-top:1px solid var(--edge);padding:10px 0 4px;display:flex;gap:10px">' +
-        '<div style="flex:0 0 26px;height:26px;border-radius:50%;background:var(--ice);color:#F3EFE5;font-family:var(--mono);font-size:12px;display:flex;align-items:center;justify-content:center">' + (i + 1) + '</div>' +
+        '<div style="flex:0 0 26px;height:26px;border-radius:50%;background:var(--ice);color:#F3EFE5;font-family:var(--mono);font-size:13px;display:flex;align-items:center;justify-content:center">' + (i + 1) + '</div>' +
         '<div style="flex:1;min-width:0"><div style="font-family:var(--mono);font-weight:600">' + esc(s.apt || 'No tag') + '<span class="dim" style="font-weight:400"> · ' + esc(s.type) + '</span></div>' +
-        (s.location ? '<div class="dim" style="font-size:12px">' + esc(s.location) + '</div>' : '') +
+        (s.location ? '<div class="dim" style="font-size:13px">' + esc(s.location) + '</div>' : '') +
         s.wos.map(w => '<div class="att" onclick="openWo(' + w.id + ')" style="padding:7px 0"><div style="flex:1;min-width:0"><div class="t">' + esc(w.title) + '</div>' +
           '<div class="m">' + (w.late ? '<span style="color:var(--rose)">overdue since ' + esc(fmtDate(w.due_date)) + '</span>' : 'due ' + esc(fmtDate(w.due_date))) +
           (w.readings ? ' · ' + w.readings + ' reading' + (w.readings > 1 ? 's' : '') : '') + (w.assigned_to ? ' · ' + esc(w.assigned_to) : '') + '</div></div>' +
@@ -6775,7 +6779,7 @@ async function drawKits() {
     '<div class="stat"><div class="n">' + d.with_kits + '</div><div class="l">PMs with kits</div></div></div>' +
     (canWork() ? '<div class="row" style="margin-top:12px">' + (short.length ? '<button class="btn" onclick="copyPmOrder()">Copy order list</button>' : '') +
       '<button class="btn-2" onclick="suggestKits()">Set up kits from records</button></div>' : '') +
-    '<div class="dim" id="kitMsg" style="margin-top:8px;font-size:12px">' + (d.without_kits ? d.without_kits + ' filter or belt PMs have no kit yet. "Set up kits" reads the filter size and count and the belt size typed on each record.' : 'Counts each PM as many times as it comes due in the window.') + '</div></div>';
+    '<div class="dim" id="kitMsg" style="margin-top:8px;font-size:13px">' + (d.without_kits ? d.without_kits + ' filter or belt PMs have no kit yet. "Set up kits" reads the filter size and count and the belt size typed on each record.' : 'Counts each PM as many times as it comes due in the window.') + '</div></div>';
   const line = r => '<div class="att" style="cursor:default"><div style="flex:1;min-width:0"><div class="t">' + esc(r.name) + '</div>' +
     '<div class="m">need ' + qn(r.need) + ' · on hand ' + qn(r.on_hand) + (r.vendor ? ' · ' + esc(r.vendor) : '') + (r.location ? ' · ' + esc(r.location) : '') + '</div>' +
     '<div class="m" style="margin-top:2px">' + esc(r.uses.slice(0, 4).join(', ') + (r.uses.length > 4 ? ' +' + (r.uses.length - 4) : '')) + '</div></div>' +
@@ -6815,7 +6819,7 @@ async function drawScore() {
     kpi(pct(d.planned_pct), 'Planned work', d.planned + ' PM, ' + d.reactive + ' repairs', d.planned_pct == null ? '' : d.planned_pct >= 60 ? 'good' : d.planned_pct < 35 ? 'bad' : '') +
     kpi(d.overdue_count, 'PM overdue now', d.active + ' active tasks', d.overdue_count ? 'bad' : 'good', "goPm('schedule')") +
     kpi(d.out_of_range, 'Readings out of range', d.readings + ' logged, ' + d.repairs_from_readings + ' repair' + (d.repairs_from_readings === 1 ? '' : 's') + ' opened', d.out_of_range ? '' : 'good') +
-    '</div><div class="dim" style="font-size:12px;margin-top:10px">Planned work is PM as a share of all closed work. Most well-run plants aim for 60% or more. Planned hours: ' + pct(d.planned_hours_pct) + ' (' + d.planned_hours + ' of ' + Math.round((d.planned_hours + d.reactive_hours) * 10) / 10 + ' hrs).</div></div>';
+    '</div><div class="dim" style="font-size:13px;margin-top:10px">Planned work is PM as a share of all closed work. Most well-run plants aim for 60% or more. Planned hours: ' + pct(d.planned_hours_pct) + ' (' + d.planned_hours + ' of ' + Math.round((d.planned_hours + d.reactive_hours) * 10) / 10 + ' hrs).</div></div>';
   h += '<div class="panel"><div class="eyebrow">Last six months</div><div class="legend"><span><i style="background:var(--c1)"></i>PM on time</span><span><i style="background:var(--c2)"></i>Planned share</span></div>' + scoreChart(d.months) + '</div>';
   if (d.out_recent.length) h += '<div class="panel"><div class="eyebrow">Recent readings out of range</div>' + d.out_recent.map(r =>
     '<div class="att"' + (r.repair ? ' onclick="openWo(' + r.repair + ')"' : '') + '><div style="flex:1;min-width:0"><div class="t">' + esc(r.step) + ' · ' + esc(r.value + (r.uom ? ' ' + r.uom : '')) + '</div>' +
@@ -6826,7 +6830,7 @@ async function drawScore() {
   if (d.by_category.length) h += '<div class="panel"><div class="eyebrow">On time by trade, ' + SCDAYS + ' days</div>' + d.by_category.map(c =>
     '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--edge)"><div style="flex:0 0 120px;font-size:13px">' + esc(c.category) + '</div>' +
     '<div style="flex:1;height:8px;background:var(--raised);border-radius:4px;overflow:hidden"><div style="height:100%;width:' + c.pct + '%;background:' + (c.pct >= 90 ? 'var(--mint)' : c.pct < 75 ? 'var(--rose)' : 'var(--sulfur)') + '"></div></div>' +
-    '<div style="flex:0 0 76px;text-align:right;font-family:var(--mono);font-size:12px">' + c.pct + '% of ' + c.n + '</div></div>').join('') + '</div>';
+    '<div style="flex:0 0 76px;text-align:right;font-family:var(--mono);font-size:13px">' + c.pct + '% of ' + c.n + '</div></div>').join('') + '</div>';
   $('pmBody').innerHTML = h;
 }
 function scoreChart(months) {
@@ -6856,7 +6860,7 @@ async function drawHours(edit) {
     (d.rules.length ? d.rules.map(r => '<div class="att"' + (isMgr() ? ' onclick="hoursForm(' + r.id + ')"' : ' style="cursor:default"') + '><div style="flex:1;min-width:0"><div class="t">' + esc(r.building) + '</div>' +
       '<div class="m">' + esc(daysTxt(r.days)) + ' · open ' + esc(r.start_time) + ' to ' + esc(r.end_time) + (r.note ? ' · ' + esc(r.note) : '') + '</div></div>' + (isMgr() ? '<span class="dim">Edit</span>' : '') + '</div>').join('')
       : '<div class="dim">No club hours set.</div>') +
-    (isMgr() ? '<button class="btn-2" style="margin-top:12px" onclick="hoursForm()">+ Building hours</button>' : '<div class="dim" style="margin-top:10px;font-size:12px">A manager can change these.</div>') +
+    (isMgr() ? '<button class="btn-2" style="margin-top:12px" onclick="hoursForm()">+ Building hours</button>' : '<div class="dim" style="margin-top:10px;font-size:13px">A manager can change these.</div>') +
     '<div id="hrBox"></div></div>';
   h += '<div class="panel"><div class="eyebrow">When can it come down?</div><div class="row"><input id="hrB" list="woBldgList" placeholder="Building" value="Clubhouse"><button class="btn-2" style="flex:0 0 auto" onclick="hoursLook()">Check</button></div>' + bldgList() + '<div id="hrOut" style="margin-top:8px"></div></div>';
   $('pmBody').innerHTML = h;
@@ -6901,10 +6905,10 @@ window.completeForm = async function () {
   if (reads.length) {
     h += '<div class="eyebrow" style="margin-top:4px">Readings</div><div id="rdList">' + reads.map((s, i) =>
       '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--edge)"><div style="flex:1;min-width:0;font-size:14px">' + esc(s.label) +
-      (rngText(s) ? '<div class="dim" style="font-size:11px;font-family:var(--mono)">normal ' + esc(rngText(s)) + (s.uom ? ' ' + esc(s.uom) : '') + '</div>' : '') + '</div>' +
+      (rngText(s) ? '<div class="dim" style="font-size:13px;font-family:var(--mono)">normal ' + esc(rngText(s)) + (s.uom ? ' ' + esc(s.uom) : '') + '</div>' : '') + '</div>' +
       '<input type="number" step="any" inputmode="decimal" data-i="' + i + '" class="rdIn" style="width:92px;padding:8px;font-family:var(--mono)">' +
-      '<span class="dim" style="width:44px;font-size:12px">' + esc(s.uom || '') + '</span></div>').join('') +
-      '</div><div class="dim" id="rdWarn" style="font-size:12px;margin-top:6px">Leave a reading blank if you could not take it.</div>';
+      '<span class="dim" style="width:44px;font-size:13px">' + esc(s.uom || '') + '</span></div>').join('') +
+      '</div><div class="dim" id="rdWarn" style="font-size:13px;margin-top:6px">Leave a reading blank if you could not take it.</div>';
   }
   if (checks.length) h += '<div id="ckList" style="margin-top:8px">' + checks.map(c => '<label class="ck-row"><input type="checkbox" data-c="' + esc(c.line) + '" checked><span>' + esc(c.label) + '</span></label>').join('') + '</div>';
   const showMeter = pm && w.apt && (pm.trigger_type === 'runtime' || (pm.runtime && pm.runtime.meter != null));
@@ -6985,23 +6989,23 @@ async function loadReadings(apt) {
     const d = await api('/unit/' + encodeURIComponent(apt) + '/readings');
     if (!UNIT || UNIT.apt !== apt || !$('rdPanel')) return;
     let h = '<div class="eyebrow">Readings and run hours</div>';
-    h += '<div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap"><div style="flex:1;min-width:140px"><div class="dim" style="font-size:11px;font-family:var(--mono);text-transform:uppercase;letter-spacing:1px">Hour meter</div>' +
+    h += '<div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap"><div style="flex:1;min-width:140px"><div class="dim" style="font-size:13px;font-family:var(--mono);text-transform:uppercase;">Hour meter</div>' +
       '<div style="font-family:var(--disp);font-size:22px;font-weight:700">' + (d.runtime_hours == null ? '—' : esc(qn(d.runtime_hours)) + ' hrs') + '</div>' +
-      '<div class="dim" style="font-size:12px">' + (d.runtime_at ? 'read ' + esc(fmtDate(d.runtime_at)) : 'Not read yet') + (d.rate ? ' · about ' + esc(qn(Math.round(d.rate * 10) / 10)) + ' hrs a day' : '') + '</div></div>' +
+      '<div class="dim" style="font-size:13px">' + (d.runtime_at ? 'read ' + esc(fmtDate(d.runtime_at)) : 'Not read yet') + (d.rate ? ' · about ' + esc(qn(Math.round(d.rate * 10) / 10)) + ' hrs a day' : '') + '</div></div>' +
       (canWork() ? '<div style="display:flex;gap:6px;flex:1;min-width:200px"><input type="number" step="any" id="rtIn" placeholder="New reading"><button class="btn-2" style="flex:0 0 auto" onclick="saveRuntime()">Log</button></div>' : '') + '</div>' +
-      (canWork() ? '<label class="ck-row" style="border:0;font-size:12px;padding:6px 0 0"><input type="checkbox" id="rtReset"><span>Meter was reset or replaced</span></label>' : '') +
-      '<div class="dim" id="rtMsg" style="font-size:12px"></div>';
+      (canWork() ? '<label class="ck-row" style="border:0;font-size:13px;padding:6px 0 0"><input type="checkbox" id="rtReset"><span>Meter was reset or replaced</span></label>' : '') +
+      '<div class="dim" id="rtMsg" style="font-size:13px"></div>';
     if (!d.series.length) h += '<div class="dim" style="margin-top:12px">No readings yet. They show up here after a PM with readings is closed out.</div>';
     d.series.forEach(s => {
       h += '<div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--edge)"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">' +
         '<div style="font-weight:600;font-size:14px">' + esc(s.step) + '</div><div style="font-family:var(--mono);font-size:13px;' + (s.points[s.points.length - 1].ok ? '' : 'color:var(--rose)') + '">' + esc(qn(s.last) + (s.uom ? ' ' + s.uom : '')) + '</div></div>' +
-        '<div class="dim" style="font-size:11px;font-family:var(--mono)">' + (rngText(s) ? 'normal ' + esc(rngText(s)) + ' · ' : '') + s.points.length + ' reading' + (s.points.length > 1 ? 's' : '') +
+        '<div class="dim" style="font-size:13px;font-family:var(--mono)">' + (rngText(s) ? 'normal ' + esc(rngText(s)) + ' · ' : '') + s.points.length + ' reading' + (s.points.length > 1 ? 's' : '') +
         (s.out ? ' · <span style="color:var(--rose)">' + s.out + ' out of range</span>' : '') +
         (s.drift ? ' · <span style="color:var(--ember)">trending ' + s.drift + '</span>' : '') + '</div>' + spark(s) + '</div>';
     });
     if (canWork()) h += '<details style="margin-top:14px"><summary class="dim" style="cursor:pointer;font-size:13px">PM walk: ' + esc(d.route) + '</summary>' +
       row2(F('Walk name', inp('rtRoute', d.route_custom, d.route)), F('Stop order', inp('rtOrd', d.route_order || '', '1', 'number'))) +
-      '<button class="btn-2" style="margin-top:8px" onclick="saveRoute()">Save walk</button><div class="dim" style="font-size:12px;margin-top:6px">Leave the name blank to use the building and location. Units with the same walk name are grouped on Rounds.</div></details>';
+      '<button class="btn-2" style="margin-top:8px" onclick="saveRoute()">Save walk</button><div class="dim" style="font-size:13px;margin-top:6px">Leave the name blank to use the building and location. Units with the same walk name are grouped on Rounds.</div></details>';
     $('rdPanel').innerHTML = h;
   } catch (e) { $('rdPanel').innerHTML = '<div class="eyebrow">Readings and run hours</div><div class="dim">' + esc(e.message) + '</div>'; }
 }
@@ -15028,7 +15032,7 @@ function fltEdit(id){
     '<label class="fl">Filter size and count</label><div id="fltRows">'+rows.map((r,i)=>'<div class="fltrow">'+
       '<input class="fsz" value="'+esc(r.size)+'" placeholder="16x24x2" inputmode="decimal"'+(wr?'':' disabled')+'>'+
       '<input class="q fq" type="number" min="1" value="'+esc(r.qty)+'" placeholder="Qty"'+(wr?'':' disabled')+'></div>').join('')+'</div>'+
-    (wr?'<div class="dim" style="font-size:12px">Leave a row blank to drop it.</div>':'')+
+    (wr?'<div class="dim" style="font-size:13px">Leave a row blank to drop it.</div>':'')+
     '<label style="display:flex;gap:10px;align-items:center;margin-top:14px;font-size:15px"><input type="checkbox" id="fltOk" style="width:22px;height:22px;margin:0"'+(u.confirmed?' checked':'')+(wr?'':' disabled')+'> Size checked at the unit</label>'+
     '<label style="display:flex;gap:10px;align-items:center;margin-top:10px;font-size:15px"><input type="checkbox" id="fltWash" style="width:22px;height:22px;margin:0"'+(u.wash?' checked':'')+(wr?'':' disabled')+'> Washable (no filters to buy)</label>'+
     F('Change every (days)',inp('fltEvery',u.every,'90','number',wr?'':' disabled'))+
@@ -15932,7 +15936,7 @@ function ddHtml(){
   return '<div class="eyebrow" style="margin-top:14px">Degree days, base '+DD.base+'°F</div>'+
     '<div class="mid" style="font-size:14px">'+e2(fmtDay(last.day))+': '+last.hdd+' heating, '+last.cdd+' cooling (high '+Math.round(last.hi)+'°, low '+Math.round(last.lo)+'°)</div>'+
     '<div class="mid" style="font-size:14px">This month so far: '+sum(mtd,k)+' '+nm+' degree days'+(lyd.length>=mtd.length-2&&lyd.length?', '+sum(lyd,k)+' by this date last year':'')+'.</div>'+
-    '<div class="dim" style="font-size:12px">From '+e2(DD.source_note)+'.</div>';
+    '<div class="dim" style="font-size:13px">From '+e2(DD.source_note)+'.</div>';
 }
 const fmtDay=d=>{try{return new Date(d+'T12:00:00').toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})}catch(e){return d}};
 
@@ -15983,7 +15987,7 @@ function refStatusLine(a){
 }
 function refEventRow(e){
   return '<div style="padding:7px 0;border-bottom:1px solid var(--edge);font-size:13.5px"><div style="display:flex;justify-content:space-between;gap:8px"><span><b>'+e2(e.kind_label||REF_EV[e.kind]||e.kind)+'</b>'+(e.lbs!=null?' · '+e.lbs+' lb':'')+(e.leak_rate!=null?' · '+e.leak_rate+'% a year':'')+(e.result?' · '+e2(e.result):'')+'</span><span class="dim">'+e2(fmtD(e.on_date))+'</span></div>'+
-    '<div class="dim" style="font-size:12px">'+[e.tech,e.cert?'cert '+e.cert:'',e.wo_id?'work order #'+e.wo_id:''].filter(Boolean).map(e2).join(' · ')+(e.notes?'<br>'+e2(e.notes):'')+
+    '<div class="dim" style="font-size:13px">'+[e.tech,e.cert?'cert '+e.cert:'',e.wo_id?'work order #'+e.wo_id:''].filter(Boolean).map(e2).join(' · ')+(e.notes?'<br>'+e2(e.notes):'')+
     (ME&&['admin','manager'].includes(ME.role)?' <a href="#" onclick="refDelEv('+e.id+');return false">Remove</a>':'')+'</div></div>';
 }
 function refApplianceHtml(a){
@@ -16008,7 +16012,7 @@ function refFormHtml(a,suggest){
     '<input id="refFn'+k+'" placeholder="Name, e.g. Walk-in cooler or Chiller circuit 1" value="'+e2(a.name||'')+'">'+
     '<div style="display:flex;gap:8px"><input id="refFg'+k+'" placeholder="Refrigerant, e.g. R-410A" value="'+e2(a.refrigerant||suggest||'')+'" style="flex:1"><input id="refFc'+k+'" type="number" step="0.1" min="0" placeholder="Full charge, lb" value="'+(a.charge_lb==null?'':a.charge_lb)+'" style="flex:1"></div>'+
     '<select id="refFk'+k+'">'+Object.entries(REF_KIND).map(([v,l])=>'<option value="'+v+'"'+(a.kind===v?' selected':'')+'>'+l+'</option>').join('')+'</select>'+
-    '<div class="dim" style="font-size:12px">Comfort cooling is air conditioning. Commercial refrigeration is the walk-in, reach-ins and ice machines. Take the full charge from the nameplate.</div>'+
+    '<div class="dim" style="font-size:13px">Comfort cooling is air conditioning. Commercial refrigeration is the walk-in, reach-ins and ice machines. Take the full charge from the nameplate.</div>'+
     '<button class="btn" onclick="refSaveAp(\''+k+'\')">Save</button></div>';
 }
 async function refLoad(){
@@ -16086,9 +16090,9 @@ async function mfLoad(){
 }
 function mfHtml(d){
   let h='<div class="eyebrow">Manual PDFs</div><div class="dim" style="font-size:13px">Diagnosis reads these and points to the page it used'+(d.model&&d.model.model?'. Shared with every '+e2([d.model.manufacturer,d.model.model].filter(Boolean).join(' ')):'')+'.</div>';
-  h+=(d.files||[]).map(f=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--edge)"><a href="'+e2(f.url)+'" target="_blank" rel="noopener">'+e2(f.title)+'</a><span class="dim" style="font-size:12px">'+Math.max(1,Math.round(f.bytes/1048576))+' MB'+(f.shared?' · same model':'')+
+  h+=(d.files||[]).map(f=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--edge)"><a href="'+e2(f.url)+'" target="_blank" rel="noopener">'+e2(f.title)+'</a><span class="dim" style="font-size:13px">'+Math.max(1,Math.round(f.bytes/1048576))+' MB'+(f.shared?' · same model':'')+
     (canEditX()&&!f.shared?' · <a href="#" onclick="mfDel('+f.id+');return false">Remove</a>':'')+'</span></div>'+mfExHtml(f)).join('');
-  if(canEditX()) h+='<div style="display:grid;gap:8px;margin-top:10px"><input id="mfT" placeholder="Title, e.g. Installation and service manual"><input id="mfF" type="file" accept="application/pdf"><button class="btn-2" onclick="mfUp(this)">Upload PDF</button><div class="dim" style="font-size:12px">Up to '+(d.max_mb||30)+' MB.</div></div>';
+  if(canEditX()) h+='<div style="display:grid;gap:8px;margin-top:10px"><input id="mfT" placeholder="Title, e.g. Installation and service manual"><input id="mfF" type="file" accept="application/pdf"><button class="btn-2" onclick="mfUp(this)">Upload PDF</button><div class="dim" style="font-size:13px">Up to '+(d.max_mb||30)+' MB.</div></div>';
   return h;
 }
 function mfExHtml(f){
@@ -16097,9 +16101,9 @@ function mfExHtml(f){
   if(!x){ return canEditX()?'<div style="padding:4px 0 8px"><button class="btn-2" id="mfX'+f.id+'" onclick="mfExtract('+f.id+')">Pull fault codes, service intervals and parts</button></div>':''; }
   const n=x.fault_codes.length+x.intervals.length+x.parts.length;
   h+='<details style="padding:4px 0 8px"><summary class="dim" style="cursor:pointer;font-size:13px">From this manual: '+x.fault_codes.length+' fault codes, '+x.intervals.length+' service intervals, '+x.parts.length+' parts</summary>';
-  if(x.fault_codes.length) h+='<div class="eyebrow" style="margin-top:8px">Fault codes</div>'+x.fault_codes.map(r=>'<div style="font-size:13px;padding:3px 0"><b>'+e2(r.code)+'</b> '+e2(r.meaning)+(r.action?'<div class="dim" style="font-size:12px">'+e2(r.action)+'</div>':'')+pg(r)+'</div>').join('');
+  if(x.fault_codes.length) h+='<div class="eyebrow" style="margin-top:8px">Fault codes</div>'+x.fault_codes.map(r=>'<div style="font-size:13px;padding:3px 0"><b>'+e2(r.code)+'</b> '+e2(r.meaning)+(r.action?'<div class="dim" style="font-size:13px">'+e2(r.action)+'</div>':'')+pg(r)+'</div>').join('');
   if(x.intervals.length) h+='<div class="eyebrow" style="margin-top:8px">Service intervals</div>'+x.intervals.map((r,i)=>'<div style="font-size:13px;padding:3px 0">'+e2(r.task)+' <span class="dim">· '+e2(r.every||'')+'</span>'+pg(r)+
-    (canEditX()&&r.every_days?' <button class="btn-2" style="padding:2px 8px;font-size:12px" onclick="mfPm('+f.id+','+i+')">Add as PM</button>':'')+'</div>').join('');
+    (canEditX()&&r.every_days?' <button class="btn-2" style="padding:2px 8px;font-size:13px" onclick="mfPm('+f.id+','+i+')">Add as PM</button>':'')+'</div>').join('');
   if(x.parts.length) h+='<div class="eyebrow" style="margin-top:8px">Parts</div>'+x.parts.map(r=>'<div style="font-size:13px;padding:3px 0">'+e2(r.part)+' <b>'+e2(r.part_no)+'</b>'+pg(r)+' <a href="https://www.grainger.com/search?searchQuery='+encodeURIComponent(r.part_no)+'" target="_blank" rel="noopener" class="dim">Grainger</a></div>').join('');
   if(!n) h+='<div class="dim" style="font-size:13px">Nothing found. The PDF may be scanned images.</div>';
   if(canEditX()) h+='<div style="margin-top:6px"><button class="btn-2" id="mfX'+f.id+'" onclick="mfExtract('+f.id+')">Read it again</button></div>';
@@ -16158,8 +16162,8 @@ async function openPartsLoad(){
     if(!d.parts.length) h+='<div class="dim">Nothing waiting. Parts from diagnoses show here until they are received or marked not needed.</div>';
     const w=canEditX();
     h+=d.parts.slice(0,60).map(x=>{ const k=x.list_id+'_'+x.index;
-      return '<div style="padding:8px 0;border-bottom:1px solid var(--edge)"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+e2(x.part)+(x.qty>1?' ×'+x.qty:'')+'</b><span class="dim" style="font-size:12px">'+e2(x.apt||'')+'</span></div>'+
-        (x.spec?'<div class="dim" style="font-size:12px">'+e2(x.spec)+'</div>':'')+
+      return '<div style="padding:8px 0;border-bottom:1px solid var(--edge)"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+e2(x.part)+(x.qty>1?' ×'+x.qty:'')+'</b><span class="dim" style="font-size:13px">'+e2(x.apt||'')+'</span></div>'+
+        (x.spec?'<div class="dim" style="font-size:13px">'+e2(x.spec)+'</div>':'')+
         (w?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><select onchange="ptSet('+x.list_id+','+x.index+',{status:this.value})">'+Object.entries(PST).map(([v,l])=>'<option value="'+v+'"'+((x.status||'')===v?' selected':'')+'>'+l+'</option>').join('')+'</select>'+
           '<input type="number" placeholder="WO #" value="'+(x.wo_id||'')+'" style="width:84px" onchange="ptSet('+x.list_id+','+x.index+',{wo_id:this.value})">'+
           '<input placeholder="Account" value="'+e2(x.account||d.account||'')+'" style="width:110px" onchange="ptSet('+x.list_id+','+x.index+',{account:this.value})">'+
@@ -16167,8 +16171,8 @@ async function openPartsLoad(){
           '<input placeholder="Grainger item #" value="'+e2(x.grainger_item||'')+'" style="width:120px" onchange="ptSet('+x.list_id+','+x.index+',{grainger_item:this.value})">'+
           '<input placeholder="Mfr part #" value="'+e2(x.mfr_part||'')+'" style="width:130px" onchange="ptSet('+x.list_id+','+x.index+',{mfr_part:this.value})">'+
           (x.grainger?'<a class="btn-2" href="'+e2(x.grainger)+'" target="_blank" rel="noopener">Grainger</a>':'')+'</div>'+
-          (x.mfr_part&&x.mfr_part_source?'<div class="dim" style="font-size:11px;margin-top:2px">Part # from '+e2(x.mfr_part_source)+'</div>':'')
-         :'<div class="dim" style="font-size:12px">'+e2(PST[x.status||''])+(x.wo_id?' · WO #'+x.wo_id:'')+'</div>')+'</div>'; }).join('');
+          (x.mfr_part&&x.mfr_part_source?'<div class="dim" style="font-size:13px;margin-top:2px">Part # from '+e2(x.mfr_part_source)+'</div>':'')
+         :'<div class="dim" style="font-size:13px">'+e2(PST[x.status||''])+(x.wo_id?' · WO #'+x.wo_id:'')+'</div>')+'</div>'; }).join('');
     p.innerHTML=h;
   }catch(e){ p.innerHTML='<div class="eyebrow">Parts to get</div><div class="dim">'+e2(e.message)+'</div>'; }
 }
@@ -16245,8 +16249,8 @@ let EN=null;
 function enNum(v,d){ return v==null?'':Number(v).toLocaleString('en-US',{maximumFractionDigits:d==null?0:d}); }
 function enMeterHtml(m){
   let h='<div style="margin-top:12px;border-top:1px solid var(--edge);padding-top:10px"><b>'+e2(m.name)+'</b> <span class="dim">'+e2(m.building||'')+' · '+e2(m.utility)+(m.account?' · acct '+e2(m.account):'')+(m.meter_no?' · meter '+e2(m.meter_no):'')+'</span>';
-  if(m.model) h+='<div class="dim" style="font-size:12px">Weather model from '+m.model.bills+' bills: about '+enNum(m.model.base_per_day)+' '+e2(m.units)+' a day base, plus '+m.model.per_hdd+' per heating degree day and '+m.model.per_cdd+' per cooling degree day.</div>';
-  else if(m.bills.length) h+='<div class="dim" style="font-size:12px">'+(m.bills.length<9?'With 9 or more bills, each bill is compared with what the weather explains. Until then it is compared with the same month last year.':'Degree days are missing for some bills, so these compare with last year.')+'</div>';
+  if(m.model) h+='<div class="dim" style="font-size:13px">Weather model from '+m.model.bills+' bills: about '+enNum(m.model.base_per_day)+' '+e2(m.units)+' a day base, plus '+m.model.per_hdd+' per heating degree day and '+m.model.per_cdd+' per cooling degree day.</div>';
+  else if(m.bills.length) h+='<div class="dim" style="font-size:13px">'+(m.bills.length<9?'With 9 or more bills, each bill is compared with what the weather explains. Until then it is compared with the same month last year.':'Degree days are missing for some bills, so these compare with last year.')+'</div>';
   const fl=m.bills.filter(b=>b.flag);
   fl.forEach(b=>h+='<div class="note n-hist" style="margin-top:6px"><b>'+e2(b.period_end)+'</b> '+e2(b.flag)+'</div>');
   if(m.bills.length){
@@ -16255,7 +16259,7 @@ function enMeterHtml(m){
     h+='</table>';
   }
   const df=m.days.filter(d=>d.flag).slice(0,5);
-  if(m.days.length) h+='<div class="dim" style="font-size:12px;margin-top:6px">Daily data: '+m.days.length+' recent days'+(m.days[0].peak_kw?', latest peak '+enNum(m.days[0].peak_kw,1)+' kW':'')+'.</div>';
+  if(m.days.length) h+='<div class="dim" style="font-size:13px;margin-top:6px">Daily data: '+m.days.length+' recent days'+(m.days[0].peak_kw?', latest peak '+enNum(m.days[0].peak_kw,1)+' kW':'')+'.</div>';
   df.forEach(d=>h+='<div class="note n-hist" style="margin-top:6px"><b>'+e2(d.day)+'</b> '+enNum(d.usage)+' '+e2(m.units)+', '+e2(d.flag)+'</div>');
   if(!m.bills.length&&!m.days.length) h+='<div class="dim">No bills yet.</div>';
   if(isMgr()) h+='<div class="acts" style="margin-top:6px"><button class="btn-2" onclick="enEdit('+m.id+')">Edit meter</button></div>';
@@ -16400,10 +16404,10 @@ window.sgRun=async function(id){
   let d; try{ d=await api('/plant/bas/suggest',{method:'POST',body:{eid:id}}); }
   catch(e){ b.innerHTML='<div class="dim">'+e2(e.message)+'</div>'; return; }
   if(!d.suggestions.length){ b.innerHTML='<div class="dim">'+e2(d.note||'No good matches for the blank readings. They may not exist on this controller.')+'</div>'; return; }
-  b.innerHTML='<div class="eyebrow" style="margin-top:6px">Suggested points</div><div class="dim" style="font-size:12px;margin-bottom:6px">Check each against the live value before you use it. Nothing is saved until you tap Use.</div>'+
+  b.innerHTML='<div class="eyebrow" style="margin-top:6px">Suggested points</div><div class="dim" style="font-size:13px;margin-bottom:6px">Check each against the live value before you use it. Nothing is saved until you tap Use.</div>'+
     d.suggestions.map((s,i)=>'<div id="sg'+i+'" style="padding:6px 0;border-bottom:1px solid var(--edge);font-size:13px"><b>'+e2(s.label)+'</b> → '+e2(s.obj)+' '+e2(s.name)+
       ' <span class="dim">('+(s.value!=null?e2(s.value)+(s.units&&s.units!=='°F'&&s.units!=='%'?'':' '+e2(s.units||'')):e2(s.text||'no value'))+')</span>'+
-      '<span class="tag" style="margin-left:6px">'+e2(s.confidence)+'</span><div class="dim" style="font-size:12px">'+e2(s.why)+'</div>'+
+      '<span class="tag" style="margin-left:6px">'+e2(s.confidence)+'</span><div class="dim" style="font-size:13px">'+e2(s.why)+'</div>'+
       '<button class="btn-2" style="margin-top:4px" onclick="sgUse(\''+e2(id)+'\',\''+e2(s.role)+'\','+s.dev+',\''+e2(s.obj)+'\','+i+')">Use</button></div>').join('');
 };
 window.sgUse=async function(id,role,dev,obj,i){
