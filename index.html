@@ -1985,7 +1985,7 @@ Object.assign(window.ES_DICT, {
 Object.assign(D,{
 "Emergency or overdue":"Emergencia o vencido","Scheduled":"Programado","Coming up":"Próximamente","Generate report":"Crear informe","When PM comes due":"Cuándo vence el MP","Week 2":"Semana 2","Week 3":"Semana 3","Week 4":"Semana 4",
 "What the standard plan adds":"Qué agrega el plan estándar","With conflicts":"Con conflictos","nothing planned":"nada planeado","Hours to work around":"Horarios a tener en cuenta","Add to my calendar":"Agregar a mi calendario","during an event":"durante un evento",
-"Temperature checks, 7 days":"Revisiones de temperatura, 7 días","Due in 2 weeks":"Vence en 2 semanas","Next 7 days":"Próximos 7 días","Next 120 days":"Próximos 120 días","Due today":"Vence hoy","All units":"Todas las unidades","never logged":"sin registro","Changed":"Cambiado","Washed":"Lavado","Wash screens":"Lavar mallas","Size not known":"Medida desconocida","From BAS trend":"De la tendencia del BAS","Filters to have on hand":"Filtros que hay que tener a mano","For changes due in the next 30 days":"Para cambios de los próximos 30 días"
+"Temperature checks, 7 days":"Revisiones de temperatura, 7 días","Due in 2 weeks":"Vence en 2 semanas","Next 7 days":"Próximos 7 días","Next 120 days":"Próximos 120 días","Due today":"Vence hoy","All units":"Todas las unidades","See it in 3D":"Ver en 3D","never logged":"sin registro","Changed":"Cambiado","Washed":"Lavado","Wash screens":"Lavar mallas","Size not known":"Medida desconocida","From BAS trend":"De la tendencia del BAS","Filters to have on hand":"Filtros que hay que tener a mano","For changes due in the next 30 days":"Para cambios de los próximos 30 días"
 }); P.push(
   [/^(\d+) conflicts?$/, (m,n)=>n+(n==='1'?' conflicto':' conflictos')],[/^(\d+) planned$/, (m,n)=>n+(n==='1'?' planeado':' planeados')],[/^(\d+) late$/, (m,n)=>n+(n==='1'?' vencido':' vencidos')],
   [/^(\d+) during an event$/, (m,n)=>n+' durante un evento'],[/^late, was due (\w{3}) (\d+)$/, (m,a,d)=>'vencido, era para el '+d+' '+M(a)],[/^(\d+) jobs?$/, (m,n)=>n+(n==='1'?' trabajo':' trabajos')],
@@ -15264,6 +15264,7 @@ s.textContent=`
 .eqp-acts button{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);color:#fff;border-radius:12px;padding:9px 4px;font-size:12.5px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;min-height:58px}
 .eqp-acts button:hover{background:rgba(255,255,255,.16)}
 .eqp-acts button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.eqp-acts button.go3d{grid-column:1/-1;flex-direction:row;justify-content:center;gap:9px;min-height:48px;font-size:14px}
 .eqp-acts button.golive{background:var(--brass-lit);color:var(--navy-deep);border-color:transparent}
 .unit-seg{position:sticky;top:6px;z-index:5;box-shadow:0 4px 14px -10px rgba(20,41,74,.4)}
 /* ---------- record ---------- */
@@ -15438,7 +15439,8 @@ drawPlate=(orig=>function(){
   acts.innerHTML='<button onclick="showTab(\'diagnose\');window.scrollTo(0,0)">'+EQ_ACT.dx+'Diagnose</button>'+
     '<button class="golive" onclick="startLive()">'+EQ_ACT.live+'Live video</button>'+
     '<button onclick="newWoForm(UNIT.apt)">'+EQ_ACT.wo+'Work order</button>'+
-    '<button onclick="showTab(\'history\');window.scrollTo(0,0)">'+EQ_ACT.log+'Log a job</button>';
+    '<button onclick="showTab(\'history\');window.scrollTo(0,0)">'+EQ_ACT.log+'Log a job</button>'+
+    (window.unit3d&&unit3d(UNIT.apt)&&allowedTabs().includes('plant')?'<button class="go3d" onclick="goUnit3d(UNIT.apt)">'+navIcons.cube+'See it in 3D</button>':'');
   const wo=$('pWo');pl.insertBefore(chips,wo);pl.appendChild(acts);
 })(drawPlate);
 
@@ -16751,6 +16753,29 @@ let lastClub='today';
 const hub=document.createElement('nav');hub.id='hubNav';hub.setAttribute('aria-label','Screens in this area');$('pageTitle').insertAdjacentElement('afterend',hub);
 
 const tile=(l,js,svg,s)=>'<button class="more-t" onclick="'+js+'"'+(s?' data-t="'+s[0]+'" data-v="'+(s[2]||'')+'"':'')+'>'+(svg||'')+'<span>'+l+'</span></button>';
+window.VIEWS3D=VIEWS3D;
+/* The 3D view of one piece of equipment, from its record: [plant view, id to open]. null when there is none. */
+window.unit3d=function(tag){
+  const t=String(tag||'').toUpperCase().trim(),L=(typeof ahuMeta==='function'?ahuMeta():[]),a=L.find(x=>x.tag.toUpperCase()===t);
+  if(a)return ['ahus',a.dev];
+  if(/^FCU-\d+$/.test(t))return ['fcus',t];
+  if(/^EF-/.test(t))return ['efs',t];
+  if(/^Z-\d/.test(t))return ['zones',t];
+  if(/^(BLR|B)-\d+$/.test(t))return ['boilers'];
+  if(/^DHW/.test(t))return ['dhw'];
+  if(/RAYPAK|^B-C\d/.test(t))return ['raypak'];
+  if(/WIC|WIF|^WI-|WALK/.test(t))return ['refs'];
+  if(/^(CT|CH|P|HX|PHX|ET|CHWP|CWP|HWP)-\d+$/.test(t))return ['plant'];
+  return null};
+window.goUnit3d=function(tag){
+  const u=unit3d(tag);if(!u)return;
+  if(window.H3&&H3.webgl()&&!H3.on()&&u[0]!=='plant')H3.set(1);
+  goPlant(u[0],u[0]==='plant'?1:0);if(u[1]==null)return;
+  let n=0;const go=()=>{if(TAB!=='plant')return;
+    if(typeof PL!=='undefined'&&PL&&(typeof plBuilt==='undefined'||plBuilt)){
+      if(u[0]==='ahus')return ahuOpen(u[1]);
+      const e=eqVals().find(x=>x.tag.toUpperCase()===u[1]);if(e)eqOpen(e.id);return}
+    if(++n<60)setTimeout(go,150)};setTimeout(go,150)};
 const goV=v=>"goPlant('"+v[1]+"'"+(v[2]?',1':'')+')';
 function navBuild(){
   const role=roleOf(),A=areas(),nav=$('tabs'),phone=PHONE[role]||PHONE.tech;
@@ -16769,6 +16794,7 @@ function navBuild(){
   g.innerHTML=(allowedTabs().includes('course')?'<button class="more-course" onclick="goScreen(\'course\')">'+SVG.course+'<span><b>Course IQ</b><small>Crew, spray, fleet and the course map</small></span><em>›</em></button>':'')+
     (isStaff()?'':A.filter(a=>!(window.SIM&&SIM.on)||!phone.includes(a[0])).map(a=>'<div class="more-sec">'+a[1]+'</div><div class="more-grid">'+screens(a).map(s=>tile(s[1],goJs(s),SVG[s[2]==='pm'||s[2]==='events'?s[2]:s[0]],s)).join('')+
       (a[0]==='plant'&&!(window.SIM&&SIM.on)?VIEWS3D.map(v=>tile(v[0],goV(v),SVG.cube)).join(''):'')+'</div>').join(''));
+  if(window.SIM&&SIM.on&&allowedTabs().includes('plant'))g.insertAdjacentHTML('afterbegin','<div class="more-sec">Equipment in 3D</div><div class="more-grid">'+VIEWS3D.map(v=>tile(v[0],goV(v),SVG.cube)).join('')+'</div>');
   $('findBtn').classList.toggle('hide',isStaff());
   sw.classList.toggle('hide',!allowedTabs().includes('course'));
   mark();
@@ -18630,6 +18656,7 @@ function drawToday(){
   if(M)h+=fold('morning','calendar','Morning list','Made at '+esc(at(M.made_at)),M.lines.map(l=>{const i=put({go:l.go,kind:'x'});return '<div class="sim-r"><button class="m" onclick="simGo('+i+')">'+LK.tile(MI[l.k]||'info',ringTone[l.state])+'<span class="x"><b>'+esc(l.text)+'</b>'+(l.sub?'<small>'+esc(l.sub)+'</small>':'')+'</span></button></div>'}).join(''));
   if(P.length)h+=fold('house','box','Housekeeping',P.length+' thing'+(P.length===1?'':'s')+' for a quiet hour',P.map(row).join(''));
   h+=fold('handled','history','Handled for you',D.length?'Last: '+esc(D[0].text):'Nothing in the last 7 days',D.length?(()=>{let d='',o='';D.slice(0,20).forEach(x=>{const k=dayOf(x.at);if(k!==d){d=k;o+='<div class="sim-sh" style="margin:14px 0 2px;font-size:14px">'+esc(k)+'</div>'}const i=put({go:x.go,kind:'x'});o+='<div class="sim-r"><button class="m" '+(x.go?'onclick="simGo('+i+')"':'style="cursor:default"')+'><span class="x"><b>'+esc(x.text)+'</b>'+(x.sub?'<small>'+esc(x.sub)+'</small>':'')+'</span></button><span class="w">'+esc(new Date(x.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))+'</span></div>'});return o})():'<div class="dim" style="padding:12px 0">When the app does something by itself, it shows here.</div>');
+  if(window.VIEWS3D&&(ROLE_TABS[ME.role]||[]).includes('plant'))h+='<div class="panel"><div class="sim-h"><h3>Equipment in 3D</h3></div><div class="td-3d">'+VIEWS3D.map(v=>'<button onclick="goPlant(\''+v[1]+'\''+(v[2]?',1':'')+')">'+navIcons.cube+'<span>'+v[0]+'</span></button>').join('')+'</div></div>';
   h+='</div></div><div class="sim-foot"><button onclick="openFind()">Find any screen</button><button onclick="simSet(false)">Show the full app</button></div>';
   b.innerHTML=h;
 }

@@ -1,0 +1,14 @@
+<!doctype html><title>3D check</title><pre id=o style="font:14px monospace;white-space:pre-wrap">working</pre><iframe id=f style="width:1200px;height:900px;opacity:.01" aria-hidden=true></iframe><script>
+const wait=ms=>new Promise(r=>setTimeout(r,ms));try{sessionStorage.setItem('ciq_splash','1')}catch(e){}
+(async()=>{const L=[];f.src='index.html';await new Promise(r=>f.onload=r);await wait(3000);const w=f.contentWindow,D=f.contentDocument,E=s=>w.eval(s);
+for(const sim of [false,true]){try{E('SIM.on='+sim+';navBuild()')}catch(e){L.push('SIM '+e.message)}
+ L.push('--- Simple view '+(sim?'ON':'off')+'; 3D tiles in menu: '+[...D.querySelectorAll('#moreGroups button')].filter(b=>/goPlant/.test(b.outerHTML)).length);
+ for(const v of ['plant','ahus','fcus','zones','efs','refs','boilers','dhw','raypak']){try{E("goPlant('"+v+"',"+(v==='plant'?1:0)+")");await wait(1200);L.push(v+': '+D.querySelectorAll('#plantBody [data-h3]').length+' 3D windows')}catch(e){L.push(v+' ERR '+e.message)}}}
+E('SIM.on=false;navBuild()');const un=E('JSON.stringify(ahuMeta().map(a=>["ahu",a.tag]).concat(eqVals().map(e=>[e.kind,e.tag])))');let ok=0,bad=[];
+for(const [k,t] of JSON.parse(un)){E('closeSheet()');try{if(k==='ahu')E('ahuOpen(ahuMeta().find(a=>a.tag==='+JSON.stringify(t)+').dev)');else E('eqOpen(eqVals().find(e=>e.tag==='+JSON.stringify(t)+').id)');await wait(30);D.querySelector('.sheet [data-h3][data-big]')?ok++:bad.push(t)}catch(e){bad.push(t+' '+e.message)}}
+L.push('opened units with a big 3D window: '+ok+', without: '+JSON.stringify(bad));E('closeSheet()');
+L.push('records with the 3D button: '+E("(async()=>1)(),JSON.stringify((window.ALLU=__A['/units'].units).filter(u=>unit3d(u.apt)).map(u=>u.apt+'>'+unit3d(u.apt).join('/')))"));
+L.push('records without: '+E("JSON.stringify(ALLU.filter(u=>!unit3d(u.apt)).map(u=>u.apt))"));
+for(const t of ['AHU-5','FCU-13','CT-1']){E("goUnit3d('"+t+"')");await wait(2500);const s=D.querySelector('.sheet-hd .tt');L.push('tap '+t+' -> '+E('TAB+"/"+PLVIEW')+' sheet: '+(s?s.textContent:'none'));E('closeSheet()')}
+o.textContent=L.join('\n')})().catch(e=>o.textContent='ERR '+e.stack)
+</script>
