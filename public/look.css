@@ -215,6 +215,7 @@ table{font-size:14.5px}th{color:var(--dim);font-size:13px;border-bottom:1px soli
 .td-qa button:first-child{background:var(--ice);color:#fff}
 .td-qa button{transition:box-shadow var(--med),transform var(--med)}.td-qa button:hover{box-shadow:var(--e2);transform:translateY(-1px)}
 .td-stats>*,.td-stats div{background:var(--deep)}
+.td-ring .v[style*="--b"]{stroke:var(--soon-line)!important}
 .ap-w{border-radius:var(--r-xs)}.ap-w.green{background:var(--ok-bg);color:var(--ok)}.ap-w.yellow{background:var(--soon-bg);color:var(--soon)}.ap-w.red{background:var(--late-bg);color:var(--late)}
 
 /* ---------- meters and rings (look.js draws them) ---------- */
