@@ -205,6 +205,7 @@ function ahuFilter(){
 }
 const AH_ST_LBL={bad:'ALARM',warn:'CHECK',run:'RUNNING',np:'NOT PROVEN',dead:'OFFLINE',off:'OFF',none:'NO DATA'};
 function ahuRefresh(V,A){
+  if(window.H3&&H3.busy&&H3.busy())return;
   const list=ahuVals(); let run=0,alm=0,off=0,nd=0,np=0;
   list.forEach(a=>{
     const st=ahuState(a,A), x=a.v, c=$('ac-'+a.dev); if(!c) return;

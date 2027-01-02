@@ -345,6 +345,7 @@ function eqViewHtml(view){
     (list.some(e=>e.verify)?' "Dev # to verify" means the BAS device number came from the numbering pattern and should be checked on its Compass page.':'')+'</div>';
 }
 function eqRefresh(view,A){
+  if(window.H3&&H3.busy&&H3.busy())return;
   if(view==='bas') return;
   const kind=EQ_VIEWS[view]; const list=eqVals().filter(e=>e.kind===kind); let c={run:0,alarm:0,off:0,none:0};
   list.forEach(e=>{ const st=eqState(e,A), el=$('eq-'+e.id.replace(/[^\w]/g,'_')); if(!el) return;

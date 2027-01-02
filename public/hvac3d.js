@@ -619,7 +619,8 @@ class View{
   }
   mount(host){
     this.host=host; host.innerHTML=''; host.appendChild(this.cv); if(this.lead) host.appendChild(this.lead); this.labels.forEach(l=>{ host.appendChild(l.el); l.dirty=true; }); if(this.hint) host.appendChild(this.hint); if(this.ui) host.appendChild(this.ui); if(this.keyEl) host.appendChild(this.keyEl);
-    this.az=this.az0; this.el=this.el0; this.zoom=this.zoomT=1; this.vaz=0; this.homing=false; this.drag=null; this.turned(); this.sz='';
+    // a refresh rewrites the card around a view that is still in use: keep how it was turned. Opened fresh, it starts from the front.
+    if(!this.seen||performance.now()-this.seen>1500){ this.az=this.az0; this.el=this.el0; this.zoom=this.zoomT=1; this.vaz=0; this.homing=false; this.drag=null; } this.turned(); this.sz='';
     try{ (this.io=this.io||new IntersectionObserver(es=>es.forEach(e=>this.visible=e.isIntersecting))).disconnect(); this.io.observe(host); }catch(e){}
     host.parentElement&&host.parentElement.classList.add('h3on');
   }
@@ -702,24 +703,24 @@ class View{
       cv.addEventListener('keydown',e=>{ const k=e.key, s=.16; if(k==='ArrowLeft') this.az-=s; else if(k==='ArrowRight') this.az+=s; else if(k==='ArrowUp') this.el=clamp(this.el+s*.6,.04,1.45); else if(k==='ArrowDown') this.el=clamp(this.el-s*.6,.04,1.45); else if(k==='+'||k==='=') this.zoomBy(1.2); else if(k==='-') this.zoomBy(1/1.2); else if(k==='0'||k==='Escape'&&this.off()) this.home(); else return; e.preventDefault(); e.stopPropagation(); this.homing=this.homing&&k==='0'; this.turned(); });
       cv.addEventListener('wheel',e=>{ if(!e.ctrlKey) return; e.preventDefault(); this.zoomBy(Math.exp(-e.deltaY*.01)); },{passive:false});
     }
-    cv.addEventListener('pointerdown',e=>{ if(e.button>0) return; F.set(e.pointerId,{x:e.clientX,y:e.clientY}); this.homing=false; this.vaz=0;
+    cv.addEventListener('pointerdown',e=>{ if(e.button>0) return; if(!F.size){ addEventListener('pointermove',move,{passive:false}); addEventListener('pointerup',end); addEventListener('pointercancel',end); } F.set(e.pointerId,{x:e.clientX,y:e.clientY}); this.homing=false; this.vaz=0;
       if(F.size===2&&this.big){ const [a,b]=[...F.values()]; this.pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,y:(a.y+b.y)/2,z:this.zoom,el:this.el}; this.drag=null; this.moved=true; return; }
       this.drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:performance.now(),touch:e.pointerType==='touch'}; this.moved=false; });
-    cv.addEventListener('pointermove',e=>{
+    // followed on the window: a refresh that moves the canvas in the page would end a captured drag
+    const move=e=>{
       if(F.has(e.pointerId)) F.set(e.pointerId,{x:e.clientX,y:e.clientY});
       if(this.pinch&&F.size===2){ const [a,b]=[...F.values()], p=this.pinch; this.zoom=this.zoomT=clamp(p.z*Math.hypot(a.x-b.x,a.y-b.y)/p.d,.8,4); this.el=clamp(p.el+((a.y+b.y)/2-p.y)/(this.host.clientHeight||300)*1.6,.04,1.45); this.turned(); e.preventDefault(); return; }
       const d=this.drag; if(!d||e.pointerId!==d.id) return;
       if(!this.moved){ const tx=e.clientX-d.sx, ty=e.clientY-d.sy; if(Math.hypot(tx,ty)<6) return;
         if(d.touch&&Math.abs(ty)>Math.abs(tx)){ this.drag=null; return; }
-        this.moved=true; d.x=e.clientX; d.y=e.clientY; try{ cv.setPointerCapture(e.pointerId); }catch(er){} }
+        this.moved=true; d.x=e.clientX; d.y=e.clientY; }
       const W=this.host.clientWidth||300, H=this.host.clientHeight||300, now=performance.now();
       const da=-(e.clientX-d.x)/W*Math.PI*1.25/Math.max(1,this.zoom*.7), sec=Math.max(.008,(now-d.t)/1000);
       this.az+=da; this.vaz=clamp(this.vaz*.4+(da/sec)*.6,-6,6); d.t=now;
       if(!d.touch) this.el=clamp(this.el+(e.clientY-d.y)/H*1.6,.04,1.45);
       d.x=e.clientX; d.y=e.clientY; this.turned(); e.preventDefault();
-    });
-    const end=e=>{ F.delete(e.pointerId); if(this.pinch&&F.size<2){ this.pinch=null; this.drag=null; return; } const d=this.drag; if(!d||e.pointerId!==d.id) return; if(performance.now()-d.t>90) this.vaz=0; this.drag=null; this.rest=this.t; };
-    cv.addEventListener('pointerup',end); cv.addEventListener('pointercancel',end); cv.addEventListener('lostpointercapture',end);
+    };
+    const end=e=>{ F.delete(e.pointerId); if(!F.size){ removeEventListener('pointermove',move); removeEventListener('pointerup',end); removeEventListener('pointercancel',end); } if(this.pinch&&F.size<2){ this.pinch=null; this.drag=null; return; } const d=this.drag; if(!d||e.pointerId!==d.id) return; if(performance.now()-d.t>90) this.vaz=0; this.drag=null; this.rest=this.t; };
     if(this.big) cv.addEventListener('dblclick',e=>{ e.preventDefault(); this.home(); });
   }
   zoomBy(k){ this.zoomT=clamp(this.zoomT*k,.8,4); if(Math.abs(this.zoomT-1)<.04) this.zoomT=1; this.homing=false; this.turned(); }
@@ -777,7 +778,7 @@ class View{
     /* Controller not answering: nothing here is known to be moving, so freeze
        every part, clear the air and water, gray it out and say so. */
     const dead=!!(S&&S.x&&S.x.offline), d=RM.matches||dead?0:dt; this.showDead(dead,S);
-    if(S) try{ this.update(S,d,dead?0:this.t); }catch(e){ console.warn('3D update',e); }
+    if(S) try{ this.update(S,d,dead?0:RM.matches?.1:this.t); }catch(e){ console.warn('3D update',e); }
     if(dead) this.flows.forEach(f=>f.on=false);
     this.ticks.forEach(c=>c.step(d));
     this.flows.forEach(f=>f.step(d,this.camera)); this.puffs.forEach(f=>{ f.step(d,this.camera); if(dead) f.mesh.visible=false; });
@@ -809,7 +810,7 @@ function loop(now){
   views.forEach((v,k)=>{
     if(!v.host.isConnected){ if(!v.gone) v.gone=now; else if(now-v.gone>20000){ v.dispose(); views.delete(k); } return; }
     v.gone=0; if(!v.visible||document.hidden||(open&&!v.big)) return;
-    v.acc+=dt; const fps=RM.matches?2:v.drag||v.homing?60:v.fps; if(v.acc<1/fps-.002) return; const d=Math.min(.1,v.acc); v.acc=0; v.frame(d);
+    v.acc+=dt; const fps=RM.matches?2:v.drag||v.homing?60:v.fps; if(v.acc<1/fps-.002) return; const d=Math.min(.1,v.acc); v.acc=0; v.seen=performance.now(); v.frame(d);
   });
   if(!views.size){ cancelAnimationFrame(raf); raf=0; }
 }
@@ -1233,7 +1234,7 @@ function boilerUnit(v,p,o){
   const stripM=new THREE.MeshBasicMaterial({color:0x223047,toneMapped:false}); add(g,new THREE.Mesh(new THREE.BoxGeometry(w*.86,.03,.015),stripM),0,y0+.03,zf+.035);
   const lab=o.label?v.label('',[0,y0+h+flueH+.2,0],'sm',null,g,2):null;
   return {g,top:y0+h,set(f,lock,name,t,none,nt){ const on=!none&&f!=null&&f>2&&!lock, r=clamp((f||0)/100,0,1);
-    fire2.r=r; fire.on=blue.on=on; smoke.on=on; bwh.rotation.x+=on?.5:0; fl.intensity=on?(1+1.6*r)*(1+.1*Math.sin(t*13)):0; gvM.color.set(on?0x5fd3a0:0xa8322a); gl.material.color.setRGB(on?1:0,on?.42:0,on?.1:0).multiplyScalar(on?.28+.3*r+.05*Math.sin(t*11):0);
+    fire2.r=r; fire.on=blue.on=on; smoke.on=on; if(on) bwh.rotation.x=t*26; fl.intensity=on?(1+1.6*r)*(1+.1*Math.sin(t*13)):0; gvM.color.set(on?0x5fd3a0:0xa8322a); gl.material.color.setRGB(on?1:0,on?.42:0,on?.1:0).multiplyScalar(on?.28+.3*r+.05*Math.sin(t*11):0);
     back.color.set(on?0x2a0e04:0x07090d); L.set(lock?0xff5a47:on?0xffa23d:0x4ee08f,!none,1);
     stripM.color.set(none?0x223047:lock?(Math.sin(t*5)>0?0xff5a47:0x5a140e):on?0xff8a3d:0x2f9a68);
     stone.emissive.set(lock?0x5a0a06:0x000000); stone.emissiveIntensity=lock?.5:0;
@@ -1623,6 +1624,7 @@ window.H3={
   on:()=>mode3d&&!failed&&webglOk(),
   plantOn:()=>plant3d&&!failed&&webglOk(),
   webgl:()=>webglOk()&&!failed,
+  busy:()=>{ for(const v of views.values()) if(v.drag||v.pinch) return true; return false; }, // a hand is on a view: leave its card alone
   set(on){ mode3d=!!on; try{ localStorage.setItem('ciq_3d_eq',on?'1':'0'); }catch(e){}
     if(!on){ drop(k=>k!=='plant'); document.querySelectorAll('[data-h3done]:not([data-h3="plant"])').forEach(e=>{ delete e.dataset.h3done; e.innerHTML=''; }); }
     else scan(); },
