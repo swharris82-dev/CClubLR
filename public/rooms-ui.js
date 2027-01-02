@@ -9,7 +9,7 @@
    - Setpoint changes use the same remote control path as Plant > Controls:
      the server queues them, the HVAC PC writes them and reads them back.
      Demo mode changes the simulation only. */
-let RM=null,RMC=null,RMT=null,RMLV=0,RMBIG=false,RMLIST=false,RMSP={};
+let RM=null,RMC=null,RMT=null,RMLV=0,RMBIG=false,RMLIST=false,RMALL=false,RMNONE=false,RMSP={};
 const RMOFF={}; // rooms shown off target now, so a reading on the line doesn't flicker
 const RM_AHU=[101101,101106,101107,101109,101111]; // air handlers that serve one room
 const RM_COMFORT=[66,76]; // used when the BAS gives no setpoint for the room
@@ -17,15 +17,16 @@ const RM_COMFORT=[66,76]; // used when the BAS gives no setpoint for the room
   const s=document.createElement('style');
   s.textContent=
   '.rmsum{background:linear-gradient(160deg,var(--night-3),var(--night-2));color:var(--night-text);border-radius:var(--r);padding:18px 20px;margin-bottom:14px;box-shadow:var(--e1)}'+
-  '.rmsum h2{font-family:var(--serif);font-size:23px;line-height:1.2;letter-spacing:-.2px;margin:0;text-wrap:balance}.rmsum p{margin:5px 0 0;font-size:15px;color:var(--night-mid)}'+
-  '.rmcard{padding:4px 18px}.rmr{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:11px 0;border:0;border-top:1px solid var(--edge);background:none;color:var(--text);text-align:left;font:inherit;cursor:pointer}'+
+  '.rmsum h2{font-family:var(--serif);font-size:23px;line-height:1.2;letter-spacing:-.2px;margin:0;text-wrap:balance}.rmsum p{margin:5px 0 0;font-size:15px;color:var(--night-mid)}.rmsum p span{white-space:nowrap}'+
+  '.rmcard{padding:4px 18px}.rmr{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:11px 0;border:0;border-top:1px solid var(--edge);border-radius:0;background:none;color:var(--text);text-align:left;font:inherit;cursor:pointer}'+
   '.rmr:first-child{border-top:0}.rmr>span:first-child{flex:1;min-width:0}.rmr b{display:block;font-size:16.5px;font-weight:600;line-height:1.3}.rmr small{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;font-size:14px;color:var(--dim);line-height:1.4}'+
   '.rmr small .ic{width:15px;height:15px;margin-right:3px;stroke-width:2.1;vertical-align:-.18em}.rmr .t{min-width:54px;text-align:right;font-size:26px;font-weight:700;letter-spacing:-.5px;font-variant-numeric:tabular-nums}'+
+  '.rmtog{min-height:52px;font-size:15.5px;font-weight:600;color:var(--mid)}.rmtog .ic{transition:transform var(--med)}.rmtog[aria-expanded=true] .ic{transform:rotate(180deg)}'+
   '.rmwarm{color:var(--late)!important}.rmcool{color:var(--info)!important}.rmr small .rmwarm,.rmr small .rmcool{font-weight:600}'+
   '.rmbar{position:relative;flex:none;width:96px;height:7px;border-radius:4px;background:var(--raised)}.rmbar i{position:absolute;top:0;bottom:0;border-radius:2px;background:var(--ok-line);opacity:.55}'+
   '.rmbar u{position:absolute;top:50%;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border-radius:50%;box-shadow:0 0 0 2.5px var(--panel);background:var(--late-line)}.rmbar u.rmcool{background:var(--info-line)}'+
   '.rmseg{display:flex;gap:4px;background:var(--raised);border-radius:13px;padding:4px;margin-bottom:12px}.rmseg button{flex:1;min-height:44px;border:0;border-radius:9px;background:none;color:var(--mid);font:inherit;font-size:15px;font-weight:600;cursor:pointer}'+
-  '.rmseg em{font-style:normal;font-size:13px;font-weight:700;color:var(--late);margin-left:7px}.rmseg em:empty{display:none}'+
+  '.rmseg em{display:inline-block;min-width:21px;padding:0 6px;border-radius:11px;background:var(--late);color:#fff;font-style:normal;font-size:13px;font-weight:700;line-height:21px;margin-left:8px}.rmseg em:empty{display:none}'+
   '.rmseg button.on{background:var(--panel);color:var(--ice);font-weight:700;box-shadow:var(--e1)}'+
   '.rmplan{overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}.rmplan svg{display:block;cursor:pointer;touch-action:pan-x pan-y}'+
   '.rmplan .foot{fill:var(--panel);stroke:var(--ice)}.rmplan .porch{fill:var(--raised);stroke:none;opacity:.7}.rmplan .walls{fill:none;stroke:var(--edge-lit)}'+
@@ -33,7 +34,7 @@ const RM_COMFORT=[66,76]; // used when the BAS gives no setpoint for the room
   '.rmplan text{font-family:var(--body);text-anchor:middle;pointer-events:none}.rmplan .nm{fill:var(--mid);font-weight:600}.rmplan .tp{fill:var(--dim);font-weight:600}.rmplan .nt{fill:var(--dim)}'+
   '.rmplan .pill rect{fill:var(--late)}.rmplan .pill.cool rect{fill:var(--info)}.rmplan .pill text{fill:#fff;font-weight:700}'+
   '.rmcap{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0 2px;font-size:14px;color:var(--dim);line-height:1.4}.rmcap .btn-2{flex:none;min-height:44px}'+
-  '.rmmore{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;margin-top:10px;border:0;border-top:1px solid var(--edge);background:none;color:var(--text);font:inherit;font-size:16px;font-weight:600;cursor:pointer}.rmmore .ic{transition:transform var(--med)}.rmmore[aria-expanded=true] .ic{transform:rotate(180deg)}'+
+  '.rmmore{border-radius:0;padding:0;display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;margin-top:10px;border:0;border-top:1px solid var(--edge);background:none;color:var(--text);font:inherit;font-size:16px;font-weight:600;cursor:pointer}.rmmore .ic{transition:transform var(--med)}.rmmore[aria-expanded=true] .ic{transform:rotate(180deg)}'+
   '.rmgrp{margin:16px 0 2px;font-size:15px;font-weight:700}.rmmgr{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 4px}.rmmgr .btn-2{min-height:44px}'+
   '.rmnow{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:2px 0 14px}.rmnow .big{font-size:52px;font-weight:700;letter-spacing:-2px;line-height:1;font-variant-numeric:tabular-nums}.rmnow .big small{display:block;font-size:14px;font-weight:500;letter-spacing:0;color:var(--dim);margin-top:6px}'+
   '.rmset{display:flex;align-items:center;justify-content:space-between;gap:14px;background:var(--deep);border-radius:14px;padding:12px}.rmset button{width:58px;height:58px;border:0;border-radius:14px;background:var(--navy-tint);color:var(--ice);font-size:30px;font-weight:600;line-height:1;cursor:pointer}.rmset button:active{background:var(--navy-tint-2)}'+
@@ -111,7 +112,7 @@ function rmDraw(){
   const L=RM.levels,one='<button class="rmmore" id="rmMore" aria-expanded="'+RMLIST+'" onclick="rmToggleList()"><span>All rooms, as a list</span>'+LK.icon('down')+'</button><div id="rmList"></div>';
   b.innerHTML='<div class="rmsum" id="rmSum"></div><div id="rmTop"></div>'+
     (L.length?'<div class="panel">'+(L.length>1?'<div class="rmseg">'+L.map((l,i)=>'<button class="'+(i===RMLV?'on':'')+'" aria-pressed="'+(i===RMLV)+'" onclick="RMLV='+i+';rmDraw()">'+esc(l.name)+'<em></em></button>').join('')+'</div>':'')+
-      '<div class="rmplan" id="rmPlan"></div><div class="rmcap"><span>Only rooms off target get a color. Tap any room.</span><button class="btn-2" id="rmBigB" onclick="RMBIG=!RMBIG;rmDraw()">'+(RMBIG?'Fit to screen':'Bigger')+'</button></div>'+one+rmMgrHtml()+'</div>'
+      '<div class="rmplan" id="rmPlan"></div><div class="rmcap"><span>Only rooms off target get a color. Tap any room.</span><button class="btn-2" id="rmBigB" onclick="RMBIG=!RMBIG;rmDraw()">'+(RMBIG?'Fit to screen':'Bigger')+'</button></div>'+one+'<div id="rmMgr"'+(RMLIST?'':' hidden')+'>'+rmMgrHtml()+'</div></div>'
     :'<div class="panel">'+(RM.can_edit?'<div class="eyebrow">Add your floor plan</div><p class="dim" style="margin:4px 0 0">Load the floor plan file once and every floor shows here, for everyone who can see the plant.</p>'+rmMgrHtml():'')+
       '<div id="rmList"></div></div>');
   rmDraw.sum=rmDraw.top=rmDraw.plan=rmDraw.list='';
@@ -125,7 +126,7 @@ function rmMgrHtml(){
     (RM.levels.length?'<button class="btn-danger" style="min-height:44px" onclick="rmRemovePlan()">Remove it</button>':'')+
     '<input type="file" id="rmFile" accept=".json,application/json" hidden onchange="rmAddPlan(this)"></div>';
 }
-function rmToggleList(){RMLIST=!RMLIST;$('rmMore').setAttribute('aria-expanded',RMLIST);rmDraw.list='';rmListDraw(rmRooms())}
+function rmToggleList(){RMLIST=!RMLIST;$('rmMore').setAttribute('aria-expanded',RMLIST);$('rmMgr').hidden=!RMLIST;rmDraw.list='';rmListDraw(rmRooms())}
 const rmPut=(id,key,h)=>{const el=$(id);if(el&&rmDraw[key]!==h){el.innerHTML=h;rmDraw[key]=h}};
 function rmRefresh(){
   if(PLVIEW!=='floors'||!RM||!$('rmBody'))return;
@@ -134,8 +135,11 @@ function rmRefresh(){
   const head=!R.length||none.length===R.length?'No room readings right now':!all?'No rooms are in use right now':ok===all?'All '+all+' rooms are comfortable':ok+' of '+all+' rooms are comfortable';
   const say=[off.length?off.length+(off.length===1?' needs a look':' need a look'):'',none.length?none.length+(none.length===1?' has no reading':' have no reading'):'',idle.length?idle.length+' not in use':''].filter(Boolean);
   rmPut('rmSum','sum','<h2>'+head+'</h2><p>'+say.map(x=>'<span>'+x+'</span>').join(' · ')+(oa!=null?(say.length?' · ':'')+'<span>'+Math.round(oa)+'° outside</span>':'')+'</p>');
-  rmPut('rmTop','top',off.length||none.length?'<div class="panel rmcard">'+off.map(rmRow).join('')+none.map(rmRow).join('')+'</div>':'');
-  document.querySelectorAll('.rmseg em').forEach((e,i)=>{const n=off.filter(r=>r.level===i).length,t=n?n+' off':'';if(e.textContent!==t)e.textContent=t});
+  // Worst first. A long list stays short until asked, so the plan is never far down.
+  const top=RMALL||off.length<=6?off:off.slice(0,5),bar=(k,t,open)=>'<button class="rmr rmtog" aria-expanded="'+open+'" onclick="'+k+'=!'+k+';rmRefresh()"><span>'+t+'</span>'+LK.icon('down')+'</button>';
+  rmPut('rmTop','top',off.length||none.length?'<div class="panel rmcard">'+top.map(rmRow).join('')+(off.length>6?bar('RMALL',RMALL?'Show fewer':'Show all '+off.length,RMALL):'')+
+    (none.length===1?rmRow(none[0]):none.length?bar('RMNONE',none.length+' rooms have no reading',RMNONE)+(RMNONE?none.map(rmRow).join(''):''):'')+'</div>':'');
+  document.querySelectorAll('.rmseg em').forEach((e,i)=>{const n=off.filter(r=>r.level===i).length,t=n?String(n):'';if(e.textContent!==t){e.textContent=t;e.title=n?n+' off target':''}});
   rmPlan(R);rmListDraw(R);
   const s=$('rmNow');if(s){const r=R.find(x=>x.eid===s.dataset.eid);if(r)rmPut('rmNow','now',rmNowHtml(r))}
 }
@@ -188,10 +192,12 @@ function rmPlan(R){
     const c=rmMid(r),s=r.shapes.find(p=>rmIn(c,p))||r.shapes[0],xs=s.map(p=>p[0]),ys=s.map(p=>p[1]),rw=(Math.max(...xs)-Math.min(...xs))/k-8,rh=(Math.max(...ys)-Math.min(...ys))/k;
     let y=c[1];
     if(names){
-      const wrap=rmWrap(z.name,rw/6.7),lines=wrap&&rh>=wrap.length*15+(z.t!=null?20:4)?wrap:null;
-      if(lines){y=c[1]-(lines.length*15+(z.t!=null?18:0))*k/2+12*k;lines.forEach(t=>{h+='<text class="nm" data-noi18n x="'+c[0]+'" y="'+y.toFixed(1)+'" font-size="'+f(12.5)+'">'+esc(t)+'</text>';y+=15*k});y+=3*k}
-      if(z.t!=null&&!rmOff(z)&&rw>=22&&rh>=16)h+='<text class="tp" x="'+c[0]+'" y="'+(lines?y:y+4*k).toFixed(1)+'" font-size="'+f(12.5)+'">'+rmDeg(z.t)+'</text>';
-      if(lines)y-=4*k;
+      const wrap=rmWrap(z.name,rw/6.7),low=rmOff(z)?28:18,lines=wrap&&rh>=wrap.length*15+(z.t!=null?low+2:4)?wrap:null,
+        one=!lines&&z.t!=null&&!rmOff(z)&&rh>=18&&(z.name.length+5)*6.7<=rw; // a hallway: name and reading on one line
+      if(one)h+='<text class="nm" data-noi18n x="'+c[0]+'" y="'+(y+4*k).toFixed(1)+'" font-size="'+f(12.5)+'">'+esc(z.name)+' · '+rmDeg(z.t)+'</text>';
+      if(lines){y=c[1]-(lines.length*15+(z.t!=null?low:0))*k/2+12*k;lines.forEach(t=>{h+='<text class="nm" data-noi18n x="'+c[0]+'" y="'+y.toFixed(1)+'" font-size="'+f(12.5)+'">'+esc(t)+'</text>';y+=15*k});y+=3*k}
+      if(!one&&z.t!=null&&!rmOff(z)&&rw>=22&&rh>=16)h+='<text class="tp" x="'+c[0]+'" y="'+(lines?y:y+4*k).toFixed(1)+'" font-size="'+f(12.5)+'">'+rmDeg(z.t)+'</text>';
+      if(lines)y+=3*k;
     }
     if(rmOff(z)){ // keep temperature pills off each other
       let n=0;while(n++<8&&put.some(q=>Math.abs(q[0]-c[0])<48*k&&Math.abs(q[1]-y)<25*k))y+=6*k;
@@ -201,6 +207,7 @@ function rmPlan(R){
   });
   if(names)l.notes.forEach(n=>h+='<text class="nt" x="'+n.at[0]+'" y="'+n.at[1]+'" font-size="'+f(12)+'">'+esc(n.text)+'</text>');
   rmPut('rmPlan','plan',h+'</svg>');
+  const bb=$('rmBigB');if(bb)bb.style.display=!RMBIG&&names?'none':''; // already big enough to read
 }
 function rmWrap(t,n){
   const out=[];let cur='';
