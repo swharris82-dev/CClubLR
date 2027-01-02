@@ -226,7 +226,7 @@ function gate(req) {
   }
 
   // Everyone signed in can manage their own account.
-  if (p === '/api/me' || p === '/api/me/password' || p === '/api/me/delete-request' || p === '/api/devices' || p === '/api/devices/test' || p === '/api/push/status' || p === '/api/alerts' || p === '/api/alerts/test' || p === '/api/notify/status') return null;
+  if (p === '/api/me' || p === '/api/me/password' || p === '/api/me/delete-request' || p === '/api/devices' || p === '/api/devices/test' || p === '/api/push/status' || p === '/api/alerts' || p === '/api/alerts/test' || p === '/api/notify/status' || p === '/api/simple/open') return null;
 
   if (role === 'tech') {
     if (p.startsWith('/api/users')) return 'Only a manager can manage accounts';
@@ -800,7 +800,8 @@ async function tick() {
     }
     // Monthly report for last month, on the 1st.
     const month = addDays(t.slice(0, 7) + '-01', -1).slice(0, 7);
-    if (t.slice(8) === '01' && hour >= digestHour && getSetting('last_monthly') !== month) {
+    // While "Monthly report waits for your OK" is on (simple.js), it is made ready instead of sent.
+    if (!require('./simple').on('monthly') && t.slice(8) === '01' && hour >= digestHour && getSetting('last_monthly') !== month) {
       setSetting('last_monthly', month);
       await emailMonthly(month);
     }
@@ -1427,4 +1428,4 @@ function mount(app, auth, hooks = {}) {
 // go out without waiting for the next tick.
 function kick() { setTimeout(tick, 500); }
 
-module.exports = { mount, gate, useParts, announceAssignment, kick, ROLES, ROLE_LABEL, DEMO_USERS, publicUser, notifyPrefs };
+module.exports = { mount, gate, computeAlerts, useParts, announceAssignment, kick, ROLES, ROLE_LABEL, DEMO_USERS, publicUser, notifyPrefs };

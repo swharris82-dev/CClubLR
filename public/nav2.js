@@ -27,10 +27,11 @@ Object.assign(SVG,{
   scan:ic('<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8h3v3H8zM13 13h3v3h-3zM13 8h3M8 13v3"/>'),
   menu:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>'
 });
-const LABEL={today:'Today',work:'Work orders',diagnose:'Diagnose',record:'Equipment',plant:'Plant',dash:'Dashboard',kitchen:'Kitchen',autopilot:'Autopilot',course:'Golf course',
+window.navIcons=SVG;
+const LABEL={setup:'Setup',today:'Today',work:'Work orders',diagnose:'Diagnose',record:'Equipment',plant:'Plant',dash:'Dashboard',kitchen:'Kitchen',autopilot:'Autopilot',course:'Golf course',
   map:'Map',assets:'Assets',filters:'Filters',lifesafety:'Life safety',parts:'Parts',vendors:'Vendors',capital:'Capital plan',reports:'Reports',team:'Team'};
 /* Area: key, name, icon, screens. A screen is [tab, label, work view]. */
-const AREAS=[
+let AREAS=[
   ['today','Today','today',[['today','Overview'],['autopilot','Autopilot']]],
   ['work','Work','work',[['work','Work orders','wo'],['work','PM schedule','pm'],['filters','Filters'],['work','Events','events']]],
   ['equip','Equipment','record',[['record','All equipment'],['assets','Assets'],['map','Map'],['parts','Parts']]],
@@ -55,7 +56,11 @@ Object.assign(TITLES,{plant:'Central plant',lifesafety:'Life safety',capital:'Ca
 
 const roleOf=()=>(ME&&ME.role)||'tech';
 const allowedTabs=()=>ROLE_TABS[roleOf()]||ROLE_TABS.tech;
-const screens=a=>a[3].filter(s=>allowedTabs().includes(s[0])&&(!isStaff()||!s[2]||s[2]==='wo'));
+const FULL=AREAS;
+/* The simple view (simple-ui.js) swaps in a shorter list. A screen with a 4th value
+   has no tab of its own: it opens from a button, search or an old link. */
+window.navAreas=L=>{AREAS=L||FULL;if(ME)navBuild()};
+const screens=a=>a[3].filter(s=>!s[3]&&allowedTabs().includes(s[0])&&(!isStaff()||!s[2]||s[2]==='wo'));
 const areas=()=>AREAS.filter(a=>screens(a).length);
 const isOn=s=>TAB===s[0]&&(!s[2]||WORKVIEW===s[2])||(s[0]==='record'&&TAB==='history');
 const areaOf=()=>TAB==='diagnose'||TAB==='course'?null:AREAS.find(a=>a[3].some(isOn))||AREAS.find(a=>a[3].some(s=>s[0]===TAB))||null;
@@ -92,8 +97,8 @@ function navBuild(){
   MORE_TABS.length=0;
   const g=document.querySelector('.more #moreGroups')||(()=>{const old=document.querySelector('.more .more-grid');const d=document.createElement('div');d.id='moreGroups';old.replaceWith(d);return d})();
   g.innerHTML=(allowedTabs().includes('course')?'<button class="more-course" onclick="goScreen(\'course\')">'+SVG.course+'<span><b>Course IQ</b><small>Crew, spray, fleet and the course map</small></span><em>›</em></button>':'')+
-    (isStaff()?'':A.map(a=>'<div class="more-sec">'+a[1]+'</div><div class="more-grid">'+screens(a).map(s=>tile(s[1],goJs(s),SVG[s[2]==='pm'||s[2]==='events'?s[2]:s[0]],s)).join('')+
-      (a[0]==='plant'?VIEWS3D.map(v=>tile(v[0],goV(v),SVG.cube)).join(''):'')+'</div>').join(''));
+    (isStaff()?'':A.filter(a=>!(window.SIM&&SIM.on)||!phone.includes(a[0])).map(a=>'<div class="more-sec">'+a[1]+'</div><div class="more-grid">'+screens(a).map(s=>tile(s[1],goJs(s),SVG[s[2]==='pm'||s[2]==='events'?s[2]:s[0]],s)).join('')+
+      (a[0]==='plant'&&!(window.SIM&&SIM.on)?VIEWS3D.map(v=>tile(v[0],goV(v),SVG.cube)).join(''):'')+'</div>').join(''));
   $('findBtn').classList.toggle('hide',isStaff());
   sw.classList.toggle('hide',!allowedTabs().includes('course'));
   mark();
@@ -183,7 +188,7 @@ async function findLoad(){
 const fold=s=>String(s||'').toLowerCase().replace(/[^a-z0-9#]+/g,' ');
 function findRun(q){
   const words=fold(q).split(' ').filter(Boolean);
-  const nav=ACTIONS().map(([t,k,go,x])=>({t,s:'',k,x,go})).concat(areas().flatMap(a=>screens(a).map(s=>({t:s[0]==='today'?'Today':s[1],s:a[1],k:'Screen',x:'',go:()=>goScreen(s[0],s[2])}))));
+  const nav=ACTIONS().concat(window.SIM?SIM.find():[]).map(([t,k,go,x])=>({t,s:'',k,x,go})).concat(areas().flatMap(a=>screens(a).map(s=>({t:s[0]==='today'?'Today':s[1],s:a[1],k:'Screen',x:'',go:()=>goScreen(s[0],s[2])}))));
   if(!words.length)return nav.slice(0,8);
   const all=nav.concat(FI||[]);
   return all.map(h=>{const t=fold(h.t),b=t+' '+fold(h.s)+' '+fold(h.x),tight=t.replace(/ /g,''),qq=words.join('');
@@ -277,6 +282,7 @@ const CARTS={full:'carts anywhere',ninety:'carts 90 degree',path_only:'cart path
 
 async function loadToday(){
   const b=$('todayBody');if(!b||!ME)return;
+  if(window.SIM&&SIM.on&&!isStaff()){SIM.today(b);return}
   const role=roleOf(),shop=canWork(),mgr=isMgr()||role==='viewer',plantOk=allowedTabs().includes('plant'),courseOk=!isStaff();
   const d=new Date().toLocaleDateString(window.LANG||'en-US',{weekday:'long',month:'long',day:'numeric'});
   const first=(ME.name||'').trim().split(/\s+/)[0];

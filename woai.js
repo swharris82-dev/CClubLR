@@ -90,6 +90,12 @@ async function rank(id, { setPriority = true, addNote, onEmergency } = {}) {
     }
     if (!pr) { pr = guess(w); by = 'Auto'; reason = reason || 'Set from keywords in the work order (AI not available).'; }
     if (!score) score = BASE_SCORE[pr];
+    // The AI may raise a work order to emergency. Only a person lowers one.
+    const was = load(id);
+    if (was && was.priority === 'emergency' && pr !== 'emergency') {
+      reason = `Kept as an emergency. The AI rated it ${pr}: ${String(reason || 'no reason given').replace(/\.$/, '')}. A person can lower it.`.slice(0, 240);
+      pr = 'emergency'; score = Math.max(score, BASE_SCORE.emergency);
+    }
 
     w = load(id); // re-read: someone may have changed it while the AI was thinking
     if (!w) return;

@@ -1,0 +1,48 @@
+/* Simple view, alarm bar and Setup (simple-ui.js). Uses the look.css tokens only. */
+#simBar{margin:10px -14px -10px}
+#simBar:empty{display:none}
+/* the side rail sits behind the header, so it moves down by the bar's height */
+@media(min-width:980px){body .nav{padding-top:calc(78px + var(--simbar,0px))}}
+.simb{display:flex;align-items:center;gap:10px;padding:9px 16px;font-size:14.5px;line-height:1.3;color:#fff;background:var(--late)}
+.simb+.simb{border-top:1px solid rgba(255,255,255,.25)}
+.simb .ic{width:22px;height:22px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:2}
+.simb div{flex:1 1 auto;min-width:0}.simb b{display:block;font-size:15px}.simb small{font-size:13px;opacity:.95}
+.simb button{flex:0 0 auto;min-height:44px;padding:0 13px;border-radius:var(--r-s);border:1px solid rgba(255,255,255,.65);background:transparent;color:#fff;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.simb button.go{background:#fff;color:var(--late);border-color:#fff}
+.simb.old{background:var(--night-2);color:var(--night-text)}
+@media(max-width:520px){.simb.red{flex-wrap:wrap}.simb.red div{flex-basis:calc(100% - 34px)}.simb.red button{flex:1 1 0}}
+.sim-sw{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 14px;margin:0 0 12px;border:1px solid var(--edge);border-radius:var(--r-s);background:var(--panel);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.sim-sw span{flex:1;min-width:0}.sim-sw b{display:block;font-size:15.5px}.sim-sw small{display:block;color:var(--dim);font-size:13px;line-height:1.35}
+.sim-t{flex:0 0 auto;width:50px;height:30px;border-radius:15px;background:#B4BFCD;position:relative;transition:background var(--fast)}
+.sim-t::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(16,34,63,.35);transition:left var(--fast)}
+[aria-checked="true"]>.sim-t,.sim-t.on{background:var(--ok)}[aria-checked="true"]>.sim-t::after,.sim-t.on::after{left:23px}
+body.sim .more-foot .sim-gone{display:none}
+.sim-hi{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:0 12px;margin:4px 2px 12px}
+.sim-hi h2{font-family:var(--serif);font-size:28px;line-height:1.1;margin:0;letter-spacing:-.4px}.sim-hi .d{font-size:14px;color:var(--dim);margin-bottom:2px}
+.sim-live{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:10px 0;font:inherit;font-size:13.5px;font-weight:600;color:var(--ok);cursor:pointer;text-align:right}
+.sim-live i{width:9px;height:9px;border-radius:50%;background:currentColor;flex:0 0 auto}.sim-live.bad{color:var(--late)}.sim-live.off{color:var(--dim)}
+.sim-g{display:grid;gap:0 16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.sim-g{grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}}
+.sim-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 4px}.sim-h h3{margin:0;font-size:18px;font-weight:700;letter-spacing:-.2px}.sim-h h3 em{font-style:normal;color:var(--dim);font-weight:600}
+.sim-r{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--edge)}.sim-h+.sim-r,.sim-l>.sim-r:first-child{border-top:0}
+.sim-r>button.m{flex:1 1 auto;min-width:0;min-height:44px;display:flex;align-items:center;gap:12px;border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.sim-r .x{min-width:0;flex:1}.sim-r b{display:block;font-size:15.5px;line-height:1.3;overflow-wrap:anywhere}.sim-r small{display:block;font-size:13.5px;color:var(--dim);line-height:1.35;margin-top:2px;overflow-wrap:anywhere}
+.sim-r .ic-t{flex:0 0 auto}.sim-r>.btn-2{flex:0 0 auto;min-height:44px;padding:0 13px;font-size:14px;width:auto}
+.sim-r .w{flex:0 0 auto;font-size:13px;color:var(--dim);white-space:nowrap}
+.sim-ok{display:flex;align-items:center;gap:12px;padding:10px 0;font-size:15.5px}
+.sim-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}.sim-acts button{min-height:52px;font-size:15.5px}.sim-acts .btn-2{background:var(--panel);border:1px solid var(--edge)}
+.sim-d{padding:0}.sim-d>summary{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 18px;cursor:pointer;list-style:none}.sim-d>summary::-webkit-details-marker{display:none}
+.sim-d>summary .x{flex:1;min-width:0}.sim-d>summary b{display:block;font-size:16px}.sim-d>summary small{display:block;color:var(--dim);font-size:13.5px;line-height:1.35}
+.sim-d>summary .ic.v{width:20px;height:20px;color:var(--dim);transition:transform var(--fast)}.sim-d[open]>summary .ic.v{transform:rotate(180deg)}.sim-d .sim-l{padding:0 18px 8px;border-top:1px solid var(--edge)}
+.sim-foot{text-align:center;padding:4px 0 10px}.sim-foot button{border:0;background:none;color:var(--ice);font:inherit;font-weight:600;font-size:14.5px;min-height:44px;padding:0 14px;cursor:pointer}
+.sim-more{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.sim-more button{display:inline-flex;align-items:center;min-height:44px;padding:0 15px;width:auto}
+.subnav.sim-pl{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}.subnav.sim-pl::-webkit-scrollbar{display:none}
+.subnav.sim-pl div{flex:1 0 auto;padding-left:14px;padding-right:14px;white-space:nowrap}
+.sim-held{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;border:1px solid var(--edge);border-radius:var(--r-s);background:var(--soon-bg);color:var(--text);padding:8px 14px;margin:0 0 12px;font:inherit;text-align:left;cursor:pointer}
+.sim-held b{font-size:15px}.sim-held small{display:block;font-size:13px;color:var(--mid)}.sim-held span{flex:1}
+.sim-held .ic{width:22px;height:22px;color:var(--soon)}
+.sim-back{display:inline-flex;align-items:center;gap:6px;min-height:44px;border:0;background:none;color:var(--ice);font:inherit;font-weight:700;font-size:15px;padding:0 4px;margin:0 0 6px;cursor:pointer}
+.sim-c{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:9px 0;border-top:1px solid var(--edge);font-size:14.5px}.sim-c:first-child{border-top:0}.sim-c small{color:var(--dim);font-size:13px}
+.sim-sh{font-size:17px;font-weight:700;margin:20px 2px 8px}
+
+.sim-more .btn-2,.sim-more button{background:var(--panel);border:1px solid var(--edge)}
