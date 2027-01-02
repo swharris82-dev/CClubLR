@@ -299,6 +299,7 @@ async function rpkChart(s){
 /* ---------- view ---------- */
 function rpkViewHtml(){
   return '<div id="rpkOld"></div>'+
+    (window.H3&&H3.on()?'<div class="blr3">'+H3.holder('eq','blr.commons',true)+'</div>':'')+
     '<div class="rpkfig" id="rpkFig">'+rpkSvg()+'</div><div class="plhint">Swipe the drawing sideways to see the whole loop. Tap any reading for its trend.</div>'+
     '<div class="panel"><div class="plbar" style="justify-content:space-between;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div class="eyebrow" style="margin:0">Trends</div>'+plRangeHtml('rpkChartsAll')+'</div>'+
       '<div class="dim" style="font-size:12.5px;margin:2px 0 6px">Tap ☆ on any point below to add or remove it. Tap a chart for the reading at that time.</div><div id="rpkCharts"></div>'+
