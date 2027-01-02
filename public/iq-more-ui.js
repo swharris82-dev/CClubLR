@@ -253,15 +253,6 @@ window.drawRecord=(orig=>function(){
   mfLoad();
 })(window.drawRecord);
 
-/* ================= Diagnosis: manual pages it used ================= */
-if(typeof drawTriage==='function') drawTriage=(orig=>function(t){
-  orig.apply(this,arguments);
-  const out=$('triageOut'); const R=(t&&t.manual_refs)||[]; if(!out||!R.length) return;
-  const n=document.createElement('div'); n.className='note n-code';
-  n.innerHTML='<b>From the manual</b>'+R.map(r=>'<div style="margin-top:4px"><a href="'+e2(r.url)+'" target="_blank" rel="noopener">'+e2(r.manual)+', page '+r.page+'</a>'+(r.says?': '+e2(r.says):'')+'</div>').join('');
-  const first=out.querySelector('.panel .firstmove'); if(first) first.insertAdjacentElement('afterend',n); else out.prepend(n);
-})(drawTriage);
-
 /* ================= Parts tab: the running list ================= */
 const PST={'':'To check',needed:'Needed',ordered:'Ordered',received:'Received',skip:'Not needed'};
 async function openPartsLoad(){

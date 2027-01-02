@@ -1,8 +1,7 @@
-/* Equipment and Diagnose tabs, version 3 look.
-   Layers on the existing screens (index.html, pm-ui.js, live-ui.js): the same
-   records, saves and AI calls, with a searchable equipment browser, a richer
-   nameplate, an organized record, and a Diagnose screen built around live
-   video and the written diagnosis. */
+/* Equipment tab, version 3 look.
+   Layers on the existing screens (index.html, pm-ui.js): the same records and
+   saves, with a searchable equipment browser, a richer nameplate and an
+   organized record. The Diagnose screen is in diagnose.js. */
 (function(){
 const s=document.createElement('style');
 s.textContent=`
@@ -32,7 +31,7 @@ s.textContent=`
 .eqc2:hover{border-color:var(--edge-lit);box-shadow:var(--shadow)}.eqc2:active{transform:scale(.98)}
 .eqc2.flag{border-color:#E9B4AF;background:#FFF8F7}
 .eqc2 .ic{width:42px;height:42px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center}
-.eqc2 .ic svg,.eqp-ic svg,.dx-ctx .ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.eqc2 .ic svg,.eqp-ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .eqc2 .tx{min-width:0;flex:1}.eqc2 .tg{font-weight:800;font-size:15.5px;letter-spacing:-.2px}
 .eqc2 .ty{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .eqc2 .mt{display:flex;gap:6px;margin-top:4px;align-items:center;flex-wrap:wrap}
@@ -74,66 +73,10 @@ s.textContent=`
 /* ---------- history ---------- */
 #historyBody .job{position:relative;padding-left:22px;border-left:2px solid var(--edge);margin-left:6px}
 #historyBody .job::before{content:"";position:absolute;left:-7px;top:16px;width:12px;height:12px;border-radius:50%;background:var(--panel);border:3px solid var(--brass)}
-/* ---------- diagnose ---------- */
-.dx-ctx{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--edge);border-radius:var(--r);padding:12px 14px;margin-bottom:12px;box-shadow:var(--shadow)}
-.dx-ctx .ic{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none}
-.dx-ctx .tx{flex:1;min-width:0}.dx-ctx .k{font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
-.dx-ctx .v{font-weight:800;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dx-ctx .v small{font-weight:500;color:var(--dim);font-size:13px}
-.dx-recent{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.dx-recent span{font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;background:var(--raised);cursor:pointer}
-.live-card.dxh{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:18px;padding:22px;border-radius:22px;position:relative;overflow:hidden;
-  background:radial-gradient(120% 140% at 100% 0,#2a5590 0,#1B3A69 40%,var(--navy-deep) 100%)}
-.dxh .live-copy .t{font-size:24px;font-family:var(--serif);font-weight:400;letter-spacing:0}
-.dxh .live-copy .t em{color:var(--brass-lit)}
-.dxh .live-copy .s{font-size:14px;margin-top:6px}
-.dxh ul{list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}
-.dxh li{display:flex;gap:8px;align-items:center;font-size:13px;color:#dbe5f1;font-weight:600}
-.dxh li svg{width:18px;height:18px;flex:none;fill:none;stroke:var(--brass-lit);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.dxh .btn-live{grid-column:auto;margin-top:16px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:17px;padding:15px;border-radius:14px;box-shadow:0 10px 24px -12px rgba(220,194,124,.8);width:100%}
-.dxh .btn-live svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.dxh .fine{font-size:12px;color:#9fb2cb;margin-top:8px}
-.dx-vf{position:relative;border-radius:16px;overflow:hidden;background:#081429;aspect-ratio:3/4;align-self:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
-.dx-vf svg{position:absolute;inset:0;width:100%;height:100%}
-.dx-scan{animation:dxscan 2.8s ease-in-out infinite}
-@keyframes dxscan{0%,100%{transform:translateY(0)}50%{transform:translateY(150px)}}
-.dx-rec{animation:plblink 1.2s steps(2) infinite}
-.dx-bub{opacity:0;animation:dxbub 6s ease-in-out infinite}
-@keyframes dxbub{0%,8%{opacity:0;transform:translateY(6px)}14%,44%{opacity:1;transform:none}52%,100%{opacity:0}}
-.live-card.dxh.off .dx-vf{opacity:.5}
-.dx-txt .chips2{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
-.dx-txt .chips2 span{font-size:13px;font-weight:700;padding:6px 12px;border-radius:99px;border:1.5px solid var(--edge);background:var(--deep);cursor:pointer;transition:all .15s}
-.dx-txt .chips2 span.on{background:var(--ice);border-color:var(--ice);color:#fff}
-.dx-ta{position:relative}.dx-ta textarea{min-height:110px;padding-right:56px}
-.dx-mic{padding:0;position:absolute;right:10px;bottom:12px;width:40px;height:40px;border-radius:50%;border:0;background:var(--raised);color:var(--ice);display:flex;align-items:center;justify-content:center;cursor:pointer}
-.dx-mic svg{display:block;width:20px!important;height:20px!important;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.dx-mic.on{background:var(--rose);color:#fff;animation:dxmic 1.2s ease-in-out infinite}
-@keyframes dxmic{50%{box-shadow:0 0 0 8px rgba(184,50,42,.18)}}
-.dx-prog{display:none;margin-top:12px;background:var(--deep);border:1px solid var(--edge);border-radius:12px;padding:12px 14px}
-.dx-prog.on{display:block}.dx-prog div{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--dim);padding:4px 0;transition:color .3s}
-.dx-prog div i{width:18px;height:18px;border-radius:50%;border:2px solid var(--edge-lit);flex:none;position:relative}
-.dx-prog div.on{color:var(--text);font-weight:700}.dx-prog div.on i{border-color:var(--ice);border-top-color:transparent;animation:spin .8s linear infinite}
-.dx-prog div.ok{color:var(--mint)}.dx-prog div.ok i{background:var(--mint);border-color:var(--mint)}
-.dx-prog div.ok i::after{content:"";position:absolute;left:5px;top:2px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
-@keyframes spin{to{transform:rotate(360deg)}}
-#triageOut .panel{animation:ahin .4s both}
-#triageOut .firstmove{border-radius:14px}
-.dx-esc{display:flex;gap:12px;align-items:center;background:linear-gradient(150deg,#1B3A69,var(--navy-deep));color:#fff;border-radius:var(--r);padding:14px 16px;margin-bottom:12px}
-.dx-esc .t{flex:1;font-size:14px}.dx-esc .t b{display:block;font-size:16px}
-.dx-esc button{background:var(--brass-lit);color:var(--navy-deep);border:0;border-radius:12px;font-weight:800;padding:11px 16px;cursor:pointer;white-space:nowrap}
-/* ---------- live call polish ---------- */
-.live-mid::before{content:"";position:absolute;inset:14% 9% 6%;pointer-events:none;opacity:.55;
-  background:linear-gradient(#DCC27C,#DCC27C) top left/34px 3px,linear-gradient(#DCC27C,#DCC27C) top left/3px 34px,
-  linear-gradient(#DCC27C,#DCC27C) top right/34px 3px,linear-gradient(#DCC27C,#DCC27C) top right/3px 34px,
-  linear-gradient(#DCC27C,#DCC27C) bottom left/34px 3px,linear-gradient(#DCC27C,#DCC27C) bottom left/3px 34px,
-  linear-gradient(#DCC27C,#DCC27C) bottom right/34px 3px,linear-gradient(#DCC27C,#DCC27C) bottom right/3px 34px;background-repeat:no-repeat}
-.cap{animation:dxcap .3s ease both}.cap.ai::before{content:"Clubhouse IQ";display:block;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#8A6B22;margin-bottom:2px}
-@keyframes dxcap{from{opacity:0;transform:translateY(8px)}}
-.live-state.talk{box-shadow:0 0 0 0 rgba(79,211,160,.5);animation:dxtalk 1.4s ease-out infinite}
-@keyframes dxtalk{to{box-shadow:0 0 0 10px rgba(79,211,160,0)}}
 @media(max-width:560px){.plate-top{flex-wrap:wrap}.plate-top .status{order:-1;width:100%;display:flex;justify-content:space-between;align-items:center}.eqp-row{flex:1 1 100%}.eqp-ic{width:46px;height:46px}.eqp-ic svg{width:26px!important;height:26px!important}.plate .apt{font-size:30px}}
-@media(max-width:700px){.live-card.dxh{grid-template-columns:1fr;padding:18px}.dx-vf{aspect-ratio:16/9;order:-1;max-height:170px;width:100%}.dxh ul{grid-template-columns:1fr 1fr;gap:10px}.dxh li{font-size:12.5px;line-height:1.3}.dx-vf{max-height:140px!important}
-  .eqb-stats{grid-template-columns:repeat(2,1fr)}.eqp-acts{grid-template-columns:repeat(2,1fr)}.eqb-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:700px){.eqb-stats{grid-template-columns:repeat(2,1fr)}.eqp-acts{grid-template-columns:repeat(2,1fr)}.eqb-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:400px){.eqb-grid{grid-template-columns:1fr}}
-@media(prefers-reduced-motion:reduce){.dx-scan,.dx-rec,.dx-bub,.eqc2,.cap,.live-state.talk,.dx-mic.on{animation:none}.dx-bub{opacity:1}}
+@media(prefers-reduced-motion:reduce){.eqc2{animation:none}}
 `;
 document.head.appendChild(s);
 })();
@@ -261,7 +204,6 @@ function eqRecent(){try{return JSON.parse(localStorage.getItem('ciq_recent')||'[
 openUnit=(orig=>async function(){
   await orig.apply(this,arguments);
   if(UNIT){const r=eqRecent().filter(x=>x!==UNIT.apt);r.unshift(UNIT.apt);try{localStorage.setItem('ciq_recent',JSON.stringify(r.slice(0,6)))}catch(e){}}
-  dxCtx();
 })(openUnit);
 
 /* ---------- nameplate ---------- */
@@ -313,95 +255,9 @@ window.drawRecord=(orig=>function(){
   if(UNIT.switch_present==='no'||UNIT.switch_functioning==='no'){const d=rb.querySelectorAll('.eqsec')[1];if(d)d.open=true}
 })(window.drawRecord);
 
-/* ---------- Diagnose screen ---------- */
-(function buildDx(){
-  const tab=$('tab-diagnose');if(!tab)return;
-  const goHandler=$('goTriage').onclick;
-  const report=$('reportIn'),codeWrap=$('codeWrap'),tNote=$('tNote'),tFirst=$('tFirst'),out=$('triageOut');
-  const vf='<svg viewBox="0 0 240 320" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="dxG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16325c"/><stop offset="1" stop-color="#0a1830"/></linearGradient>'+
-    '<linearGradient id="dxL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#DCC27C" stop-opacity="0"/><stop offset=".5" stop-color="#DCC27C" stop-opacity=".55"/><stop offset="1" stop-color="#DCC27C" stop-opacity="0"/></linearGradient></defs>'+
-    '<rect width="240" height="320" fill="url(#dxG)"/>'+
-    // an air handler in frame
-    '<g opacity=".9"><rect x="44" y="118" width="152" height="92" rx="8" fill="#2a4a78" stroke="#5d7aa3" stroke-width="2"/><rect x="58" y="132" width="26" height="64" fill="#3d6aa4"/>'+[0,1,2,3,4,5,6].map(i=>'<line x1="'+(60+i*3.5)+'" y1="134" x2="'+(60+i*3.5)+'" y2="194" stroke="#8DB8E0" stroke-width="1"/>').join('')+
-    '<circle cx="140" cy="164" r="28" fill="#0b1a33" stroke="#8DB8E0" stroke-width="2"/><g class="pl-spin" style="animation-duration:1.4s">'+[0,72,144,216,288].map(r=>'<path d="M140 164 L140 141 Q150 148 144 164Z" fill="#8DB8E0" transform="rotate('+r+' 140 164)"/>').join('')+'</g>'+
-    '<rect x="160" y="196" width="28" height="10" rx="2" fill="#0b1a33"/><text x="174" y="204" text-anchor="middle" font-size="7" fill="#7CFF8E" font-family="monospace">E4</text></g>'+
-    '<rect class="dx-scan" x="20" y="70" width="200" height="40" fill="url(#dxL)"/>'+
-    '<g stroke="#DCC27C" stroke-width="3" fill="none" stroke-linecap="round"><path d="M28 60v-22h22M212 60v-22h-22M28 270v22h22M212 270v22h-22"/></g>'+
-    '<circle class="dx-rec" cx="30" cy="20" r="5" fill="#ff5a47"/><text x="40" y="24" font-size="11" font-weight="700" fill="#fff" font-family="Figtree,sans-serif">LIVE</text>'+
-    '<g class="dx-bub"><rect x="20" y="226" width="200" height="34" rx="12" fill="#fff" fill-opacity=".95"/><text x="32" y="247" font-size="10.5" fill="#121B2A" font-family="Figtree,sans-serif" font-weight="600">Code E4. Check the drain pan float.</text></g>'+
-    '<g class="dx-bub" style="animation-delay:3s"><rect x="40" y="226" width="180" height="34" rx="12" fill="#1B3A69" fill-opacity=".95"/><text x="52" y="247" font-size="10.5" fill="#fff" font-family="Figtree,sans-serif" font-weight="600">Pan is full. Clearing it now.</text></g>'+
-    '</svg>';
-  const feats=[[EQ_ACT.see,'Sees what you point at'],[EQ_ACT.mic,'Hears you, talks back'],[EQ_ACT.plate,'Reads plates and fault codes'],[EQ_ACT.hist,'Knows the unit history'],[EQ_ACT.plant,'Checks central plant status'],[EQ_ACT.log,'Saves the call to history']];
-  tab.innerHTML=
-    '<div class="dx-ctx" id="dxCtx"></div>'+
-    '<div class="live-card dxh" id="liveCard"><div><div class="live-copy"><div class="t">Live video <em>diagnosis</em></div><div class="s" id="liveSub"></div></div>'+
-      '<button class="btn-live" id="goLive" onclick="startLive()">'+EQ_ACT.live+'Start live video</button>'+
-      '<ul>'+feats.map(([i,t])=>'<li>'+i+t+'</li>').join('')+'</ul>'+
-      '<div class="fine">Uses the camera and microphone. Works best on Wi-Fi or a strong LTE signal.</div></div>'+
-      '<div class="dx-vf" aria-hidden="true">'+vf+'</div></div>'+
-    '<div class="panel dx-txt"><div class="eyebrow eqh">'+EQ_ACT.dx+'Written diagnosis</div>'+
-      '<div class="dim" style="font-size:13.5px">No signal, or noisy room? Describe it and get ranked causes, the first move, and what to bring.</div>'+
-      '<div class="chips2" id="dxChips">'+['No heat','No cooling','Not keeping setpoint','Fan not running','Tripped or locked out','Short cycling','Leaking water','Noisy or vibrating','Odor or smoke','Ice on coil','High head pressure','Won\'t start'].map(t=>'<span>'+t+'</span>').join('')+'</div>'+
-      '<div class="dx-ta" id="dxTa"></div><div id="dxCodeSlot"></div>'+
-      '<button class="btn full" style="margin-top:12px" id="dxGoSlot">Run diagnosis</button>'+
-      '<div class="dx-prog" id="dxProg"><div>'+'<i></i>Reading the equipment record and history</div><div><i></i>Checking central plant status</div><div><i></i>Ranking likely causes</div><div><i></i>Writing the first move and truck list</div></div>'+
-      '<div id="dxNotes"></div></div>'+
-    '<div id="dxOutSlot"></div>';
-  // move the original working elements into the new layout so their handlers keep working
-  $('dxTa').appendChild(report);
-  report.placeholder='What staff or dispatch said. Like: Garden Room warm, AHU-3 has a freeze stat trip';
-  const mic=document.createElement('button');mic.type='button';mic.className='dx-mic';mic.id='dxMic';mic.setAttribute('aria-label','Dictate');mic.innerHTML=EQ_ACT.mic;$('dxTa').appendChild(mic);
-  $('dxCodeSlot').appendChild(codeWrap);
-  const go=document.createElement('button');go.className='btn full';go.style.marginTop='12px';go.id='goTriage';go.textContent='Run diagnosis';$('dxGoSlot').replaceWith(go);
-  $('dxNotes').appendChild(tNote);$('dxNotes').appendChild(tFirst);tNote.style.marginTop='9px';
-  $('dxOutSlot').replaceWith(out);
-  // symptom chips add to the description
-  document.querySelectorAll('#dxChips span').forEach(c=>c.onclick=()=>{
-    c.classList.toggle('on');const t=c.textContent,v=report.value.trim();
-    if(c.classList.contains('on'))report.value=v?(v.replace(/[.\s]*$/,'')+'. '+t):t;
-    else report.value=v.split(/\.\s*/).filter(x=>x&&x!==t).join('. ');
-  });
-  // progress steps while the diagnosis runs
-  go.onclick=async()=>{
-    const pr=$('dxProg'),rows=[...pr.children];if(!report.value.trim()){goHandler();return}
-    pr.classList.add('on');rows.forEach(r=>r.className='');let i=0;rows[0].className='on';
-    const t=setInterval(()=>{if(i<rows.length-1){rows[i].className='ok';rows[++i].className='on'}},1400);
-    try{await goHandler()}finally{clearInterval(t);rows.forEach(r=>r.className='ok');setTimeout(()=>pr.classList.remove('on'),700);
-      if($('triageOut').firstChild)$('triageOut').scrollIntoView({behavior:'smooth',block:'start'})}
-  };
-  // dictation
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
-  if(!SR)mic.style.display='none';
-  mic.onclick=()=>{
-    if(rec){rec.stop();return}
-    rec=new SR();rec.lang=({es:'es-US',vi:'vi-VN',zh:'zh-CN',ko:'ko-KR',pt:'pt-BR',fr:'fr-FR',ht:'ht-HT',tl:'fil-PH'})[window.LANG]||'en-US';rec.interimResults=false;rec.continuous=true;
-    rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal){const v=report.value.trim();report.value=(v?v+' ':'')+e.results[i][0].transcript.trim()}};
-    rec.onend=()=>{rec=null;mic.classList.remove('on')};rec.onerror=()=>{rec=null;mic.classList.remove('on')};
-    mic.classList.add('on');try{rec.start()}catch(e){rec=null;mic.classList.remove('on')}
-  };
-})();
-function dxCtx(){
-  const el=$('dxCtx');if(!el)return;
-  const r=eqRecent().filter(a=>!UNIT||a!==UNIT.apt).slice(0,5);
-  const rec=r.length?'<div class="dx-recent">'+r.map(a=>'<span data-noi18n onclick="$(\'aptIn\').value=\''+esc(a)+'\';openUnit()">'+esc(a)+'</span>').join('')+'</div>':'';
-  el.style.display=UNIT?'none':'';
-  if(UNIT){const [ic,cat]=eqKind(UNIT.system_type,UNIT.apt);
-    el.innerHTML='<div class="ic cat-'+cat+'" style="'+''+'"><span class="eqp-ic cat-'+cat+'" style="width:44px;height:44px;box-shadow:none;border-radius:12px">'+eqSvgI(ic)+'</span></div><div class="tx"><div class="k">Diagnosing</div><div class="v"><span data-noi18n>'+esc(UNIT.apt)+'</span> <small>'+esc([UNIT.building,UNIT.system_type].filter(Boolean).join(' · '))+'</small></div>'+rec+'</div>'+
-      '<button class="btn-2" onclick="$(\'dir\').open=true;$(\'aptIn\').focus();window.scrollTo({top:0,behavior:\'smooth\'})">Change</button>';
-  }else el.innerHTML='<div class="ic cat-other"><span class="eqp-ic cat-other" style="width:44px;height:44px;box-shadow:none;border-radius:12px">'+eqSvgI('other')+'</span></div><div class="tx"><div class="k">No equipment picked</div><div class="v" style="font-size:14px;font-weight:600;white-space:normal">Pick the unit for sharper answers. It brings in its history and the plant status.</div>'+rec+'</div>'+
-      '<button class="btn" onclick="$(\'dir\').open=true;$(\'aptIn\').focus();window.scrollTo({top:0,behavior:\'smooth\'})">Pick</button>';
-}
 showTab=(orig=>function(name){
   const was=TAB;orig.apply(this,arguments);
-  if(name==='diagnose'){$('dir').open=false;dxCtx()}
   if(name==='record'&&!UNIT&&was!=='record')$('dir').open=true;
 })(showTab);
-drawTriage=(orig=>function(t){
-  orig.apply(this,arguments);
-  const out=$('triageOut');if(!out||!AI_CFG.live)return;
-  out.insertAdjacentHTML('afterbegin','<div class="dx-esc"><div class="t"><b>Still not sure?</b>Show it on camera. The live assistant picks up from this description.</div><button onclick="startLive()">Start live video</button></div>');
-})(drawTriage);
-syncNav=(orig=>function(){orig.apply(this,arguments);const g=$('goLive');if(g&&!AI_CFG.live)g.textContent='Live video not set up'})(syncNav);
-dxCtx();
 $('openBtn').onclick=()=>openUnit();
 try{if(TOKEN)loadChips()}catch(e){}
