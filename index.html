@@ -6183,7 +6183,7 @@ function drawHistory(){
   if(!UNIT.jobs.length) h+='<div class="dim">Nothing logged yet.</div>';
   UNIT.jobs.forEach((j,i)=>{
     h+='<div class="job" style="animation-delay:'+(i*.04)+'s"><span class="rm" onclick="delJob('+j.id+')">remove</span>'+
-       '<div class="dt">'+esc(j.job_date)+'  ·  '+esc(j.category)+
+       '<div class="dt">'+esc(/^\d{4}-\d\d-\d\d/.test(j.job_date||'')?fmtDate(j.job_date)+', '+j.job_date.slice(0,4):j.job_date)+'  ·  '+esc(j.category)+
        (j.priority&&j.priority!=='normal'?'  ·  '+esc(j.priority):'')+'</div>'+
        (j.logged_by?'<div class="by">'+esc(j.logged_by)+'</div>':'');
     if(j.error_code) h+='<div class="ln"><b>Code</b> <span class="code">'+esc(j.error_code)+'</span></div>';
