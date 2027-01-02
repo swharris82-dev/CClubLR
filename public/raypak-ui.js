@@ -15,7 +15,6 @@
 let RPK={pts:[],map:{},devs:[],t:0,busy:false,q:'',cyc:null};
 let RPKSEL=(()=>{try{const s=JSON.parse(localStorage.getItem('ciq_rpk_sel')||'null');return Array.isArray(s)?s:null}catch(e){return null}})();
 const RPK_DEF=['sys_supply','sys_sp','blr_hws','blr_hwr','flow','fire','err','pump','bldg_supply','bldg_return','cycles'];
-const RPK_COL=['#e2603a','#3d8fd6','#a3372a','#e9a23b','#2fa37a','#8a63d2','#d2452b','#5b6b7d','#c0399b','#1f8fa3'];
 let RPKCH_T=0;
 
 (function(){const s=document.createElement('style');s.textContent=
@@ -37,8 +36,7 @@ let RPKCH_T=0;
   '.rpkpts tr.pt{cursor:pointer}.rpkpts tr.pt:hover td{background:var(--deep)}.rpkst{border:1.5px solid var(--edge);background:var(--panel);border-radius:8px;min-height:32px;min-width:42px;font-weight:800;color:var(--dim);cursor:pointer}'+
   '.rpkst.on{background:var(--ice);border-color:var(--ice);color:#fff}.rpkrole{font-size:10.5px;font-weight:800;background:#E4F3EC;color:var(--mint);padding:1px 6px;border-radius:20px;margin-left:5px;white-space:nowrap}'+
   '.rpkch{margin-top:14px;border-top:1px solid var(--edge);padding-top:10px}.rpkch:first-child{border-top:0;margin-top:4px}.rpkch h4{margin:0;font-size:14.5px;display:flex;justify-content:space-between;gap:8px;align-items:center}'+
-  '.rpkch .plchart{height:170px}.rpkch .x{border:0;background:none;color:var(--dim);font-size:20px;cursor:pointer;min-width:36px;min-height:32px}'+
-  '.rpktip{position:absolute;top:2px;left:40px;font-size:12px;background:var(--panel);border:1px solid var(--edge);border-radius:6px;padding:2px 8px;pointer-events:none;display:none;font-variant-numeric:tabular-nums;white-space:nowrap}'+
+  '.rpkch .plchart{height:200px}.rpkch .x{border:0;background:none;color:var(--dim);font-size:20px;cursor:pointer;min-width:36px;min-height:32px}'+
   '.rpkscroll{max-height:520px;overflow:auto;border:1px solid var(--edge);border-radius:var(--r-s)}'+
   '@media (prefers-reduced-motion:reduce){.rpk-flow,.rpk-spin,.rpk-fl,.rpk-puff,.rpk-blink{animation:none!important}.rpk-flow.on{opacity:.6}}';
   document.head.appendChild(s)})();
@@ -283,39 +281,19 @@ async function rpkCharts(force){
   // keep the chart boxes, rebuild only when the selection changes
   const sig=S.map(s=>s.k).join('|');
   if(box.dataset.sig!==sig){box.dataset.sig=sig;
-    box.innerHTML=S.length?S.map((s,i)=>{const id=s.k.replace(/\W/g,'_');return '<div class="rpkch" id="rpkCh-'+id+'"><h4><span><i style="display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle;background:'+RPK_COL[i%RPK_COL.length]+'"></i>'+esc(s.n)+(s.u?' <span class="dim" style="font-weight:600">('+esc(s.u)+')</span>':'')+'</span>'+
-      '<button class="x" aria-label="Remove '+esc(s.n)+' from trends" onclick="rpkToggle(\''+s.k+'\')">×</button></h4><div class="plstats" id="rpkSt-'+id+'"></div><div class="plchart" style="position:relative"><svg id="rpkSv-'+id+'"></svg><div class="rpktip" id="rpkTip-'+id+'"></div></div></div>'}).join(''):
+    box.innerHTML=S.length?S.map((s,i)=>{const id=s.k.replace(/\W/g,'_');return '<div class="rpkch" id="rpkCh-'+id+'"><h4><span>'+esc(s.n)+(s.u?' <span class="dim" style="font-weight:600">('+esc(s.u)+')</span>':'')+'</span>'+
+      '<button class="x" aria-label="Remove '+esc(s.n)+' from trends" onclick="rpkToggle(\''+s.k+'\')">×</button></h4><div id="rpkSt-'+id+'"></div><div class="plchart"><svg id="rpkSv-'+id+'"></svg></div></div>'}).join(''):
       '<div class="dim">No points chosen. Tap ☆ on any point below to trend it.</div>'}
-  for(let i=0;i<S.length;i++)await rpkChart(S[i],RPK_COL[i%RPK_COL.length]);
+  for(let i=0;i<S.length;i++)await rpkChart(S[i]);
 }
-async function rpkChart(s,col){
+async function rpkChart(s){
   const id=s.k.replace(/\W/g,'_'),svg=$('rpkSv-'+id);if(!svg)return;
   const isCyc=/cycle/i.test(s.n)||/\.cycles$/.test(s.k);
   const TD=await plTrendData([['v',s.k]],PLMODE==='demo'?rpkDemoRows(s.k):null,null);
   if(!$('rpkSv-'+id))return;
   let ser=(TD.series.v||[]).map(p=>[p[0],isCyc&&p[1]<0?p[1]+65536:p[1]]),pv=TD.prev.map(p=>[p[0],isCyc&&p[1]<0?p[1]+65536:p[1]]);
-  $('rpkSt-'+id).innerHTML=plStatsHtml([['v','']],{v:ser}).replace('<span> ','<span>')+(TD.prev.length>1?' <span class="dim">Dashed: '+esc(TD.prevName.toLowerCase())+'</span>':'');
-  const W=svg.clientWidth||600,H=svg.clientHeight||170;
-  if(ser.length<2){svg.innerHTML='<text x="16" y="36" fill="var(--dim)" font-size="13">'+(s.k.startsWith('rpk.')&&PLMODE!=='demo'?'Recording started with the 12/14 update; history builds from here.':'No readings in this window yet.')+'</text>';return}
-  const x0=Math.min(...ser.map(p=>p[0])),x1=Math.max(...ser.map(p=>p[0])),pin=pv.filter(p=>p[0]>=x0&&p[0]<=x1);
-  let lo=Math.min(...ser.map(p=>p[1]),...pin.map(p=>p[1])),hi=Math.max(...ser.map(p=>p[1]),...pin.map(p=>p[1]));const pad=(hi-lo)*.1||1;lo-=pad;hi+=pad;
-  const fmt=v=>Math.abs(hi-lo)>50||Math.abs(hi)>=1000?v.toFixed(0):v.toFixed(1);
-  const L=Math.max(34,10+6.6*Math.max(fmt(lo).length,fmt(hi).length)),R=8,T=8,B=22,X=v=>L+(W-L-R)*(v-x0)/((x1-x0)||1),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
-  let o='';for(let i=0;i<=3;i++){const v=lo+(hi-lo)*i/3;o+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--edge)"/><text x="'+(L-5)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="10.5" fill="var(--dim)">'+fmt(v)+'</text>'}
-  for(let i=0;i<=3;i++){const v=x0+(x1-x0)*i/3;o+='<text x="'+X(v)+'" y="'+(H-5)+'" text-anchor="'+(i===0?'start':i===3?'end':'middle')+'" font-size="10.5" fill="var(--dim)">'+esc(plTLab(PLMODE==='demo'?Math.round(v):v))+'</text>'}
-  o+=plPrevLine(pv,X,Y,x0,x1);
-  const gap=PLMODE==='demo'?90:3600e3;let seg=[],segs=[];ser.forEach((p,i)=>{if(i&&p[0]-ser[i-1][0]>gap){segs.push(seg);seg=[]}seg.push(p)});segs.push(seg);
-  segs.forEach(g=>{if(g.length>1)o+='<polyline fill="none" stroke="'+col+'" stroke-width="2.2" points="'+g.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')+'"/>';else o+='<circle r="2" fill="'+col+'" cx="'+X(g[0][0]).toFixed(1)+'" cy="'+Y(g[0][1]).toFixed(1)+'"/>'});
-  o+='<line id="rpkCur-'+id+'" y1="'+T+'" y2="'+(H-B)+'" stroke="var(--mid)" stroke-dasharray="3 3" opacity="0"/><circle id="rpkDot-'+id+'" r="4" fill="'+col+'" stroke="#fff" stroke-width="1.5" opacity="0"/>';
-  svg.innerHTML=o;
-  // tap or hover readout
-  const tip=$('rpkTip-'+id),cur=$('rpkCur-'+id),dot=$('rpkDot-'+id);
-  const show=ev=>{const r=svg.getBoundingClientRect(),px=(ev.touches?ev.touches[0].clientX:ev.clientX)-r.left,xv=x0+(x1-x0)*(px-L)/((W-L-R)||1);
-    let b=ser[0];for(const p of ser)if(Math.abs(p[0]-xv)<Math.abs(b[0]-xv))b=p;
-    cur.setAttribute('x1',X(b[0]));cur.setAttribute('x2',X(b[0]));cur.setAttribute('opacity',1);dot.setAttribute('cx',X(b[0]));dot.setAttribute('cy',Y(b[1]));dot.setAttribute('opacity',1);
-    tip.style.display='block';tip.innerHTML=esc(plTLab(PLMODE==='demo'?Math.round(b[0]):b[0],true))+' · <b>'+esc((Math.round(b[1]*10)/10)+(s.u?' '+s.u:''))+'</b>'};
-  const hide=()=>{tip.style.display='none';cur.setAttribute('opacity',0);dot.setAttribute('opacity',0)};
-  svg.onmousemove=show;svg.ontouchstart=show;svg.ontouchmove=show;svg.onmouseleave=hide;svg.ontouchend=()=>setTimeout(hide,1800);
+  TR.draw(svg,{title:'Commons Raypak: '+s.n,bare:1,legend:$('rpkSt-'+id),lines:[{k:s.k,n:s.n,pts:ser,u:trUnit(s.u),c:1}],prev:pv.length>1?{pts:pv,n:TD.prevName}:null,
+    empty:s.k.startsWith('rpk.')&&PLMODE!=='demo'?'Recording started with the 12/14 update; history builds from here.':''});
 }
 
 /* ---------- view ---------- */

@@ -8,7 +8,6 @@
    Also: Plant > Air handlers "Point check", which lists for every AHU which
    readings found a point, which are missing, the deck, damper and valve
    points that went unused, and whether remote damper control can reach it. */
-const PTX_COL=['#e2603a','#3d8fd6','#2fa37a','#8a63d2','#a3372a','#e9a23b','#c0399b','#1f8fa3','#5b6b7d','#d2452b'];
 let PTX_T={};
 function ptxKeyOf(dev,obj){return (dev===202001||dev===201110?'rpk.':'pt.')+dev+'.'+String(obj).replace(/\s+/g,'_')}
 function ptxSel(ctx){try{const s=JSON.parse(localStorage.getItem('ciq_ptx_'+ctx)||'[]');return Array.isArray(s)?s:[]}catch(e){return[]}}
@@ -25,40 +24,21 @@ async function ptxCharts(ctx,force){
   if(!force&&Date.now()-(PTX_T[ctx]||0)<120000)return;PTX_T[ctx]=Date.now();
   const S=ptxSel(ctx),sig=S.map(s=>s.k).join('|');
   if(box.dataset.sig!==sig){box.dataset.sig=sig;
-    box.innerHTML=S.length?S.map((s,i)=>{const id=ctx.replace(/\W/g,'_')+'-'+s.k.replace(/\W/g,'_');return '<div class="rpkch"><h4><span><i style="display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle;background:'+PTX_COL[i%PTX_COL.length]+'"></i>'+esc(s.n)+(s.u?' <span class="dim" style="font-weight:600">('+esc(s.u)+')</span>':'')+'</span>'+
-      '<button class="x" aria-label="Remove '+esc(s.n)+'" onclick="ptxToggle('+esc(JSON.stringify(ctx)).replace(/"/g,'&quot;')+','+esc(JSON.stringify(s.k)).replace(/"/g,'&quot;')+')">×</button></h4><div class="plstats" id="pxs-'+id+'"></div><div class="plchart" style="position:relative;height:160px"><svg id="pxv-'+id+'"></svg><div class="rpktip" id="pxt-'+id+'"></div></div></div>'}).join(''):
+    box.innerHTML=S.length?S.map((s,i)=>{const id=ctx.replace(/\W/g,'_')+'-'+s.k.replace(/\W/g,'_');return '<div class="rpkch"><h4><span>'+esc(s.n)+(s.u?' <span class="dim" style="font-weight:600">('+esc(s.u)+')</span>':'')+'</span>'+
+      '<button class="x" aria-label="Remove '+esc(s.n)+'" onclick="ptxToggle('+esc(JSON.stringify(ctx)).replace(/"/g,'&quot;')+','+esc(JSON.stringify(s.k)).replace(/"/g,'&quot;')+')">×</button></h4><div id="pxs-'+id+'"></div><div class="plchart" style="height:190px"><svg id="pxv-'+id+'"></svg></div></div>'}).join(''):
       '<div class="dim" style="font-size:13px">Tap ☆ on any point above to chart it here.</div>'}
-  for(let i=0;i<S.length;i++)await ptxChart(ctx,S[i],PTX_COL[i%PTX_COL.length]);
+  for(let i=0;i<S.length;i++)await ptxChart(ctx,S[i]);
 }
-async function ptxChart(ctx,s,col){
+async function ptxChart(ctx,s){
   const id=ctx.replace(/\W/g,'_')+'-'+s.k.replace(/\W/g,'_'),svg=$('pxv-'+id);if(!svg)return;
   const isCyc=/cycle/i.test(s.n);
   const TD=await plTrendData([['v',s.k]],null,null);if(!$('pxv-'+id))return;
   const fx=p=>[p[0],isCyc&&p[1]<0?p[1]+65536:p[1]];
   const ser=(TD.series.v||[]).map(fx),pv=TD.prev.map(fx);
-  $('pxs-'+id).innerHTML=plStatsHtml([['v','']],{v:ser})+(pv.length>1?' <span class="dim">Dashed: '+esc(TD.prevName.toLowerCase())+'</span>':'');
-  const W=svg.clientWidth||560,H=svg.clientHeight||160;
-  if(ser.length<2){svg.innerHTML='<text x="14" y="34" fill="var(--dim)" font-size="13">'+(/^(pt|rpk)\./.test(s.k)?'Recording every point started with the 12/14 update; history builds from here.':'No readings in this window yet.')+'</text>';return}
-  const x0=Math.min(...ser.map(p=>p[0])),x1=Math.max(...ser.map(p=>p[0])),pin=pv.filter(p=>p[0]>=x0&&p[0]<=x1);
-  let lo=Math.min(...ser.map(p=>p[1]),...pin.map(p=>p[1])),hi=Math.max(...ser.map(p=>p[1]),...pin.map(p=>p[1]));const pad=(hi-lo)*.1||1;lo-=pad;hi+=pad;
-  const fmt=v=>Math.abs(hi-lo)>50||Math.abs(hi)>=1000?v.toFixed(0):v.toFixed(1);
-  const L=Math.max(34,10+6.6*Math.max(fmt(lo).length,fmt(hi).length)),R=8,T=8,B=22,X=v=>L+(W-L-R)*(v-x0)/((x1-x0)||1),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
-  let o='';for(let i=0;i<=3;i++){const v=lo+(hi-lo)*i/3;o+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--edge)"/><text x="'+(L-5)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="10.5" fill="var(--dim)">'+fmt(v)+'</text>'}
-  for(let i=0;i<=3;i++){const v=x0+(x1-x0)*i/3;o+='<text x="'+X(v)+'" y="'+(H-5)+'" text-anchor="'+(i===0?'start':i===3?'end':'middle')+'" font-size="10.5" fill="var(--dim)">'+esc(plTLab(v))+'</text>'}
-  o+=plPrevLine(pv,X,Y,x0,x1);
-  // stored on change: hold each value until the next one (step line); a gap over an hour breaks it
-  let seg=[],segs=[];ser.forEach((p,i)=>{if(i&&p[0]-ser[i-1][0]>3600e3*(/^pt\./.test(s.k)?1.1:1)){segs.push(seg);seg=[]}seg.push(p)});segs.push(seg);
-  const step=/^pt\./.test(s.k);
-  segs.forEach(g=>{if(g.length>1){let pts=[];g.forEach((p,i)=>{if(step&&i)pts.push(X(p[0]).toFixed(1)+','+Y(g[i-1][1]).toFixed(1));pts.push(X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1))});o+='<polyline fill="none" stroke="'+col+'" stroke-width="2.2" points="'+pts.join(' ')+'"/>'}else o+='<circle r="2" fill="'+col+'" cx="'+X(g[0][0]).toFixed(1)+'" cy="'+Y(g[0][1]).toFixed(1)+'"/>'});
-  o+='<line class="pxc" y1="'+T+'" y2="'+(H-B)+'" stroke="var(--mid)" stroke-dasharray="3 3" opacity="0"/><circle class="pxd" r="4" fill="'+col+'" stroke="#fff" stroke-width="1.5" opacity="0"/>';
-  svg.innerHTML=o;
-  const tip=$('pxt-'+id),cur=svg.querySelector('.pxc'),dot=svg.querySelector('.pxd');
-  const show=ev=>{const r=svg.getBoundingClientRect(),px=(ev.touches?ev.touches[0].clientX:ev.clientX)-r.left,xv=x0+(x1-x0)*(px-L)/((W-L-R)||1);
-    let b=ser[0];for(const p of ser){if(step){if(p[0]<=xv)b=p}else if(Math.abs(p[0]-xv)<Math.abs(b[0]-xv))b=p}
-    cur.setAttribute('x1',X(b[0]));cur.setAttribute('x2',X(b[0]));cur.setAttribute('opacity',1);dot.setAttribute('cx',X(b[0]));dot.setAttribute('cy',Y(b[1]));dot.setAttribute('opacity',1);
-    tip.style.display='block';tip.innerHTML=esc(plTLab(b[0],true))+' · <b>'+esc((Math.round(b[1]*10)/10)+(s.u?' '+s.u:''))+'</b>'};
-  const hide=()=>{tip.style.display='none';cur.setAttribute('opacity',0);dot.setAttribute('opacity',0)};
-  svg.onmousemove=show;svg.ontouchstart=show;svg.ontouchmove=show;svg.onmouseleave=hide;svg.ontouchend=()=>setTimeout(hide,1800);
+  // points under pt. are stored when they change, so each value holds until the next one
+  const step=/^pt\./.test(s.k),vs=ser.map(p=>p[1]),bin=/^(BI|BO|BV)\b|\.B[IOV]_/.test(s.k.replace(/^.*?\.(?=B[IOV]_)/,'.'))&&vs.every(v=>v===0||v===1);
+  TR.draw(svg,{title:s.n,bare:1,legend:$('pxs-'+id),lines:[{k:s.k,n:s.n,pts:ser,u:trUnit(s.u),c:1,step,bin,gap:step?66*60000:null}],prev:!bin&&pv.length>1?{pts:pv,n:TD.prevName}:null,
+    empty:/^(pt|rpk)\./.test(s.k)?'Recording every point started with the 12/14 update; history builds from here.':''});
 }
 
 /* ---------- Air handler point check ---------- */

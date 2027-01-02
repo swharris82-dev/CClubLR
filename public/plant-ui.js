@@ -27,7 +27,7 @@ let plTick=null, plPoll=null, plBuilt='';
   '.pltile{background:var(--deep);border:1.5px solid var(--edge);border-radius:var(--r-s);padding:9px 11px}'+
   '.pltile .l{font-size:12px;color:var(--dim)}.pltile .v{font-size:24px;font-weight:700;color:var(--text);line-height:1.15}.pltile .u{font-size:13px;color:var(--dim);margin-left:3px;font-weight:600}'+
   '.pltile.pl-bad{border-color:var(--rose);background:#FBEBE9}.pltile.pl-warn{border-color:#D99A06;background:#FBF1DC}'+
-  '.plchart{position:relative;height:280px}.plchart svg{position:absolute;inset:0;width:100%;height:100%}'+
+  '.plchart{position:relative;height:320px}.plchart svg{position:absolute;inset:0;width:100%;height:100%}'+
   '.pllegend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;margin:4px 0 8px}.pllegend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}'+
   '.plfault{border-top:1px solid var(--edge);padding:10px 0}.plfault:first-child{border-top:0}.plfault summary{cursor:pointer;font-weight:700;font-size:14.5px}'+
   '.plfault ul{font-size:14px;padding-left:20px}.plk{font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;margin-left:6px;white-space:nowrap}'+
@@ -60,11 +60,9 @@ let plTick=null, plPoll=null, plBuilt='';
   '.pl-halo.on{animation:plpulse 1.3s ease-in-out infinite,plring 1.3s ease-in-out infinite}'+
   '.pltile{position:relative;overflow:hidden;transition:background .4s,border-color .4s}.pltile .sp{position:absolute;left:0;bottom:0;width:100%;height:26px;opacity:.55;pointer-events:none}'+
   '.pltile .l,.pltile .v,.pltile .u{position:relative}.pltile.tick .v{animation:pltick .7s ease}'+
-  '.plchart .now{animation:plnow 1.6s ease-in-out infinite}'+
   '.plchart .draw{stroke-dasharray:1;stroke-dashoffset:1;animation:pldraw 1.1s cubic-bezier(.4,0,.2,1) forwards}'+
   '.plchart .area{opacity:0;animation:plfade .9s .4s forwards}'+
-  '.plchart .xh{pointer-events:none}.pltip{position:absolute;pointer-events:none;background:#0f2240;color:#fff;font-size:12.5px;line-height:1.5;padding:7px 10px;border-radius:9px;box-shadow:0 6px 18px rgba(0,0,0,.25);white-space:nowrap;display:none;z-index:2}'+
-  '.pltip i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:-1px}'+
+  '.plchart .xh{pointer-events:none}'+
   '@keyframes plsteam{0%{opacity:0;transform:translate(0,0) scale(.5)}20%{opacity:.5}100%{opacity:0;transform:translate(14px,-46px) scale(1.9)}}'+
   '@keyframes plsmoke{0%{opacity:0;transform:translate(0,0) scale(.5)}25%{opacity:.45}100%{opacity:0;transform:translate(8px,-30px) scale(1.7)}}'+
   '@keyframes pldrop{from{transform:translateY(0)}to{transform:translateY(72px)}}'+
@@ -117,12 +115,12 @@ const PL_CHECKS={
 };
 const PL_EQ={freezer:'frz',trip:'chiller',short:'chiller',walkin:'walk',tower:'tower',coldcw:'tower',lowdt:'bld',phx:'phx',boiler:'boil'};
 const PL_TRENDS={
-  chw:{n:'Chilled water',s:[['lchwt','Leaving CHW','#3d8fd6'],['chwr','Return CHW','#e0663a'],['chws','Supply to building','#8DB8E0']]},
-  cw:{n:'Condenser water',s:[['ecwt','Cond to chiller','#2f8c94'],['lcwt','Cond from chiller','#e0663a'],['oa_wb','Outside wet bulb','#9aa3ad']]},
-  tower:{n:'Tower drive vs BAS',s:[['tower_sig_hz','BAS signal (as Hz)','#2f8c94'],['tower_hz','Drive output Hz','#B8322A']]},
-  motor:{n:'Motor % FLA',s:[['fla_pct','% FLA','#17325C']]},
-  walkin:{n:'Walk-in cooler',s:[['walkin_temp','Walk-in box','#3d8fd6']]},
-  hw:{n:'Heating hot water',s:[['hws','HW supply','#d2452b'],['hwr','HW return','#e9a23b']]}
+  chw:{n:'Chilled water',s:[['lchwt','Leaving the chiller',{c:1}],['chwr','Back from the building',{c:2}],['chws','Supply to the building',{c:3}]]},
+  cw:{n:'Tower water',s:[['ecwt','To the chiller',{c:3}],['lcwt','Back to the tower',{c:2}],['oa_wb','Outside wet bulb',{c:4}]]},
+  tower:{n:'Tower fan drive',s:[['tower_hz','Drive output',{c:1,u:'Hz'}],['tower_sig_hz','BAS signal',{c:2,u:'Hz'}]]},
+  motor:{n:'Chiller motor load',s:[['fla_pct','Motor load',{c:1,u:'%'}]]},
+  walkin:{n:'Walk-in cooler',s:[['walkin_temp','Walk-in box',{c:1}]]},
+  hw:{n:'Heating hot water',s:[['hws','Supply',{c:2}],['hwr','Return',{c:5}]]}
 };
 
 /* ================= trend history (12/4) =================
@@ -139,7 +137,6 @@ const PL_PREV={4:[24,'Same hours yesterday'],24:[24,'Yesterday'],168:[168,'Week 
   '.plrange{display:inline-flex;border:1.5px solid var(--edge);border-radius:10px;overflow-x:auto;max-width:100%}'+
   '.plrange button{flex:none;border:0;background:var(--panel);min-height:32px;padding:0 10px;font-weight:700;font-size:12.5px;color:var(--mid);cursor:pointer;border-left:1px solid var(--edge)}'+
   '.plrange button:first-child{border-left:0}.plrange button.on{background:var(--ice);color:#fff}'+
-  '.plstats{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--dim);margin:2px 0 6px}.plstats b{color:var(--text);font-variant-numeric:tabular-nums}'+
   '.pllegend .prev i{background:repeating-linear-gradient(90deg,var(--mid) 0 4px,transparent 4px 7px)!important;opacity:.7}';
   document.head.appendChild(s)})();
 function plRangeHtml(fn){return '<span class="plrange" role="group" aria-label="Time range">'+PL_RANGES.map(([h,l])=>'<button class="'+(h===PLRANGE?'on':'')+'" data-h="'+h+'" onclick="plSetRange('+h+',\''+fn+'\')">'+l+'</button>').join('')+'</span>'}
@@ -183,15 +180,6 @@ async function plTrendData(keys,rows,filt){
   }catch(e){}
   return out;
 }
-function plStatsHtml(S,series){
-  return S.map(([k,n])=>{const s=series[k]||[];if(!s.length)return'';let lo=1e9,hi=-1e9,sum=0;s.forEach(p=>{lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1]);sum+=p[1]});
-    return '<span>'+esc(n)+' <b>'+lo.toFixed(1)+'</b> low · <b>'+(sum/s.length).toFixed(1)+'</b> avg · <b>'+hi.toFixed(1)+'</b> high</span>'}).join('');
-}
-function plPrevLine(prev,X,Y,x0,x1){
-  const s=prev.filter(p=>p[0]>=x0&&p[0]<=x1);if(s.length<2)return'';
-  return '<polyline fill="none" stroke="var(--mid)" stroke-opacity=".55" stroke-width="1.8" stroke-dasharray="5 4" points="'+s.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')+'"/>';
-}
-
 /* ================= helpers ================= */
 const plClamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const plR=s=>(Math.random()-.5)*s;
@@ -717,7 +705,7 @@ function drawPlant(){
   }else if(PLVIEW==='trends'){
     h+='<div class="panel"><div class="plbar" style="justify-content:space-between">'+plRangeHtml('plChart')+
       '<select aria-label="Trend" onchange="PLTREND=this.value;plChart()">'+Object.entries(PL_TRENDS).map(([k,t])=>'<option value="'+k+'"'+(k===PLTREND?' selected':'')+'>'+t.n+'</option>').join('')+'</select></div>'+
-      '<div class="pllegend" id="plLeg"></div><div class="plstats" id="plStats"></div><div class="plchart" id="plChartBox"><svg id="plChart"></svg></div></div>';
+      '<div id="plLeg"></div><div class="plchart" id="plChartBox"><svg id="plChart"></svg></div></div>';
   }else if(PLVIEW==='faults'){
     h+='<div class="panel"><input type="search" placeholder="Search a panel message, like flow switch" value="'+esc(PLFQ)+'" oninput="PLFQ=this.value;plFaults()" aria-label="Search York faults">'+
       '<div id="plFaults" style="margin-top:8px"></div><div class="dim" style="font-size:12.5px;margin-top:8px">Summarized from York forms 160.54-M1 and the Style H OptiView operation manual. Check the manual for your software version before acting.</div></div>';
@@ -748,7 +736,7 @@ function plRefresh(){
   if(PLVIEW==='raypak'&&typeof rpkRefresh==='function')rpkRefresh();
   if(PLVIEW==='dat'&&typeof datRefresh==='function')datRefresh();
   if(typeof eqRefresh==='function'&&['fcus','efs','refs','zones'].includes(PLVIEW))eqRefresh(PLVIEW,A);
-  if(PLVIEW==='trends'&&PLMODE==='demo'&&PLRANGE<=24&&!(document.querySelector('.pltip')&&document.querySelector('.pltip').style.display==='block'))plChart();
+  if(PLVIEW==='trends'&&PLMODE==='demo'&&PLRANGE<=24)plChart();
 }
 let PLALM_ALL=false;const PLALM_OPEN=new Set();
 function plAlarmCards(A){
@@ -857,59 +845,12 @@ function plFaults(){
   $('plFaults').innerHTML=list.length?list.map(f=>'<div class="plfault"><details><summary>'+esc(f[0])+'<span class="plk '+(f[1]==='s'?'saf':'cyc')+'">'+(f[1]==='s'?'Safety, manual reset':'Cycling, auto restart')+'</span></summary>'+
     '<p style="font-size:14px">'+esc(f[2])+'</p><ul>'+f[3].map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul></details></div>').join(''):'<div class="dim">No match. Try fewer words, like "oil" or "flow".</div>';
 }
-let PLCH_KEY='',PLCH={};
+let PLCH_KEY='';
 async function plChart(){
-  const svg=$('plChart');if(!svg)return;
-  const t=PL_TRENDS[PLTREND];$('plLeg').innerHTML=t.s.map(([,n,c])=>'<span><i style="background:'+c+'"></i>'+n+'</span>').join('');
-  let series={};
-  const TD=await plTrendData(t.s.map(([k])=>k==='tower_sig_hz'?[k,'tower_signal',.6]:[k,k]),PLHIST);
   if(!$('plChart'))return;
-  series=TD.series;series._lab=x=>plTLab(x);series._full=x=>plTLab(x,1);
-  $('plLeg').innerHTML+=(TD.prev.length>1?'<span class="prev"><i></i>'+esc(t.s[0][1])+', '+esc(TD.prevName.toLowerCase())+'</span>':'');
-  if($('plStats'))$('plStats').innerHTML=plStatsHtml(t.s,series);
-  const W=svg.clientWidth||600,H=svg.clientHeight||280,all=t.s.flatMap(([k])=>series[k]||[]);
-  if(all.length<2){svg.innerHTML='<text x="20" y="40" fill="var(--dim)" font-size="14">No readings in this window yet.</text>';return}
-  const xs=all.map(p=>p[0]),x0=Math.min(...xs),x1=Math.max(...xs);
-  const pvIn=TD.prev.filter(p=>p[0]>=x0&&p[0]<=x1);
-  let lo=Math.min(...all.map(p=>p[1]),...pvIn.map(p=>p[1])),hi=Math.max(...all.map(p=>p[1]),...pvIn.map(p=>p[1]));
-  if(PLTREND==='walkin'){lo=Math.min(lo,32);hi=Math.max(hi,44)}
-  const pad=(hi-lo)*.12||2;lo-=pad;hi+=pad;
-  const L=W<520?34:44,R=10,T=10,B=26,X=v=>L+(W-L-R)*(v-x0)/((x1-x0)||1),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
-  // animate the lines in only when the chart changes, not on every tick
-  const key=PLTREND+'|'+PLMODE+'|'+W+'|'+PLRANGE, fresh=key!==PLCH_KEY;PLCH_KEY=key;
-  let o='<defs>'+t.s.map(([k,,c],i)=>'<linearGradient id="plAr'+i+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+c+'" stop-opacity=".28"/><stop offset="1" stop-color="'+c+'" stop-opacity="0"/></linearGradient>').join('')+'</defs>';
-  const nt=W<520?3:5;
-  for(let i=0;i<=nt;i++){const v=lo+(hi-lo)*i/nt;o+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--edge)"/><text x="'+(L-6)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="11" fill="var(--dim)">'+v.toFixed(0)+'</text>'}
-  const nx=W<520?3:5;for(let i=0;i<=nx;i++){const v=x0+(x1-x0)*i/nx;o+='<text x="'+X(v)+'" y="'+(H-6)+'" text-anchor="'+(i===0?'start':i===nx?'end':'middle')+'" font-size="11" fill="var(--dim)">'+esc(series._lab(PLMODE==='demo'?Math.round(v):v))+'</text>'}
-  if(PLTREND==='walkin')o+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(41)+'" y2="'+Y(41)+'" stroke="var(--rose)" stroke-dasharray="5 4"/><text x="'+(W-R)+'" y="'+(Y(41)-5)+'" text-anchor="end" font-size="11" fill="var(--rose)">41°F limit</text>';
-  const base=H-B;
-  o+=plPrevLine(TD.prev,X,Y,x0,x1);
-  t.s.forEach(([k,,c],i)=>{const s=series[k]||[];if(s.length<2)return;
-    const pts=s.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ');
-    if(t.s.length<=2||i===0)o+='<polygon class="'+(fresh?'area':'')+'" points="'+X(s[0][0]).toFixed(1)+','+base+' '+pts+' '+X(s[s.length-1][0]).toFixed(1)+','+base+'" fill="url(#plAr'+i+')"/>';
-    o+='<polyline class="'+(fresh?'draw':'')+'" pathLength="1" fill="none" stroke="'+c+'" stroke-width="2.4" stroke-linejoin="round" points="'+pts+'"/>';
-    const e=s[s.length-1];o+='<circle class="now" cx="'+X(e[0]).toFixed(1)+'" cy="'+Y(e[1]).toFixed(1)+'" r="4" fill="'+c+'" stroke="#fff" stroke-width="1.5"/>';
-  });
-  o+='<g class="xh" id="plXh" style="display:none"><line id="plXhL" y1="'+T+'" y2="'+base+'" stroke="var(--mid)" stroke-dasharray="3 3"/>'+t.s.map((x,i)=>'<circle id="plXhD'+i+'" r="4.5" fill="'+x[2]+'" stroke="#fff" stroke-width="2"/>').join('')+'</g>';
-  o+='<rect id="plHit" x="'+L+'" y="'+T+'" width="'+(W-L-R)+'" height="'+(base-T)+'" fill="transparent"/>';
-  svg.innerHTML=o;
-  PLCH={t,series,X,Y,L,W,R};
-  const boxEl=$('plChartBox');let tip=boxEl.querySelector('.pltip');if(!tip){tip=document.createElement('div');tip.className='pltip';boxEl.appendChild(tip)}
-  const hit=$('plHit');
-  const move=ev=>{
-    const rc=svg.getBoundingClientRect(),cx=(ev.touches?ev.touches[0].clientX:ev.clientX)-rc.left,{t,series,X,Y}=PLCH;
-    const first=series[t.s[0][0]]||[];if(!first.length)return;
-    let best=0,bd=1e9;first.forEach((p,i)=>{const d=Math.abs(X(p[0])-cx);if(d<bd){bd=d;best=i}});
-    const xv=first[best][0],px=X(xv);$('plXh').style.display='';$('plXhL').setAttribute('x1',px);$('plXhL').setAttribute('x2',px);
-    let rows='<b>'+esc((series._full||series._lab)(xv))+'</b>';
-    t.s.forEach(([k,n,c],i)=>{const s=series[k]||[];let q=s.reduce((a,p)=>Math.abs(p[0]-xv)<Math.abs(a[0]-xv)?p:a,s[0]||[xv,null]);const d=$('plXhD'+i);
-      if(q&&q[1]!=null){d.setAttribute('cx',X(q[0]));d.setAttribute('cy',Y(q[1]));d.style.display='';rows+='<br><i style="background:'+c+'"></i>'+n+' <b>'+q[1].toFixed(1)+'</b>'}else d.style.display='none'});
-    tip.innerHTML=rows;tip.style.display='block';
-    const tw=tip.offsetWidth;tip.style.left=Math.min(Math.max(4,px+12),rc.width-tw-4)+'px';tip.style.top='12px';
-  };
-  const out=()=>{$('plXh')&&($('plXh').style.display='none');tip.style.display='none'};
-  hit.addEventListener('mousemove',move);hit.addEventListener('touchmove',move,{passive:true});hit.addEventListener('touchstart',move,{passive:true});
-  hit.addEventListener('mouseleave',out);hit.addEventListener('touchend',()=>setTimeout(out,1500));
+  const t=PL_TRENDS[PLTREND],TD=await plTrendData(t.s.map(([k])=>k==='tower_sig_hz'?[k,'tower_signal',.6]:[k,k]),PLHIST);
+  if(!$('plChart'))return;
+  TR.draw($('plChart'),{title:t.n,legend:$('plLeg'),lines:trLines(t.s,TD.series),prev:trPrev(TD),limit:PLTREND==='walkin'?{v:41,n:'41°F limit'}:null});
 }
 function plSetupHtml(){ return plSetupHtml0()+plDemoSwitchHtml(); }
 function plSetupHtml0(){
