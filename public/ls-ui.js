@@ -38,7 +38,7 @@ try { QUEUEABLE.push(/^\/ls\/devices\/\d+\/check$/, /^\/ls\/items\/\d+\/done$/);
     '.lsck .seg{gap:9px}.lsck .seg div{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 8px;font-size:15.5px;font-weight:700;background:#fff;border:1px solid #C3CCD8;color:var(--mid)}.lsck .seg .ic{width:20px;height:20px}.lsck .seg div.y{background:var(--ok);border-color:var(--ok);color:#fff}.lsck .seg div.n{background:var(--late);border-color:var(--late);color:#fff}'+
     '.lsck input{font-size:20px;font-weight:700}.ls-ban{display:flex;gap:14px;align-items:center}.ls-ban .ic-t{width:54px;height:54px;border-radius:15px}.ls-ban .ic-t .ic{width:29px;height:29px}.ls-ban b{display:block;font-size:17px;line-height:1.3}.ls-ban span.w{color:var(--mid);font-size:14.5px}.ls-ban .st{margin-top:8px}'+
     '.ls-sp{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:9px;margin-top:16px}.ls-sp div{background:var(--deep);border-radius:11px;padding:11px 13px;font-weight:600;font-size:15px;line-height:1.35;overflow-wrap:anywhere}.ls-sp small{display:block;font-size:13px;font-weight:500;color:var(--dim);margin-bottom:2px}'+
-    '.ls-hist{margin-top:6px}.ls-hist>div{display:flex;gap:12px;padding:12px 0;border-top:1px solid #E6EAF0}.ls-hist>div:first-child{border-top:0}.ls-hist>div>.ic{width:22px;height:22px;margin-top:1px;color:var(--ok)}.ls-hist .f>.ic{color:var(--late)}.ls-hist .ls-h{font-size:15px;font-weight:600}.ls-hist .ls-h span:last-child{font-size:14px;font-weight:500;color:var(--dim);white-space:nowrap}'+
+    '.ls-hist{margin-top:6px}.ls-hist>div{display:flex;gap:12px;padding:12px 0;border-top:1px solid #E6EAF0}.ls-hist>div:first-child{border-top:0}.ls-hist>div>.ic{width:22px;height:22px;margin-top:1px;color:var(--ok)}.ls-hist .f>.ic{color:var(--late)}.ls-hist .ls-h{font-size:15px;font-weight:600}.ls-hist .ls-h>span:last-child{font-size:14px;font-weight:500;color:var(--dim);white-space:nowrap}'+
     '@media(max-width:430px){.ls-top{gap:14px}.ls-top .gauge{width:118px;height:110px}.ls-top h2{font-size:22px}.ls-ct small{display:none}}'+
     '@media(min-width:760px){.ls-hero{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px 44px;padding:26px 30px;align-items:center}.ls-top h2{font-size:31px}.ls-top p{font-size:16px}.ls-top{gap:26px}.ls-go{grid-column:1/-1;grid-template-columns:repeat(3,auto);justify-content:start}.ls-go .btn-hero{grid-column:auto}.ls-go button{padding:0 20px}.ls-ct{gap:14px}.ls-ct button{flex-direction:row;flex-wrap:wrap;align-items:center;padding:18px 20px;gap:2px 14px}.ls-ct .ic{width:30px;height:30px}.ls-ct b{font-size:40px;margin:0}.ls-ct .w{flex:1 1 120px}.ls-ct .w span{font-size:15px;display:block}.ls-ct small{display:block}.ls-it{grid-template-columns:1fr 1fr;gap:14px}.ls-wide{max-width:560px}.ls-rp{grid-template-columns:1fr 1fr}}'+
     '@media(min-width:1100px){.ls-2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;align-items:start}.ls-k .nm{min-height:0}}';
@@ -74,8 +74,9 @@ function lsSay(s,late,gone){
   if(s.failed) a.push(s.failed+(s.failed===1?' device is out of service':' devices are out of service'));
   if(late) a.push(late+(late===1?' inspection is past due':' inspections are past due'));
   if(s.due_now) a.push(s.due_now+(s.due_now===1?' check is due':' checks are due'));
-  if(!a.length) return 'Every device and inspection is current.';
-  return a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]+'.':a[0]+'.';
+  if(!a.length) return '<span>Every device and inspection is current.</span>';
+  const w=x=>'<span>'+x+'</span>';
+  return a.length>1?a.slice(0,-1).map(w).join(', ')+' <span>and</span> '+w(a[a.length-1])+'.':w(a[0])+'.';
 }
 function lsOverviewHtml(){
   const s=LS, wr=canWork();
@@ -110,15 +111,15 @@ function lsOverviewHtml(){
 /* Parts that expire and contractor inspections, over the next 13 weeks. */
 function lsAheadHtml(){
   const s=LS, day=86400000, t0=new Date(s.today+'T12:00:00Z'), W=Array.from({length:13},()=>[]);
-  const ev=s.expiring.filter(e=>e.days>=0).map(e=>({days:e.days,date:e.date,t:e.label,l:'<span class="mono">'+esc(e.tag)+'</span> · '+esc(e.kind_label),js:'lsDevice('+e.device_id+')'}))
+  const ev=s.expiring.filter(e=>e.days>=0).map(e=>({x:1,days:e.days,date:e.date,t:e.label,l:'<span class="mono">'+esc(e.tag)+'</span> · '+esc(e.kind_label),js:'lsDevice('+e.device_id+')'}))
     .concat(s.items.filter(i=>i.days!=null&&i.days>=0&&i.days<91).map(i=>({days:i.days,date:i.next_due,t:i.title,l:'Contractor inspection'+(i.vendor_name?' · '+esc(i.vendor_name):''),js:'lsItemSheet('+i.id+')'})))
     .filter(e=>e.days<91).sort((a,b)=>a.days-b.days);
-  const tone=d=>d<=14?'late':d<=45?'soon':'';
+  const tone=e=>e.days<=14&&e.x?'late':e.days<=45?'soon':'';
   ev.forEach(e=>W[Math.max(0,Math.min(12,Math.floor(e.days/7)))].push(e));
   let last=''; const mon=W.map((w,i)=>{ const d=new Date(+t0+i*7*day), m=MON[d.getUTCMonth()]; const o=m!==last?m:''; last=m; return '<span>'+(i===0||o?m:'')+'</span>'; }).join('');
   return '<div class="panel"><div class="ls-hd"><div class="eyebrow">Next 90 days</div><span class="n">'+ev.length+'</span></div>'+
-    (ev.length?'<div class="ls-wk" aria-hidden="true">'+W.map(w=>{ const k=w.length?tone(w[0].days):''; return '<i class="'+(w.length?(k==='late'?'l':k==='soon'?'s':'a'):'')+'">'+(w.length||'')+'</i>'; }).join('')+'</div><div class="ls-wm" aria-hidden="true">'+mon+'</div>'+
-      ev.map(e=>{ const p=String(e.date).split('-'); return '<button class="ls-row" onclick="'+e.js+'"><span class="ls-lf '+tone(e.days)+'"><small>'+MON[+p[1]-1]+'</small><b>'+(+p[2])+'</b></span><div class="ls-x"><div class="ls-t">'+esc(e.t)+'</div><div class="ls-l">'+e.l+'</div><div class="ls-d">'+(e.days===0?'Today':'in '+e.days+' day'+(e.days===1?'':'s'))+'</div></div></button>'; }).join(''):
+    (ev.length?'<div class="ls-wk" aria-hidden="true">'+W.map(w=>{ const k=w.length?(w.some(e=>tone(e)==='late')?'late':tone(w[0])):''; return '<i class="'+(w.length?(k==='late'?'l':k==='soon'?'s':'a'):'')+'">'+(w.length||'')+'</i>'; }).join('')+'</div><div class="ls-wm" aria-hidden="true">'+mon+'</div>'+
+      ev.map(e=>{ const p=String(e.date).split('-'); return '<button class="ls-row" onclick="'+e.js+'"><span class="ls-lf '+tone(e)+'"><small>'+MON[+p[1]-1]+'</small><b>'+(+p[2])+'</b></span><div class="ls-x"><div class="ls-t">'+esc(e.t)+'</div><div class="ls-l">'+e.l+'</div><div class="ls-d">'+(e.days===0?'Today':'in '+e.days+' day'+(e.days===1?'':'s'))+'</div></div></button>'; }).join(''):
       '<div class="ls-clear">'+LK.icon('check')+'<span>Nothing expires or comes due in the next 90 days.</span></div>')+'</div>';
 }
 const lsBld=(b,n)=>'<div class="ls-b">'+LK.icon('building')+esc(b)+'<span>'+n+'</span></div>';
@@ -168,9 +169,9 @@ function lsRedrawList(){
 }
 
 /* How far through its interval something is: full means due. */
-function lsInterval(last,next,every,days,right){
+function lsInterval(last,next,every,days,right,bad){
   const p=next==null||days==null?0:Math.max(3,Math.min(100,100-days/Math.max(1,every)*100));
-  return '<div class="ls-iv">'+LK.meter(p,days==null||days<0?'late':days<=Math.max(3,every*.08)?'soon':'navy')+'<div class="e"><span>'+(last?'Last '+esc(fmtDate(last)):'No record')+'</span><span'+(days==null||days<0?' class="ls-bad"':'')+'>'+right+'</span></div></div>';
+  return '<div class="ls-iv">'+LK.meter(p,bad||days==null||days<0?'late':days<=Math.max(3,every*.08)?'soon':'navy')+'<div class="e"><span>'+(last?'Last '+esc(fmtDate(last)):'No record')+'</span><span'+(days==null||days<0?' class="ls-bad"':'')+'>'+right+'</span></div></div>';
 }
 async function lsDevice(id){
   try{
@@ -184,7 +185,7 @@ async function lsDevice(id){
       const bad=c.last_result==='fail', st=bad?'failed':c.state;
       return '<div class="ls-row" style="cursor:default"><div class="ls-x"><div class="ls-h"><span class="ls-t">'+esc(c.label)+'</span>'+(bad?LK.status('failed','Failed'):lsTag(st))+'</div>'+
         '<div class="ls-l">Every '+esc(freqLabel(c.every))+(c.last_on?' · last by '+esc(c.last_by):'')+(c.wo_id&&bad?' · <a style="color:var(--info);font-weight:600" onclick="closeSheet();openWo('+c.wo_id+')">WO #'+c.wo_id+'</a>':'')+'</div>'+
-        lsInterval(c.last_on,c.next_due,c.every,c.days,c.next_due?(c.days<0?lsOver(-c.days):'Due '+esc(fmtDate(c.next_due))):'Never done')+
+        lsInterval(c.last_on,c.next_due,c.every,c.days,c.next_due?(c.days<0?lsOver(-c.days):'Due '+esc(fmtDate(c.next_due))):'Never done',bad)+
         (canWork()?'<button class="'+(c.state==='ok'&&!bad?'btn-2':'btn')+' full" style="margin-top:13px" onclick="lsCheckForm('+d.id+',\''+c.key+'\')">'+LK.icon('clipboard')+'Check</button>':'')+'</div></div>'; }).join('')+'</div>';
     h+='<div class="panel"><div class="eyebrow">History</div>'+(r.log.length?'<div class="ls-hist">'+r.log.map(l=>{
       const C=K?K.checks.find(x=>x.key===l.check_key):null, bad=l.items.filter(x=>!x.ok), rd=l.items.filter(x=>x.value!=null), ok=l.result==='pass';
