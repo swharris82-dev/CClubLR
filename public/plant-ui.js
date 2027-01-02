@@ -673,7 +673,7 @@ function plSetMode(m){PLFORCE=m;PLMODE=m;if(m==='demo'&&!PLSIM)plSimReset();plBu
 function drawPlant(){
   const groups=[['Plant',[['plant','Overview'],['boilers','Heating boilers'],['raypak','Commons Raypak'],['dhw','Domestic hot water'],['controls','Controls'],['trends','Trends'],['history','Trend log'],['faults','York faults']]],
     ['Advisor',[['advisor','Suggestions'],['forecast','Forecast']]],
-    ['Air side',[['ahus','Air handlers'],['floors','Rooms'],['fcus','Fan coils'],['zones','Zones'],['dat','Discharge air'],['efs','Exhaust fans'],['refs','Walk-ins']]],
+    ['Air side',[['ahus','Air handlers'],['floors','Rooms'],['sched','Schedules'],['fcus','Fan coils'],['zones','Zones'],['dat','Discharge air'],['efs','Exhaust fans'],['refs','Walk-ins']]],
     ['BAS',[['bas','All points'],['adjust','Adjust points'],['setup','Gateway']]]];
   const gi=Math.max(0,groups.findIndex(g=>g[1].some(x=>x[0]===PLVIEW)));
   let h='<div class="subnav plgroups">'+groups.map(([n,L],i)=>'<div class="'+(i===gi?'on':'')+'" onclick="PLVIEW=\''+L[0][0]+'\';plBuilt=\'\';drawPlant()">'+n+'</div>').join('')+'</div>'+
@@ -708,6 +708,8 @@ function drawPlant(){
     h+=rpkViewHtml();
   }else if(PLVIEW==='floors'&&typeof rmViewHtml==='function'){
     h+=rmViewHtml();
+  }else if(PLVIEW==='sched'&&typeof suSchedView==='function'){
+    h+=suSchedView();
   }else if(PLVIEW==='ahus'){
     h+=ahuViewHtml();
   }else if(PLVIEW==='dat'&&typeof datViewHtml==='function'){

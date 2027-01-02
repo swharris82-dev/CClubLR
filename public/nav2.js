@@ -158,6 +158,7 @@ const ACTIONS=()=>[
   canWork()&&['Start live video diagnosis','Action',()=>{goScreen('diagnose')},'camera ai help'],
   canWork()&&['Setpoints and overrides','Action',()=>{PLVIEW='controls';plBuilt='';goScreen('plant')},'controls damper bas chiller'],
   ['Rooms','Plant',()=>{PLVIEW='floors';plBuilt='';goScreen('plant')},'floor plan map temperature zones setpoint comfort'],
+  ['Schedules','Plant',()=>{PLVIEW='sched';plBuilt='';goScreen('plant')},'schedule occupied unoccupied hours work week after hours alerton'],
   ['Air handlers','Plant',()=>{PLVIEW='ahus';plBuilt='';goScreen('plant')},'ahu doas'],
   ['Plant Advisor','Plant',()=>{PLVIEW='advisor';plBuilt='';goScreen('plant')},'suggestions automatic autopilot'],
   ['Forecast','Plant',()=>{PLVIEW='forecast';plBuilt='';goScreen('plant')},'prediction predict next hours'],

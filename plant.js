@@ -458,6 +458,7 @@ function mount(app, auth) {
   setTimeout(storageReport, 10 * 60000);
   watchdog.mount(app);
   bas.mount(app, auth, { keyOk, evaluate, prune });
+  require('./setpoints').mount(app, auth, keyOk);
   require('./controls').mount(app, auth, keyOk);
   require('./points').mount(app, auth);
   require('./trendlog').mount(app, auth);
