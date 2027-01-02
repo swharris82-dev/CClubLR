@@ -22,6 +22,7 @@
 <!-- After every style the screens add to <head>, so the shared look has the last word. -->
 <link rel="stylesheet" href="/look.css">
 <link rel="stylesheet" href="/simple.css">
+<link rel="stylesheet" href="/diagnose.css">
 <script src="/look.js"></script>
 <script src="/splash.js"></script>
 
@@ -164,30 +165,7 @@
     <div id="dashBody"></div>
   </div>
 
-  <div id="tab-diagnose" class="hide">
-    <div class="live-card" id="liveCard">
-      <div class="live-art" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.500" y="6" width="13" height="12" rx="3"/><path d="M15.500 10.500 21.500 7v10l-6-3.500"/></svg></div>
-      <div class="live-copy">
-        <div class="t">Show it on camera</div>
-        <div class="s" id="liveSub">Point your phone at the equipment and talk it through. It sees what you see and walks you to the cause.</div>
-      </div>
-      <button class="btn-live" id="goLive" onclick="startLive()">Start live video</button>
-    </div>
-
-    <div class="panel">
-      <div class="eyebrow">Or describe the problem</div>
-      <textarea id="reportIn" placeholder="What staff or dispatch said. Like: Garden Room warm, AHU-3 has a freeze stat trip"></textarea>
-      <div id="codeWrap" class="hide">
-        <label class="fl" style="color:var(--sulfur);">Fault or lockout code. Read it off the equipment first</label>
-        <input type="text" id="codeIn" placeholder="Flame failure · HP lockout · E4" class="tag-in">
-        <div class="dim" style="margin-top:5px;" id="codeHint"></div>
-      </div>
-      <button class="btn full" style="margin-top:12px;" id="goTriage">Run diagnosis</button>
-      <div class="dim" style="margin-top:9px;" id="tNote">Open a piece of equipment and the diagnosis uses its history and the central plant status.</div>
-      <div class="dim" style="margin-top:4px;" id="tFirst"></div>
-    </div>
-    <div id="triageOut"></div>
-  </div>
+  <div id="tab-diagnose" class="hide"></div><!-- drawn by diagnose.js -->
 
   <div id="tab-record" class="hide">
     <div id="recordBody"><div class="empty"><div class="big">Nothing open</div>Look up a piece of equipment to view its record.</div></div>
@@ -346,14 +324,6 @@ function syncNav(){
     const ini=(ME.name||'?').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
     $('avatarBtn').textContent=ini; $('moreAv').textContent=ini;
   }
-  const lc=$('liveCard');
-  if(lc){
-    lc.classList.toggle('off',!AI_CFG.live);
-    $('liveSub').textContent = !AI_CFG.live
-      ? 'Live video is not set up yet. It needs a Google Gemini key on the server.'
-      : UNIT ? 'Point your phone at '+UNIT.apt+' and talk it through. It already knows this equipment and its history.'
-      : 'Point your phone at the equipment and talk it through. It sees what you see and walks you to the cause.';
-  }
 }
 function openMore(){ $('moreBg').classList.remove('hide'); document.body.style.overflow='hidden'; }
 function closeMore(){ $('moreBg').classList.add('hide'); if(!$('sheetBg')&&!$('liveView')) document.body.style.overflow=''; }
@@ -431,21 +401,6 @@ function typeOut(el,text){
 }
 $('briefRe').onclick=()=>loadBrief(true);
 
-function drawDiagnose(){
-  if(!UNIT){ $('codeWrap').classList.add('hide'); return; }
-  const p=profileFor(UNIT.system_type);
-  $('codeWrap').classList.toggle('hide',!p.requiresErrorCode);
-  if(p.requiresErrorCode){
-    const m=(p.manufacturers||[]).find(x=>x.name===UNIT.manufacturer);
-    $('codeHint').textContent = m ? m.codes : 'This equipment reports its own faults. Without the code the ranking is a guess.';
-  }
-  const tag = UNIT.system_type+(UNIT.manufacturer?' / '+UNIT.manufacturer:'');
-  $('tNote').textContent = UNIT.jobs.length
-    ? 'Routed for '+tag+', using '+UNIT.jobs.length+' prior job'+(UNIT.jobs.length>1?'s':'')+'.'
-    : 'Routed for '+tag+'. No history yet.';
-  $('tFirst').innerHTML = p.firstMove ? '<b style="color:var(--mid)">First move:</b> '+esc(p.firstMove) : '';
-}
-
 async function loadChips(){
   try{
     const d=await api('/units'); const box=$('chips'); box.innerHTML='';
@@ -468,95 +423,6 @@ async function loadChips(){
       box.appendChild(row);
     });
   }catch(e){}
-}
-
-/* ---------- triage ---------- */
-$('goTriage').onclick=async()=>{
-  const report=$('reportIn').value.trim();
-  if(!report) return alert('Describe the problem first.');
-  const b=$('goTriage'); b.disabled=true; b.innerHTML='<span class="spin"></span>Analyzing';
-  $('triageOut').innerHTML='';
-  try{
-    const d=await api('/triage',{method:'POST',body:{
-      apt:UNIT?UNIT.apt:null, report, error_code:$('codeIn')?$('codeIn').value.trim():''
-    }});
-    LAST=d.triage; window._rep=report; drawTriage(d.triage);
-  }catch(e){
-    $('triageOut').innerHTML='<div class="panel"><div class="note n-safe"><b>Diagnosis did not run</b><span data-noi18n>'+esc(e.message)+'</span></div>'+
-      (isMgr()?'<button class="btn-2 full" onclick="aiCheck()">Check AI connection</button>':'<div class="dim">Tell a manager. They can run Check AI connection from the More menu.</div>')+'</div>';
-  }finally{ b.disabled=false; b.textContent='Run diagnosis'; }
-};
-
-function drawTriage(t){
-  const p=(t.priority||'normal').toLowerCase();
-  let h='<div class="panel">';
-  h+='<div class="prio p-'+esc(p)+'">'+esc(p.replace('-',' '))+
-     (t.priority_reason?'<small>'+esc(t.priority_reason)+'</small>':'')+'</div>';
-  if(t.first_move) h+='<div class="firstmove"><div class="k">Do this first</div><div class="v">'+esc(t.first_move)+'</div></div>';
-  if(t.code_meaning) h+='<div class="note n-code"><b>Code</b>'+esc(t.code_meaning)+'</div>';
-  (t.history_flags||[]).forEach(f=>h+='<div class="note n-hist"><b>History</b>'+esc(f)+'</div>');
-  if(t.systemic_flag) h+='<div class="note n-sys"><b>System level</b>'+esc(t.systemic_flag)+'</div>';
-  if(t.warranty_note) h+='<div class="note n-warr"><b>Warranty</b>'+esc(t.warranty_note)+'</div>';
-  (t.safety||[]).forEach(s=>h+='<div class="note n-safe"><b>Safety</b>'+esc(s)+'</div>');
-
-  h+='<div class="eyebrow" style="margin-top:15px;">Ranked causes</div>';
-  (t.causes||[]).forEach((c,i)=>{
-    const pct=parseInt(String(c.odds).replace(/\D/g,''))||0;
-    h+='<div class="cause" style="animation-delay:'+(i*.07)+'s">'+
-       '<div class="top"><span class="nm">'+esc(c.cause)+'</span><span class="od">'+esc(c.odds)+'</span></div>'+
-       '<div class="bar"><i data-w="'+pct+'"></i></div>'+
-       (c.why?'<div class="why">'+esc(c.why)+'</div>':'')+
-       (c.check?'<div class="ck"><b>Confirm by</b>'+esc(c.check)+'</div>':'')+'</div>';
-  });
-
-  if((t.truck_list||[]).length){
-    h+='<div class="eyebrow" style="margin-top:15px;">Bring on the truck</div><div>';
-    t.truck_list.forEach(x=>h+='<span class="pill">'+esc(x)+'</span>');
-    h+='</div>';
-  }
-  if(t.tenant_reply){
-    h+='<div class="eyebrow" style="margin-top:15px;">Message for staff</div>'+
-       '<div style="background:var(--deep);border:1px solid var(--edge);border-radius:13px;padding:13px 14px;font-size:15px;line-height:1.55;">'+esc(t.tenant_reply)+'</div>'+
-       '<button class="btn-2 full" style="margin-top:8px;" onclick="copyTenant()">Copy message</button>';
-  }
-  h+='</div>';
-
-  if(UNIT){
-    h+='<div class="panel"><div class="eyebrow">Log to '+esc(UNIT.apt)+'</div>'+
-       '<label class="fl" style="margin-top:0;">What you actually found and did</label>'+
-       '<textarea id="lgWork" placeholder="Cleaned hose kit strainer, water rise back to 10 F, reset lockout"></textarea>'+
-       '<div class="row" style="margin-top:9px;">'+
-         '<div><label class="fl" style="margin-top:0;">Vendor cost avoided</label><input type="number" id="lgCost" placeholder="0"></div>'+
-         '<div><label class="fl" style="margin-top:0;">Hours</label><input type="number" step=".25" id="lgHrs" placeholder="0"></div>'+
-       '</div>'+
-       '<label class="fl">Basis for that figure</label>'+
-       '<input type="text" id="lgBasis" placeholder="Contractor quote, typical call-out rate">'+
-       '<button class="btn full" style="margin-top:12px;" onclick="logJob()">Save to history</button>'+
-       '<div class="dim" id="lgMsg" style="margin-top:9px;"></div></div>';
-  }
-  $('triageOut').innerHTML=h;
-  requestAnimationFrame(()=>{
-    document.querySelectorAll('.bar i').forEach(el=>{ el.style.width=el.dataset.w+'%'; });
-  });
-}
-function copyTenant(){
-  navigator.clipboard.writeText(LAST.tenant_reply||'')
-    .then(()=>toast('Copied'),()=>prompt('Copy:',LAST.tenant_reply||''));
-}
-async function logJob(){
-  const top=(LAST.causes||[])[0];
-  try{
-    const d=await api('/unit/'+encodeURIComponent(UNIT.apt)+'/job',{method:'POST',body:{
-      job_date:today(), reported:window._rep||'', priority:LAST.priority||'normal',
-      diagnosis: top?(top.cause+' ('+top.odds+')'):'',
-      work_performed:$('lgWork').value.trim(),
-      error_code:$('codeIn')?$('codeIn').value.trim():'',
-      vendor_cost_avoided:$('lgCost').value||0, hours:$('lgHrs').value||0,
-      cost_basis:$('lgBasis').value.trim(), triage_json:LAST
-    }});
-    UNIT=d.unit; drawHistory(); drawPlate(); loadBrief();
-    $('lgMsg').innerHTML='<span style="color:var(--mint)">Saved to '+esc(UNIT.apt)+'</span>';
-  }catch(e){ $('lgMsg').innerHTML='<span style="color:var(--rose)">'+esc(e.message)+'</span>'; }
 }
 
 /* ---------- record ---------- */
@@ -1227,7 +1093,7 @@ function afterWoChange(){ if(TAB==='work'&&WORKVIEW==='wo') loadWos(); if(TAB===
 async function woOpenUnit(){ const a=WO.apt; closeSheet(); $('aptIn').value=a; showTab('record'); await openUnit(); }
 async function woDiagnose(){
   const a=WO.apt, rep=[WO.title,WO.description].filter(Boolean).join('. ');
-  closeSheet(); $('aptIn').value=a; showTab('diagnose'); await openUnit(); $('reportIn').value=rep;
+  closeSheet(); $('aptIn').value=a; showTab('diagnose'); await openUnit(); dxNew(rep);
   window.scrollTo({top:0,behavior:'smooth'});
 }
 function completeForm(){
@@ -1545,6 +1411,7 @@ function showDemoBanner(){
 <script src="/advise-ui.js"></script>
 <script src="/smart-ui.js"></script>
 <script src="/eqdx.js"></script>
+<script src="/diagnose.js"></script>
 <script src="/motion.js"></script>
 <script src="/filters-ui.js"></script>
 <script src="/asset-art.js"></script>

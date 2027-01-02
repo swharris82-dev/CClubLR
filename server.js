@@ -8,6 +8,7 @@ const { getProfile, listTypes, requiresErrorCode } = require('./profiles');
 const { listManufacturers, getManufacturer } = require('./manufacturers');
 const ops = require('./ops');
 const ai = require('./ai');
+const dx = require('./dx');
 const security = require('./security');
 
 const app = express();
@@ -443,9 +444,9 @@ function loopContext(unit) {
 }
 
 app.post('/api/triage', auth, async (req, res) => {
-  const { apt, report, error_code } = req.body || {};
+  const { apt, report, error_code, readings, photos } = req.body || {};
   if (!report || !report.trim()) return res.status(400).json({ error: 'Describe the problem first' });
-  try { res.json({ triage: await runTriage(req, { apt, report, error_code }) }); }
+  try { res.json({ triage: await runTriage(req, { apt, report, error_code, readings, photos }) }); }
   catch (e) { res.status(e.kind === 'nokey' ? 503 : 502).json({ error: e.message }); }
 });
 
@@ -453,9 +454,10 @@ app.post('/api/triage', auth, async (req, res) => {
    Diagnose button (alarmdetail.js). extra is more context placed before the
    report (the alarm, its readings, how often it has happened). label names
    the equipment on the parts list when no equipment record matches. */
-async function runTriage(req, { apt, report, error_code, extra, label }) {
+async function runTriage(req, { apt, report, error_code, extra, label, readings, photos }) {
 
   const unit = apt ? unitFull(getOrCreateUnit(apt).id) : null;
+  const shots = dx.photos(photos), measured = dx.techReadings(readings);
   const systemType = unit ? unit.system_type : null;
   const profile = getProfile(systemType);
   const history = unit ? buildHistoryContext(unit) : 'No asset selected; no history available.';
@@ -496,11 +498,11 @@ ${profile.guidance}
 Standard first move on this equipment: ${profile.firstMove}
 === END RULES ===
 ${mfrBlock}
-${history}${siblings}${codeBlock}${require('./weather').promptLine()}${require('./manuals').promptBlock(unit)}${manualPdfBlock}
+${history}${siblings}${extra ? '' : dx.readingsBlock(unit)}${codeBlock}${require('./weather').promptLine()}${require('./manuals').promptBlock(unit)}${manualPdfBlock}
 ${extra || ''}
 REPORT FROM STAFF, MEMBER, OR DISPATCH:
 "${report}"
-
+${dx.techBlock(measured, shots)}
 Respond with ONLY a JSON object, no preamble and no markdown fences, in this exact shape:
 {
   "priority": "emergency" | "same-day" | "normal" | "low",
@@ -508,8 +510,9 @@ Respond with ONLY a JSON object, no preamble and no markdown fences, in this exa
   "first_move": "the single thing to do first on this equipment, one sentence",
   "code_meaning": "what the supplied fault code means on this brand, or omit if no code was given",
   "causes": [
-    {"cause":"short name","odds":"percentage like 45%","why":"one sentence, cite unit history, the fault code, or a known brand weak point explicitly when relevant","check":"the specific test or measurement to confirm"}
+    {"cause":"short name","odds":"percentage like 45%","why":"one sentence, cite unit history, the fault code, or a known brand weak point explicitly when relevant","check":"the specific test or measurement to confirm","expect":"what a good reading or healthy part looks like","bad":"what the tech will find if this is the cause","tool":"tool needed for the check, or omit","effort":"quick | medium | long"}
   ],
+  "photo_notes": "what the attached photos show that matters here, or omit if no photo was attached",
   "truck_list": ["part or tool", "..."],
   "parts": [{"part":"plain part name a supply house would know","spec":"size, rating, voltage, or the nameplate value to match, or omit","qty":1,"for":"which cause this part fixes","certainty":"likely | maybe | tool | stock","mfr_part":"manufacturer part number, only when printed in a manual PDF given to you or in the equipment record, else omit","mfr_part_source":"where it was printed, like Manual 1 p. 42"}],
   "manual_tip": "which manual or section to open first for this problem, only if a manual is listed above, or omit",
@@ -521,18 +524,22 @@ Respond with ONLY a JSON object, no preamble and no markdown fences, in this exa
   "tenant_reply": "2-3 sentence plain message the tech can send the department head or staff member who reported it (kitchen, tennis, pool, front desk), saying what is happening and when it will be handled"
 }
 
-In parts, list the replacement parts for the top causes plus any special tool. Use "likely" for the top cause's parts, "maybe" for the others, "tool" for tools, and "stock" for cheap shop stock like fuses. Never invent part numbers; give the spec to match from the nameplate instead. Fill mfr_part only when you read that exact number in a manual PDF or the equipment record, and say where in mfr_part_source. Rank 3-5 causes, highest odds first. Every cause must be plausible for THIS equipment type and THIS manufacturer. Do not offer diagnostics that do not apply to this equipment. If the history shows this is a repeat of a prior failure, say so plainly in history_flags. If the central plant status shows other plant equipment failing, weigh a plant-wide cause heavily and say so in systemic_flag.` + langs.aiNote(req);
+In parts, list the replacement parts for the top causes plus any special tool. Use "likely" for the top cause's parts, "maybe" for the others, "tool" for tools, and "stock" for cheap shop stock like fuses. Never invent part numbers; give the spec to match from the nameplate instead. Fill mfr_part only when you read that exact number in a manual PDF or the equipment record, and say where in mfr_part_source. Rank 3-5 causes, highest odds first. Every cause must be plausible for THIS equipment type and THIS manufacturer. Do not offer diagnostics that do not apply to this equipment. If the history shows this is a repeat of a prior failure, say so plainly in history_flags. If the central plant status shows other plant equipment failing, weigh a plant-wide cause heavily and say so in systemic_flag.
+
+${dx.SAFETY} Put those hazards in "safety" and in the check they belong to.` + langs.aiNote(req);
 
   {
     let parsed;
     if (mfiles.length) {
       // With the manual PDFs first; if that fails (size, timeout, a service
       // that cannot read PDFs), ask again without them.
-      try { parsed = await ai.askJson({ prompt, maxTokens: 4000, files: mfiles.map(f => ({ mime: f.mime, data: f.data, name: f.name })) }); }
+      try { parsed = await ai.askJson({ prompt, maxTokens: 8000, files: mfiles.map(f => ({ mime: f.mime, data: f.data, name: f.name })).concat(shots) }); }
       catch (e) { console.log('  Diagnosis with manual PDFs failed, retrying without: ' + e.message); mfiles = []; }
     }
-    if (!parsed) parsed = await ai.askJson({ prompt: mfiles.length ? prompt : prompt.replace(manualPdfBlock, ''), maxTokens: 4000 });
-    if (!Array.isArray(parsed.causes)) parsed.causes = [];
+    if (!parsed) parsed = await ai.askJson({ prompt: mfiles.length ? prompt : prompt.replace(manualPdfBlock, ''), maxTokens: 8000, files: shots });
+    parsed.causes = dx.cleanCauses(parsed.causes);
+    if (!parsed.causes.length) throw new ai.AiError('The AI answered without naming a cause. Try again, with a little more about what the equipment is doing.', 'parse');
+    parsed.used = { readings: extra ? 0 : dx.readings(unit).length, jobs: unit ? Math.min(12, unit.jobs.length) : 0, manuals: mfiles.length, photos: shots.length };
     try { parsed.manual_refs = require('./manualfiles').refs(parsed, mfiles); } catch (e) { parsed.manual_refs = []; }
     try {
       const pl = require('./partslists');
@@ -543,6 +550,17 @@ In parts, list the replacement parts for the top causes plus any special tool. U
     return parsed;
   }
 }
+
+/* What the next-step answers need to know about the unit: the same rules,
+   record, plant status and live readings the first answer had. */
+function dxContext(apt) {
+  const unit = apt ? unitFull(getOrCreateUnit(apt).id) : null;
+  if (!unit) return 'No equipment record is open.';
+  const profile = getProfile(unit.system_type), mfr = unit.manufacturer ? getManufacturer(unit.manufacturer) : null;
+  return `=== RULES FOR THIS EQUIPMENT TYPE ===\n${profile.guidance}\n` + (mfr ? `=== ${unit.manufacturer} ===\nWhere codes are read: ${mfr.codes}\n${mfr.guidance}\n` : '') +
+    `=== THIS UNIT ===\n${buildHistoryContext(unit)}${loopContext(unit)}${dx.readingsBlock(unit)}`;
+}
+dx.mount(app, auth, { context: dxContext });
 
 /* ================= AI STATUS ================= */
 
@@ -570,6 +588,7 @@ function liveInstructions(unit, spanish, userName) {
 How to run the call:
 - Talk like a coworker standing next to him. Short sentences. One step at a time, then wait for what he sees or measures.
 - Say what you actually see in the video: nameplates, gauges, wiring, burn marks, ice, leaks, fault lights, display codes. If you cannot see something clearly, ask him to move closer, hold steady, or add light. Never pretend to read something you cannot read.
+- The video reaches you as one still picture a second, so small print is hard to read. When you need a data plate, a fault code, a gauge or a wire label, ask him to press Close-up and hold steady about a foot away. The app reads that photo at full size and sends you the text. Trust that text over what you think you see in the video.
 - Ask for the fault code or reading before guessing on equipment that reports its own faults.
 - Work cheapest and most likely checks first. Give the expected reading with every measurement you ask for.
 - Safety comes first. Before any step near live voltage, rotating parts, gas, steam, hot water, refrigerant, or confined spaces, say the hazard and the lockout or PPE step in one sentence. If something looks unsafe, say stop.
@@ -577,7 +596,7 @@ How to run the call:
 - When the cause is found, finish with: the cause, what fixed it or what part is needed, and anything to log.
 - Never use em dashes.`;
   if (unit) {
-    t += `\n\n=== EQUIPMENT ON THIS CALL ===\n${buildHistoryContext(unit)}${loopContext(unit)}`;
+    t += `\n\n=== EQUIPMENT ON THIS CALL ===\n${buildHistoryContext(unit)}${loopContext(unit)}${dx.readingsBlock(unit)}`;
     t += `\n=== RULES FOR THIS EQUIPMENT TYPE ===\n${profile.guidance}\nStandard first move: ${profile.firstMove}`;
     if (mfr) t += `\n=== ${unit.manufacturer} ===\nWhere codes are read: ${mfr.codes}\n${mfr.guidance}`;
   } else {
@@ -589,14 +608,14 @@ How to run the call:
 
 app.post('/api/live/token', auth, async (req, res) => {
   if (!['admin', 'manager', 'tech'].includes(req.user.role)) return res.status(403).json({ error: 'Live diagnosis is for maintenance staff' });
-  const { apt, note } = req.body || {};
+  const { apt, note, plain } = req.body || {};
   try {
     const unit = apt ? unitFull(getOrCreateUnit(apt).id) : null;
     let systemText = liveInstructions(unit, wantsSpanish(req), req.user.name);
-    if (note && String(note).trim()) systemText += `\n\nWhat was reported before the call: "${String(note).trim().slice(0, 600)}"`;
+    if (note && String(note).trim()) systemText += `\n\nWhat was reported before the call: "${String(note).trim().slice(0, 1800)}"`;
     const lg = langs.langOf(req), L = langs.LANGS[lg];
     if (L && lg !== 'es') systemText += `\n\nSpeak in clear, plain ${L.ai} that a maintenance crew would use. Trade terms the crew says in English (breaker, contactor, capacitor, chiller) can stay in English.`;
-    const pass = await ai.liveToken({ systemText, spanish: wantsSpanish(req), languageCode: L ? L.live : '' });
+    const pass = await ai.liveToken({ systemText, spanish: wantsSpanish(req), languageCode: L ? L.live : '', plain: !!plain });
     res.json(Object.assign(pass, { apt: unit ? unit.apt : null }));
   } catch (e) {
     res.status(e.kind === 'nokey' ? 503 : 502).json({ error: e.message });
@@ -607,7 +626,7 @@ app.post('/api/live/token', auth, async (req, res) => {
 app.post('/api/live/summary', auth, async (req, res) => {
   const { transcript, apt } = req.body || {};
   const lines = Array.isArray(transcript) ? transcript : [];
-  const text = lines.map(l => `${l.who === 'tech' ? 'TECH' : 'AI'}: ${String(l.text || '').trim()}`).filter(l => l.length > 6).join('\n').slice(-14000);
+  const text = lines.map(l => `${l.who === 'tech' ? 'TECH' : l.who === 'shot' ? 'CLOSE-UP PHOTO, TEXT READ FROM IT' : 'AI'}: ${String(l.text || '').trim()}`).filter(l => l.length > 6).join('\n').slice(-14000);
   if (text.length < 40) return res.status(400).json({ error: 'There was not enough conversation to summarize.' });
   const prompt = `Below is the transcript of a live video diagnosis call between a maintenance technician and an AI assistant at the Country Club of Little Rock${apt ? `, about equipment ${apt}` : ''}. The tech's lines came from speech recognition and may have small errors.
 

@@ -72,19 +72,26 @@ async function post(url, headers, body, timeoutMs) {
   } finally { clearTimeout(t); }
 }
 
-// files: [{ mime, data (base64), name }] for PDFs (manual pages) and audio
-// (voice notes). Gemini reads both inline; Anthropic reads PDFs only.
-async function callGemini({ prompt, image, mediaType, maxTokens, json, files }) {
+// files: [{ mime, data (base64), name }] for PDFs (manual pages), photos and
+// audio (voice notes). Gemini reads all of them; Anthropic reads PDFs and
+// photos. quick: someone is standing at the machine waiting, so ask the model
+// to think less before it answers.
+async function callGemini({ prompt, image, mediaType, maxTokens, json, files, quick }) {
   const parts = [];
   if (image) parts.push({ inlineData: { mimeType: mediaType || 'image/jpeg', data: image } });
   for (const f of files || []) parts.push({ inlineData: { mimeType: f.mime, data: f.data } });
   parts.push({ text: prompt });
   const generationConfig = { maxOutputTokens: maxTokens || 2000 };
   if (json) generationConfig.responseMimeType = 'application/json';
+  if (quick) generationConfig.thinkingConfig = { thinkingLevel: 'low' };
+  const pdf = (files || []).some(f => !/^image\//.test(f.mime));
   let r;
   try {
-    r = await post(`${GEMINI_BASE}/v1beta/models/${encodeURIComponent(GEMINI_MODEL())}:generateContent`,
-      { 'x-goog-api-key': GEMINI_KEY() }, { contents: [{ role: 'user', parts }], generationConfig }, (files || []).length ? 120000 : undefined);
+    const go = () => post(`${GEMINI_BASE}/v1beta/models/${encodeURIComponent(GEMINI_MODEL())}:generateContent`,
+      { 'x-goog-api-key': GEMINI_KEY() }, { contents: [{ role: 'user', parts }], generationConfig }, pdf ? 120000 : undefined);
+    r = await go();
+    // A model set in the hosting settings may not know the thinking setting.
+    if (quick && r.status === 400) { delete generationConfig.thinkingConfig; r = await go(); }
   } catch (e) { throw new AiError('Could not reach Google Gemini from the server. ' + (e.name === 'AbortError' ? 'It took too long to answer.' : e.message), 'network', 'gemini'); }
   const text = await r.text();
   if (!r.ok) throw explain('gemini', r.status, text);
@@ -99,8 +106,8 @@ async function callGemini({ prompt, image, mediaType, maxTokens, json, files }) 
 }
 
 async function callAnthropic({ prompt, image, mediaType, maxTokens, files }) {
-  if ((files || []).some(f => !/^application\/pdf$/.test(f.mime))) throw new AiError('Anthropic cannot listen to audio. Voice notes need the Google Gemini key working.', 'nofile', 'anthropic');
-  const docs = (files || []).map(f => ({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: f.data }, title: f.name || undefined }));
+  if ((files || []).some(f => !/^(application\/pdf|image\/.+)$/.test(f.mime))) throw new AiError('Anthropic cannot listen to audio. Voice notes need the Google Gemini key working.', 'nofile', 'anthropic');
+  const docs = (files || []).map(f => /^image\//.test(f.mime) ? { type: 'image', source: { type: 'base64', media_type: f.mime, data: f.data } } : ({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: f.data }, title: f.name || undefined }));
   const content = (image || docs.length)
     ? [...docs, ...(image ? [{ type: 'image', source: { type: 'base64', media_type: mediaType || 'image/jpeg', data: image } }] : []), { type: 'text', text: prompt }]
     : prompt;
@@ -195,7 +202,7 @@ async function status() {
 // Short-lived, single-use pass that lets one phone open one live video
 // session straight to Gemini. The real key never leaves the server. The
 // session's instructions are built here, from the equipment record.
-async function liveToken({ systemText, voice, spanish, languageCode }) {
+async function liveToken({ systemText, voice, spanish, languageCode, plain }) {
   if (!GEMINI_KEY()) throw new AiError('Live video needs a Google Gemini key. A manager needs to add GEMINI_API_KEY in the hosting settings.', 'nokey', 'gemini');
   const model = 'models/' + GEMINI_LIVE_MODEL();
   const now = Date.now();
@@ -203,6 +210,9 @@ async function liveToken({ systemText, voice, spanish, languageCode }) {
     model,
     generationConfig: {
       responseModalities: ['AUDIO'],
+      // The most detail Google gives each picture (280 tokens). "plain" is the
+      // phone asking again without it, if the service turned the call down.
+      ...(plain ? {} : { mediaResolution: 'MEDIA_RESOLUTION_HIGH' }),
       speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice || process.env.GEMINI_VOICE || 'Kore' } } }
     },
     systemInstruction: { parts: [{ text: systemText }] },
@@ -230,6 +240,7 @@ async function liveToken({ systemText, voice, spanish, languageCode }) {
     token: data.name,
     url: `${wsBase}/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained`,
     setup,
+    sharp: !plain,
     minutes: 30
   };
 }

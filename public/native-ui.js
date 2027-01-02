@@ -342,7 +342,7 @@ async function bioSet(el) {
    In the phone apps, nothing a person types, says or photographs goes to an
    AI service until they agree (Apple guideline 5.1.2). The choice is kept per
    account on this phone and can be changed under My account. */
-const AI_ROUTES = /^\/(triage|plate-read|live\/token|live\/summary|wo-voice|manual-files\/\d+\/extract|workorders\/\d+\/report\/draft)$/;
+const AI_ROUTES = /^\/(triage|triage\/next|plate-read|live\/token|live\/still|live\/summary|wo-voice|manual-files\/\d+\/extract|workorders\/\d+\/report\/draft)$/;
 const aiKey = () => 'ciq_ai_ok_' + (ME ? ME.id : '');
 const aiChoice = () => { try { return localStorage.getItem(aiKey()) || ''; } catch (e) { return ''; } };
 function aiSave(v) { try { localStorage.setItem(aiKey(), v); } catch (e) {} }
