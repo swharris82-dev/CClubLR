@@ -2162,11 +2162,55 @@ window.ES_PATTERNS.push(
 "Schedules":"Horarios","Loading schedules":"Cargando horarios","Change hours":"Cambiar horario","Units on it":"Sus unidades","When units were occupied, last 7 days":"Cuándo estuvieron ocupadas, últimos 7 días","Occupied hours, last 7 days":"Horas ocupadas, últimos 7 días","No history yet":"Aún sin historial",
 "The building controls run these. Change the hours in Compass for now.":"Los controles del edificio manejan estos horarios. Por ahora cambie las horas en Compass.","The app does not know which units this runs yet.":"La app aún no sabe qué unidades controla.","Nothing here right now.":"No hay nada aquí ahora.",
 "Tick every unit this schedule runs":"Marque cada unidad que controla este horario","This only tells the app which units share it. It changes nothing in the building controls.":"Esto solo le dice a la app qué unidades lo comparten. No cambia nada en los controles del edificio.",
-"When these units are occupied":"Cuándo están ocupadas estas unidades","Copy Monday to Friday":"Copiar lunes a viernes","Check before it changes":"Revise antes de cambiar","No unit has reported occupied or unoccupied yet":"Ninguna unidad ha reportado ocupado o desocupado aún"
+"When these units are occupied":"Cuándo están ocupadas estas unidades","Copy Monday to Friday":"Copiar lunes a viernes","Check before it changes":"Revise antes de cambiar","No unit has reported occupied or unoccupied yet":"Ninguna unidad ha reportado ocupado o desocupado aún",
+"Changing hours from here":"Cambiar horarios desde aquí",
+"Off. Change the hours in Compass for now.":"Apagado. Por ahora cambie las horas en Compass.",
+"On. Changes are written into the building controls, which keep running the schedules on their own.":"Encendido. Los cambios se escriben en los controles del edificio, que siguen manejando los horarios por su cuenta.",
+"Being tested on":"En prueba en",
+". The others can only be changed in Compass until the test passes.":". Los demás solo se cambian en Compass hasta que pase la prueba.",
+"Set up":"Configurar",
+"Open the test":"Abrir la prueba",
+"Read from controls":"Leer de los controles",
+"Put back old hours":"Volver a las horas de antes",
+"Cancel this change":"Cancelar este cambio",
+"Waiting for the HVAC PC":"Esperando la PC de HVAC",
+"Being written now":"Escribiéndose ahora",
+"Hours changed":"Horas cambiadas",
+"Old hours put back":"Horas de antes restauradas",
+"Change did not go through":"El cambio no se hizo",
+"No answer yet":"Aún sin respuesta",
+"Not sent":"No se envió",
+"Add another time":"Agregar otra hora",
+"Add hours":"Agregar horas",
+"Unoccupied all day":"Desocupado todo el día",
+"For midnight at the end of a day, use 11:59 PM.":"Para medianoche al final del día, use 11:59 PM.",
+"Holidays and special days stay as they are in Compass.":"Los feriados y días especiales quedan como están en Compass.",
+"Those are the hours it has now.":"Esas son las horas que tiene ahora.",
+"This runs 1 unit.":"Controla 1 unidad.",
+"It changes:":"Cambia:",
+"All of them change:":"Todas cambian:",
+"With these hours the units are never occupied.":"Con estas horas las unidades nunca están ocupadas.",
+"Note, optional":"Nota, opcional",
+"The HVAC PC saves the old hours first, writes the new ones, and reads them back. If they don't match, it puts the old hours back.":"La PC de HVAC guarda primero las horas de antes, escribe las nuevas y las vuelve a leer. Si no coinciden, restaura las de antes.",
+"Change these hours":"Cambiar estas horas",
+"Test it on one schedule first":"Pruebe primero con un horario",
+"Have Compass open beside this":"Tenga Compass abierto al lado",
+"Pick one that runs a single unit, where a few minutes either way bothers nobody. Only that one can be changed until the test passes.":"Elija uno que controle una sola unidad, donde unos minutos más o menos no molesten a nadie. Solo ese se puede cambiar hasta que pase la prueba.",
+"Start the test":"Empezar la prueba",
+"Choose a schedule first.":"Elija primero un horario.",
+"Change its hours by a few minutes here.":"Cambie sus horas unos minutos aquí.",
+"Look at the same schedule in Compass. It should show the new hours.":"Mire el mismo horario en Compass. Debe mostrar las horas nuevas.",
+"Put the old hours back here.":"Restaure aquí las horas de antes.",
+"Compass showed the new hours, and then the old ones":"Compass mostró las horas nuevas y luego las de antes",
+"Turn on for all":"Encender para todos",
+"Go to the schedule":"Ir al horario",
+"Put the old hours back before you turn this off.":"Restaure las horas de antes antes de apagar esto.",
+"Admins and managers can change schedule hours. Every change is listed on its schedule.":"Los administradores y gerentes pueden cambiar las horas. Cada cambio aparece en su horario."
 }); P.push(
   [/^Occupied ([\d.]+°) to ([\d.]+°)$/, (m,a,b)=>'Ocupado '+a+' a '+b],[/^Unoccupied ([\d.]+°) to ([\d.]+°)$/, (m,a,b)=>'Desocupado '+a+' a '+b],[/^([\d.]+) to ([\d.]+)°$/, (m,a,b)=>a+' a '+b+'°'],[/^([\d.]+°) to ([\d.]+°)$/, (m,a,b)=>a+' a '+b],
   [/^Room ([\d.]+°)$/, (m,a)=>'Salón '+a],[/^Heat to ([\d.]+°), cool to ([\d.]+°)$/, (m,a,b)=>'Calentar a '+a+', enfriar a '+b],[/^Set unoccupied temperatures for all (\d+) rooms$/, (m,n)=>'Poner temperaturas sin ocupación en los '+n+' salones'],
   [/^(\d+) of (\d+) units are occupied now$/, (m,a,b)=>a+' de '+b+' unidades están ocupadas ahora'],[/^(\d+) unoccupied$/, (m,n)=>n+' desocupadas'],[/^(\d+) set from this app$/, (m,n)=>n+' puestas desde esta app'],[/^(\d+) not reported$/, (m,n)=>n+' sin reporte'],
+  [/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun): the stop time has to be after the start time\.$/, (m,d)=>({Mon:'Lun',Tue:'Mar',Wed:'Mié',Thu:'Jue',Fri:'Vie',Sat:'Sáb',Sun:'Dom'})[d]+': la hora final debe ser después de la inicial.'],[/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun): two occupied times overlap or touch\. Make them one\.$/, (m,d)=>({Mon:'Lun',Tue:'Mar',Wed:'Mié',Thu:'Jue',Fri:'Vie',Sat:'Sáb',Sun:'Dom'})[d]+': dos horas de ocupación se cruzan. Únalas.'],
   [/^Occupied for (\d+) hours?$/, (m,n)=>'Ocupado por '+n+(n==='1'?' hora':' horas')],[/^(\d+) units share this schedule\.$/, (m,n)=>n+' unidades comparten este horario.'],[/^(\d+) hours?$/, (m,n)=>n+(n==='1'?' hora':' horas')]);
 })(window.ES_DICT, window.ES_PATTERNS);
 
@@ -12643,14 +12687,15 @@ let SUU={},SUT=null,SUB=null,SUE=null,SUD={},SUS=null,SUF='ahu',SUDS=null;
   '.sulist{margin:6px 0 12px;border:1px solid var(--edge);border-radius:12px;padding:2px 14px}.sulist div{padding:10px 0;border-top:1px solid var(--edge);font-size:15px}.sulist div:first-child{border-top:0}.sulist small{display:block;font-size:13px;color:var(--dim)}'+
   '.suopt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:var(--panel);border:1.5px solid var(--edge-lit);border-radius:13px;padding:13px 14px;margin-bottom:8px;font:inherit;color:var(--text);cursor:pointer;min-height:56px}.suopt[aria-pressed=true]{border-color:var(--ice);background:var(--navy-tint)}'+
   '.suopt b{display:block;font-size:16px}.suopt small{display:block;font-size:14px;color:var(--mid);line-height:1.4}.suopt i{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--edge-lit);margin-top:1px}.suopt[aria-pressed=true] i{border:6px solid var(--ice)}'+
-  '.suact{display:flex;gap:10px;margin-top:12px}.suact .btn{flex:1;min-height:50px}.suact .btn-2{min-height:50px}'+
+  '.suact{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.panel>.suact .btn-2{flex:1 1 40%!important}.suact .btn{flex:1;min-height:50px}.suact .btn-2{min-height:50px}'+
   '.surm{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 0;border:0;border-top:1px solid var(--edge);border-radius:0;background:none;text-align:left;font:inherit;color:var(--text);cursor:pointer}.surm>span:first-child{flex:1;min-width:0}.surm b{display:block;font-size:16px;font-weight:600}.surm small{display:block;font-size:14px;color:var(--dim);line-height:1.4}'+
   '.suoc{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--ice)}.suoc.un{color:var(--dim)}.suoc .ic{width:15px;height:15px}.eqc .suoc,.ahc .suoc{color:var(--night-text);margin-top:3px}.eqc .suoc.un,.ahc .suoc.un{color:var(--night-mid)}'+
   '.suwk{display:block;width:100%;height:22px;margin-top:7px}.suwk rect{fill:var(--c1)}.suwk .t{fill:var(--raised)}.suwk .n{fill:var(--none-bg)}'+
   '.sudays{display:grid;grid-template-columns:repeat(7,1fr);font-size:13px;color:var(--dim);margin:2px 0 -4px;text-align:center}.sudays b{color:var(--text)}'+
   '.sugrid{display:grid;grid-template-columns:38px 1fr;gap:5px 9px;align-items:center;font-size:13.5px;color:var(--mid);margin:12px 0 4px}.sugrid svg{width:100%;height:15px;display:block}.sugrid .ax{display:flex;justify-content:space-between;font-size:12px;color:var(--dim)}.sugrid rect{fill:var(--c1)}.sugrid .t{fill:var(--raised)}.sugrid .n{fill:var(--none-bg)}'+
   '.suun{font-size:14.5px;line-height:1.5;margin:6px 0 0;color:var(--mid)}.suun b{color:var(--text)}'+
-  '.sued{display:grid;grid-template-columns:44px 1fr 1fr 46px;gap:8px;align-items:center;margin-bottom:8px;font-size:15px}.sued input{margin:0;min-height:46px;padding:0 8px;min-width:0}.sued button{min-height:46px;border:0;border-radius:11px;background:var(--raised);color:var(--mid);cursor:pointer;font:inherit;font-size:13px;font-weight:700}.sued.off input{opacity:.35}.sued.off button{background:var(--ice);color:#fff}'+
+  '.sued{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:start;padding:10px 0;border-top:1px solid var(--edge);font-size:15px}.sued>b{padding-top:12px}.sut{display:grid;grid-template-columns:1fr 1fr 44px;gap:8px;align-items:center;margin-bottom:8px}.sut input{margin:0;min-height:46px;padding:0 8px;min-width:0}.sued button{min-height:44px;border:0;border-radius:11px;background:var(--raised);color:var(--mid);cursor:pointer;font:inherit;font-size:14px;font-weight:600;padding:0 13px}.sut button{padding:0}.sued .off{padding:11px 0 9px;color:var(--dim)}.sued .ac{display:flex;gap:8px;flex-wrap:wrap}'+
+  '.such{border-top:1px solid var(--edge);padding:10px 0;font-size:15px}.such:first-child{border-top:0}.such b{display:block}.such s{color:var(--dim)}.sustep{display:flex;gap:10px;align-items:flex-start;padding:11px 0;border-top:1px solid var(--edge);font-size:15.5px;line-height:1.45}.sustep:first-of-type{border-top:0}.sustep .ic{flex:none;margin-top:2px}.sustep.ok{color:var(--ok)}'+
   '.supt{display:grid;grid-template-columns:1fr;gap:4px;padding:10px 0;border-top:1px solid var(--edge)}.supt b{font-size:15px}.supt small{font-size:13px;color:var(--dim)}.supt select{width:100%;min-height:46px}';
   document.head.appendChild(s);
 })();
@@ -12869,11 +12914,30 @@ function suDemoSched(){
   }
   const start=Math.floor(Date.now()/3600e3)-167,H={};
   SUDS.forEach((s,k)=>s.eids.forEach((id,j)=>{H[id]=Array.from({length:168},(_,i)=>{const t=new Date((start+i)*3600e3),m=t.getHours()*60+30,w=s.week[(t.getDay()+6)%7];if(id==='fcu.201086')return 0;if(j===2&&k===1)return 1;return suSpans(w).some(x=>m>=x[0]&&m<x[1])?1:0})}));
-  return {units:all,hours:{start:start*3600e3,units:H},schedules:SUDS,gate:{can_map:true,why:''}};
+  SUDS.forEach(s=>{s.can_edit=true;s.blocked='';s.others=[];s.back=s.last&&!s.last.undo&&s.last.status==='done'?1:null});
+  return {units:all,hours:{start:start*3600e3,units:H},schedules:SUDS,gate:{can_map:true,why:''},editing:{mode:'on',can:true,why:'',demo:true}};
 }
+let SUPOLL=0;
 async function suSchedLoad(){
   if(true)SUS=suDemoSched();else try{SUS=await api('/plant/schedules')}catch(e){SUS={error:e.message}}
   suSchedDraw();
+}
+/* While a change is on its way, look again every few seconds. */
+function suSchedPoll(){clearTimeout(SUPOLL);if(false&&SUS&&(SUS.schedules||[]).some(s=>s.busy))SUPOLL=setTimeout(()=>{if($('suS'))suSchedLoad()},5000)}
+const suUnitsOf=s=>{const U=Object.fromEntries(SUS.units.map(u=>[u.eid,u]));return s.eids.map(e=>U[e]?suName(U[e]):e).concat(s.others||[])};
+/* The last change to one schedule, and what came of it. */
+function suEditLine(s){
+  const e=s.last;if(!e)return '';const A=(SUS.editing||{}).can,what=e.undo?'Old hours put back':'Hours changed';
+  const st={pending:['none','Waiting for the HVAC PC'],sent:['info','Being written now'],done:['ok',what],failed:['late','Change did not go through'],unsure:['late','No answer yet'],expired:['soon','Not sent'],cancelled:['none','Cancelled']}[e.status]||['none',e.status];
+  return '<div class="suwhy" style="margin-top:10px"><span class="st '+st[0]+'">'+LK.icon(st[0]==='ok'?'check':st[0]==='late'||st[0]==='soon'?'alert':'clock')+st[1]+'</span> <span data-noi18n>'+esc(e.by||'')+'</span>'+(e.at?', '+suAgo(e.at):'')+(e.reason&&!e.undo?'<br><span data-noi18n>'+esc(e.reason)+'</span>':'')+(e.result&&e.status!=='done'?'<br>'+esc(e.result):'')+'</div>'+
+    (e.status==='pending'&&A?'<div class="suact"><button class="btn-2" style="flex:1" onclick="suEditCancel('+e.id+')">Cancel this change</button></div>':'');
+}
+/* Whether hours can be changed from here, and how to get there. */
+function suEditCard(){
+  const E=SUS.editing||{},t=SUS.schedules.find(s=>s.id===E.test);if(E.demo||!SUS.schedules.length)return '';
+  const w=E.mode==='on'?'<p class="suwhy">On. Changes are written into the building controls, which keep running the schedules on their own.</p>':E.mode==='test'?'<p class="suwhy">Being tested on <b data-noi18n>'+esc(t?t.name:'')+'</b>. The others can only be changed in Compass until the test passes.</p>':'<p class="suwhy">Off. Change the hours in Compass for now.</p>';
+  return '<div class="panel"><div class="suhd"><div class="eyebrow">Changing hours from here</div><span class="st '+(E.mode==='on'?'ok':E.mode==='test'?'info':'none')+'">'+LK.icon(E.mode==='on'?'check':E.mode==='test'?'clock':'none')+(E.mode==='on'?'On':E.mode==='test'?'Testing':'Off')+'</span></div>'+w+(E.can&&E.why&&E.mode!=='off'?'<p class="suwhy">'+esc(E.why)+'</p>':'')+
+    (E.can?'<div class="suact"><button class="btn-2" style="flex:1" onclick="suSetup()">'+(E.mode==='off'?'Set up':E.mode==='test'?'Open the test':'Settings')+'</button><button class="btn-2" style="flex:1" onclick="suReread()">Read from controls</button></div>':'')+'</div>';
 }
 function suWeekStrip(a,start){
   if(!a)return '<p class="suwhy">No history yet</p>';
@@ -12886,17 +12950,16 @@ function suSchedDraw(){
   const left=S.length?U.filter(u=>!S.some(s=>s.eids.includes(u.eid))):[];
   let h='<div class="rmsum"><h2>'+(on+off?on+' of '+(on+off)+' units are occupied now':'No unit has reported occupied or unoccupied yet')+'</h2><p>'+[off?'<span>'+off+' unoccupied</span>':'',held?'<span>'+held+' set from this app</span>':'',na?'<span>'+na+' not reported</span>':''].filter(Boolean).join(' · ')+'</p></div>';
   h+='<div class="sec-h">Schedules'+(S.length?' <b>'+S.length+'</b>':'')+'</div>';
-  h+=S.length?S.map(s=>'<div class="panel"><div class="suhd"><div class="eyebrow" data-noi18n>'+esc(s.name)+'</div>'+(s.value!=null?suChip(s.value>=1):'')+'</div>'+suBars(s.week)+suWeekText(s.week).map(t=>'<p class="suwhy" style="margin-top:3px">'+t+'</p>').join('')+(s.exceptions?'<p class="suwhy">'+s.exceptions+(s.exceptions===1?' holiday or special day':' holidays or special days')+' set in Compass</p>':'')+
-      '<p class="suun">'+(s.eids.length?'Runs <b>'+s.eids.length+(s.eids.length===1?' unit':' units')+'</b>: <span data-noi18n>'+esc(s.eids.map(e=>name[e]?name[e].tag:e).join(', '))+'</span>'+(s.how==='name'?'. Matched by name, so check it.':''):'The app does not know which units this runs yet.')+'</p>'+
-      '<div class="suact">'+(demo?'<button class="btn-2" style="flex:1" onclick="suHours(\''+esc(s.id)+'\')">Change hours</button>':'')+(g.can_map?'<button class="btn-2" style="flex:1" onclick="suShare(\''+esc(s.id)+'\')">Units on it</button>':'')+'</div></div>').join('')+
-      (demo?'':'<p class="suwhy" style="margin:0 2px 14px">The building controls run these. Change the hours in Compass for now.</p>')+
+  h+=suEditCard()+(S.length?S.map(s=>'<div class="panel"><div class="suhd"><div class="eyebrow" data-noi18n>'+esc(s.name)+'</div>'+(s.value!=null?suChip(s.value>=1):'')+'</div>'+suBars(s.week)+suWeekText(s.week).map(t=>'<p class="suwhy" style="margin-top:3px">'+t+'</p>').join('')+(s.exceptions?'<p class="suwhy">'+s.exceptions+(s.exceptions===1?' holiday or special day':' holidays or special days')+' set in Compass</p>':'')+
+      '<p class="suun">'+(s.eids.length?'Runs <b>'+s.eids.length+(s.eids.length===1?' unit':' units')+'</b>: <span data-noi18n>'+esc(s.eids.map(e=>name[e]?name[e].tag:e).join(', '))+'</span>'+(s.how==='name'?'. Matched by name, so check it.':''):'The app does not know which units this runs yet.')+(s.others&&s.others.length?' It also writes to: <span data-noi18n>'+esc(s.others.join(', '))+'</span>.':'')+'</p>'+suEditLine(s)+((SUS.editing||{}).mode!=='off'&&(SUS.editing||{}).can&&s.blocked?'<p class="suwhy">'+esc(s.blocked)+'</p>':'')+
+      '<div class="suact">'+(s.can_edit?'<button class="btn-2" style="flex:1" onclick="suHours(\''+esc(s.id)+'\')">Change hours</button>':'')+(s.can_edit&&s.back?'<button class="btn-2" style="flex:1" onclick="suPutBack(\''+esc(s.id)+'\')">Put back old hours</button>':'')+(g.can_map?'<button class="btn-2" style="flex:1" onclick="suShare(\''+esc(s.id)+'\')">Units on it</button>':'')+'</div></div>').join('')+
       (left.length?'<p class="suwhy" style="margin:0 2px 14px">'+left.length+(left.length===1?' unit is':' units are')+' not on a schedule the app knows: <span data-noi18n>'+esc(left.map(u=>u.tag).join(', '))+'</span></p>':'')
-    :'<div class="panel"><p style="margin:0;font-size:15.5px">The building controls run the schedules. The app has not read their hours yet. Run <b data-noi18n>update_2027_01_02.bat</b> on the HVAC PC once to bring them in.</p></div>';
+    :'<div class="panel"><p style="margin:0;font-size:15.5px">The building controls run the schedules. The app has not read their hours yet. Run <b data-noi18n>update_2027_01_02.bat</b> on the HVAC PC once to bring them in.</p></div>');
   const K=[['ahu','Air handlers'],['fcu','Fan coils'],['zone','Zones'],['held','Set from this app']],L=U.filter(u=>SUF==='held'?u.occ.held:u.kind===SUF),H=SUS.hours,now=new Date(),d0=new Date(H.start);
   h+='<div class="sec-h">When units were occupied, last 7 days</div><div class="filters" style="margin-bottom:10px">'+K.map(([k,l])=>'<div class="'+(SUF===k?'on':'')+'" onclick="SUF=\''+k+'\';suSchedDraw()">'+l+'</div>').join('')+'</div><div class="panel">';
   const names=[];for(let i=0;i<7;i++){const t=new Date(H.start+(i*24+12)*3600e3);names.push((i===6?'<b>':'')+t.toLocaleDateString([],{weekday:'short'})+(i===6?'</b>':''))}
   h+=L.length?'<div class="sudays">'+names.map(n=>'<span>'+n+'</span>').join('')+'</div>'+L.map(u=>'<button class="surm" onclick="suUnit(\''+esc(u.eid)+'\')"><span><span style="display:flex;justify-content:space-between;gap:10px"><b data-noi18n>'+esc(suName(u))+'</b>'+suTag(u.occ.on)+'</span>'+suWeekStrip(H.units[u.eid],H.start)+'</span></button>').join(''):'<div class="dim">Nothing here right now.</div>';
-  b.innerHTML=h+'</div>';
+  b.innerHTML=h+'</div>';suSchedPoll();
 }
 function suUnit(eid){
   const u=SUS.units.find(x=>x.eid===eid),S=SUS.schedules.filter(s=>s.eids.includes(eid)),a=SUS.hours.units[eid],st=SUS.hours.start;let g='';
@@ -12915,22 +12978,67 @@ async function suShareSave(id){
   if(true){SUDS.find(s=>s.id===id).eids=eids;closeSheet();suSchedLoad();return}
   try{SUS=await api('/plant/schedules/units',{method:'POST',body:{id,eids}});closeSheet();toast('Saved');suSchedDraw()}catch(e){toast(e.message)}
 }
-/* Editing hours, sample only until he decides how far this goes. */
-function suHours(id,w){
-  const s=SUDS.find(x=>x.id===id);SUE={id,week:w||s.week.map(d=>d.map(e=>e.slice()))};
-  sheet('Hours for '+s.name,'When these units are occupied',SUDAY.map((d,i)=>{const p=suSpans(SUE.week[i])[0],t=m=>String(Math.floor(Math.min(m,1439)/60)).padStart(2,'0')+':'+String(Math.min(m,1439)%60).padStart(2,'0');
-    return '<div class="sued'+(p?'':' off')+'" id="suD'+i+'"><b>'+d+'</b><input type="time" aria-label="'+d+' start" value="'+t(p?p[0]:360)+'"'+(p?'':' disabled')+'><input type="time" aria-label="'+d+' stop" value="'+t(p?p[1]:1320)+'"'+(p?'':' disabled')+'><button aria-pressed="'+!p+'" aria-label="'+d+' unoccupied all day" onclick="suClosed('+i+')">Off</button></div>'}).join('')+
-    '<button class="btn-2" style="min-height:44px" onclick="suCopy()">Copy Monday to Friday</button><div id="suErr" role="alert" style="color:var(--late);font-size:14.5px;margin-top:8px"></div><div class="suact"><button class="btn-2" onclick="closeSheet()">Back</button><button class="btn" onclick="suHoursReview()">Review change</button></div>');
+/* Editing hours. A day can have more than one occupied time. */
+const suT24=m=>{m=Math.min(m,1439);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const suEv=w=>w.map(d=>d.flatMap(([a,b])=>[[suT24(a),1],[b>=1440?'24:00':suT24(b),0]]));
+const suSch=id=>SUS.schedules.find(x=>x.id===id);
+function suHours(id,keep){
+  const s=suSch(id);if(!keep)SUE={id,note:'',expect:s.week,w:SUDAY.map((_,i)=>suSpans(s.week[i]).map(x=>x.slice()))};
+  sheet('Hours for '+s.name,'When these units are occupied','<div id="suDays"></div><div class="suact" style="margin-top:4px"><button class="btn-2" style="flex:1;min-height:46px" onclick="suCopy()">Copy Monday to Friday</button></div><p class="suwhy">For midnight at the end of a day, use 11:59 PM.</p>'+(s.exceptions?'<p class="suwhy">Holidays and special days stay as they are in Compass.</p>':'')+'<div id="suErr" role="alert" style="color:var(--late);font-size:14.5px;margin-top:8px"></div><div class="suact"><button class="btn-2" onclick="closeSheet()">Back</button><button class="btn" onclick="suHoursReview()">Review change</button></div>');
+  suDays();
 }
-function suClosed(i){const r=$('suD'+i),off=!r.classList.contains('off');r.classList.toggle('off',off);r.querySelector('button').setAttribute('aria-pressed',off);r.querySelectorAll('input').forEach(x=>x.disabled=off)}
-function suCopy(){const m=$('suD0'),v=[...m.querySelectorAll('input')].map(x=>x.value),off=m.classList.contains('off');for(let i=1;i<5;i++){const r=$('suD'+i);r.querySelectorAll('input').forEach((x,k)=>x.value=v[k]);if(r.classList.contains('off')!==off)suClosed(i)}}
+function suDays(){
+  $('suDays').innerHTML=SUE.w.map((L,i)=>'<div class="sued"><b>'+SUDAY[i]+'</b><div>'+L.map((x,k)=>'<div class="sut"><input type="time" aria-label="'+SUDAY[i]+' start" value="'+(x[0]==null?'':suT24(x[0]))+'" onchange="suTime('+i+','+k+',0,this.value)"><input type="time" aria-label="'+SUDAY[i]+' stop" value="'+(x[1]==null?'':suT24(x[1]))+'" onchange="suTime('+i+','+k+',1,this.value)"><button aria-label="Remove this time from '+SUDAY[i]+'" onclick="SUE.w['+i+'].splice('+k+',1);suDays()">'+'<span aria-hidden="true" style="font-size:22px;line-height:1">&times;</span></button></div>').join('')+(L.length?'':'<div class="off">Unoccupied all day</div>')+(L.length<4?'<div class="ac"><button onclick="suAdd('+i+')">'+(L.length?'Add another time':'Add hours')+'</button></div>':'')+'</div></div>').join('');
+}
+function suTime(i,k,e,v){SUE.w[i][k][e]=v?(e&&v==='23:59'?1440:suMin(v)):null}
+function suAdd(i){const L=SUE.w[i],end=L.length?L[L.length-1][1]:null;L.push(L.length?(end!=null&&end<1320?[end+60,Math.min(end+180,1440)]:[null,null]):[360,1320]);suDays()}
+function suCopy(){for(let i=1;i<5;i++)SUE.w[i]=SUE.w[0].map(x=>x.slice());suDays()}
+function suHoursBad(w){
+  for(let i=0;i<7;i++){const L=w[i].slice().sort((a,b)=>a[0]-b[0]);
+    for(let k=0;k<L.length;k++){if(L[k][0]==null||L[k][1]==null)return SUDAY[i]+': fill in both times, or remove that line.';if(L[k][0]>=L[k][1])return SUDAY[i]+': the stop time has to be after the start time.';if(k&&L[k][0]<=L[k-1][1])return SUDAY[i]+': two occupied times overlap or touch. Make them one.'}}
+  return '';
+}
+const suDayTxt=L=>L.length?L.map(x=>x[0]===0&&x[1]>=1440?'all day':suClock(x[0])+' to '+suClock(x[1])).join(', '):'unoccupied all day';
 function suHoursReview(){
-  const s=SUDS.find(x=>x.id===SUE.id),w=SUDAY.map((d,i)=>{const r=$('suD'+i);if(r.classList.contains('off'))return [];const [a,b]=[...r.querySelectorAll('input')].map(x=>x.value);return [[a,1],[b==='23:59'?'24:00':b,0]]});
-  const bad=w.findIndex(d=>d.length&&!(d[0][0]&&d[1][0]&&d[0][0]<d[1][0]));if(bad>=0){$('suErr').textContent=SUDAY[bad]+': the stop time has to be after the start time.';return}
-  SUE.week=w;const U=Object.fromEntries(SUS.units.map(u=>[u.eid,u]));
-  sheet('Hours for '+s.name,'Check before it changes',suBars(w)+suWeekText(w).map(t=>'<p class="suwhy" style="margin-top:3px">'+t+'</p>').join('')+'<div class="note n-warn" style="margin:14px 0"><b>'+s.eids.length+' units share this schedule.</b> All of them change: <span data-noi18n>'+esc(s.eids.map(e=>U[e]?suName(U[e]):e).join(', '))+'</span></div><div class="suact"><button class="btn-2" onclick="suHours(SUE.id,SUE.week)">Back</button><button class="btn" onclick="suHoursSave()">Apply to demo</button></div><p class="dim" style="font-size:13.5px;margin:10px 0 0">Demo: nothing is sent to the building controls.</p>');
+  const s=suSch(SUE.id),e=suHoursBad(SUE.w);if(e){$('suErr').textContent=e;return}
+  SUE.w=SUE.w.map(L=>L.slice().sort((a,b)=>a[0]-b[0]));
+  if(JSON.stringify(SUE.w)===JSON.stringify(SUDAY.map((_,i)=>suSpans(s.week[i])))){$('suErr').textContent='Those are the hours it has now.';return}
+  suReviewHours(s,SUE.w,false);
 }
-function suHoursSave(){SUDS.find(x=>x.id===SUE.id).week=SUE.week;closeSheet();toast('Demo changed');suSchedLoad()}
+function suPutBack(id){const s=suSch(id);SUE={id,back:s.back};suReviewHours(s,SUDAY.map((_,i)=>suSpans(s.last.old[i])),true)}
+/* Both ways in end here: every day that changes, and every unit it changes. */
+function suReviewHours(s,w,back){
+  const demo=true,old=SUDAY.map((_,i)=>suSpans(s.week[i])),ch=SUDAY.map((d,i)=>[d,old[i],w[i]]).filter(x=>JSON.stringify(x[1])!==JSON.stringify(x[2])),N=suUnitsOf(s),none=w.every(d=>!d.length);
+  sheet((back?'Put back hours for ':'Hours for ')+s.name,'Check before it changes','<div class="sulist" style="padding:4px 14px">'+ch.map(x=>'<div class="such"><b>'+x[0]+': '+suDayTxt(x[2])+'</b><small>Now '+suDayTxt(x[1])+'</small></div>').join('')+'</div>'+suBars(suEv(w))+
+    '<div class="note n-warn" style="margin:14px 0"><b>'+(N.length===1?'This runs 1 unit.':N.length+' units share this schedule.')+'</b> '+(N.length===1?'It changes:':'All of them change:')+' <span data-noi18n>'+esc(N.join(', '))+'</span></div>'+
+    (none?'<div class="note n-warn" style="margin:0 0 14px">With these hours the units are never occupied.</div>':'')+
+    (back?'':'<label for="suNote">Note, optional</label><input id="suNote" maxlength="200" value="'+esc(SUE.note||'')+'" oninput="SUE.note=this.value">')+
+    (demo?'':'<p class="suwhy">The HVAC PC saves the old hours first, writes the new ones, and reads them back. If they don\'t match, it puts the old hours back.</p>')+
+    '<div id="suErr" role="alert" style="color:var(--late);font-size:14.5px;margin-top:8px"></div><div class="suact"><button class="btn-2" onclick="'+(back?'closeSheet()':'suHours(SUE.id,1)')+'">Back</button><button class="btn" id="suGo" onclick="suHoursSave('+(back?1:0)+')">'+(demo?'Apply to demo':back?'Put back old hours':'Change these hours')+'</button></div>'+(demo?'<p class="dim" style="font-size:13.5px;margin:10px 0 0">Demo: nothing is sent to the building controls.</p>':''));
+}
+async function suHoursSave(back){
+  const b=$('suGo');b.disabled=true;
+  if(true){const s=SUDS.find(x=>x.id===SUE.id),old=s.week;s.week=back?s.last.old:suEv(SUE.w);s.last={id:1,status:'done',by:'Demo',at:new Date().toISOString(),reason:SUE.note||'',undo:!!back,old,week:s.week};closeSheet();toast('Demo changed');suSchedLoad();return}
+  try{SUS=await api('/plant/schedules/'+(back?'back':'hours'),{method:'POST',body:back?{id:SUE.id,edit:SUE.back}:{id:SUE.id,week:SUE.w,expect:SUE.expect,note:SUE.note}});closeSheet();toast('Sent. Waiting for the HVAC PC.');suSchedDraw()}
+  catch(e){b.disabled=false;$('suErr').textContent=e.message}
+}
+async function suEditCancel(id){try{SUS=await api('/plant/schedules/cancel',{method:'POST',body:{edit:id}});suSchedDraw()}catch(e){toast(e.message)}}
+async function suReread(){try{await api('/plant/schedules/read',{method:'POST',body:{}});toast('Asked the HVAC PC. New hours show here in a few minutes.')}catch(e){toast(e.message)}}
+/* Turning it on: one real test first, with someone who can see Compass. */
+function suSetup(){
+  const E=SUS.editing,t=suSch(E.test),step=(ok,h)=>'<div class="sustep'+(ok?' ok':'')+'">'+LK.icon(ok?'check':'none')+'<span>'+h+'</span></div>',off='<button class="btn-2" style="flex:1" onclick="suMode({mode:\'off\'})">Turn off</button>',err='<div id="suErr" role="alert" style="color:var(--late);font-size:14.5px;margin-top:8px"></div>';
+  if(E.mode==='on')return sheet('Changing hours from here','On','<p style="font-size:15.5px;margin:0 0 4px">Admins and managers can change schedule hours. Every change is listed on its schedule.</p>'+(E.by?'<p class="suwhy">Turned on by <span data-noi18n>'+esc(E.by)+'</span>, '+suAgo(E.at)+'</p>':'')+err+'<div class="suact">'+off+'</div>');
+  if(E.mode==='test')return sheet('Test on '+(t?t.name:''),'Have Compass open beside this',
+    step(E.changed,'Change its hours by a few minutes here.')+step(false,'Look at the same schedule in Compass. It should show the new hours.')+step(E.back,'Put the old hours back here.')+
+    (E.changed&&E.back?'<label style="display:flex;gap:12px;align-items:center;min-height:48px;font-size:15.5px;margin-top:8px"><input type="checkbox" id="suCmp" style="width:22px;height:22px;margin:0;min-height:0"><span>Compass showed the new hours, and then the old ones</span></label>':'')+(E.changed&&!E.back?'<p class="suwhy">Put the old hours back before you turn this off.</p>':'')+(E.why?'<p class="suwhy">'+esc(E.why)+'</p>':'')+err+
+    '<div class="suact">'+off+(E.changed&&E.back?'<button class="btn" onclick="suMode({mode:\'on\',compass:$(\'suCmp\').checked})">Turn on for all</button>':'<button class="btn" onclick="closeSheet()">Go to the schedule</button>')+'</div>');
+  const L=SUS.schedules.filter(s=>!s.blocked).sort((a,b)=>suUnitsOf(a).length-suUnitsOf(b).length);
+  sheet('Changing hours from here','Test it on one schedule first','<p style="font-size:15.5px;margin:0 0 10px">Pick one that runs a single unit, where a few minutes either way bothers nobody. Only that one can be changed until the test passes.</p>'+(E.why?'<div class="note n-warn" style="margin:0 0 12px">'+esc(E.why)+'</div>':'')+
+    (L.length?L.slice(0,12).map(s=>'<button class="suopt" aria-pressed="false" data-id="'+esc(s.id)+'" onclick="document.querySelectorAll(\'.suopt\').forEach(x=>x.setAttribute(\'aria-pressed\',x===this))"><i></i><span><b data-noi18n>'+esc(s.name)+'</b><small data-noi18n>'+esc(suUnitsOf(s).join(', '))+'</small></span></button>').join(''):'<p class="suwhy">No schedule is ready to test. Use Units on it to say what each one runs.</p>')+err+
+    '<div class="suact"><button class="btn-2" onclick="closeSheet()">Back</button>'+(L.length&&!E.why?'<button class="btn" onclick="suTestPick()">Start the test</button>':'')+'</div>');
+}
+function suTestPick(){const p=document.querySelector('.suopt[aria-pressed=true]');if(!p){$('suErr').textContent='Choose a schedule first.';return}suMode({mode:'test',sched:p.dataset.id})}
+async function suMode(b){try{SUS=await api('/plant/schedules/mode',{method:'POST',body:b});closeSheet();toast(b.mode==='off'?'Turned off':b.mode==='on'?'Turned on':'Test started');suSchedDraw()}catch(e){$('suErr').textContent=e.message}}
 
 </script>
 <script data-f="/hvac3d.js">/* Clubhouse IQ: 3D equipment and plant views (three.js r149, vendored at /vendor/three.min.js).
