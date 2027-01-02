@@ -55,6 +55,7 @@ s.textContent=`
 .eqp-acts button{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);color:#fff;border-radius:12px;padding:9px 4px;font-size:12.5px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;min-height:58px}
 .eqp-acts button:hover{background:rgba(255,255,255,.16)}
 .eqp-acts button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.eqp-acts button.go3d{grid-column:1/-1;flex-direction:row;justify-content:center;gap:9px;min-height:48px;font-size:14px}
 .eqp-acts button.golive{background:var(--brass-lit);color:var(--navy-deep);border-color:transparent}
 .unit-seg{position:sticky;top:6px;z-index:5;box-shadow:0 4px 14px -10px rgba(20,41,74,.4)}
 /* ---------- record ---------- */
@@ -229,7 +230,8 @@ drawPlate=(orig=>function(){
   acts.innerHTML='<button onclick="showTab(\'diagnose\');window.scrollTo(0,0)">'+EQ_ACT.dx+'Diagnose</button>'+
     '<button class="golive" onclick="startLive()">'+EQ_ACT.live+'Live video</button>'+
     '<button onclick="newWoForm(UNIT.apt)">'+EQ_ACT.wo+'Work order</button>'+
-    '<button onclick="showTab(\'history\');window.scrollTo(0,0)">'+EQ_ACT.log+'Log a job</button>';
+    '<button onclick="showTab(\'history\');window.scrollTo(0,0)">'+EQ_ACT.log+'Log a job</button>'+
+    (window.unit3d&&unit3d(UNIT.apt)&&allowedTabs().includes('plant')?'<button class="go3d" onclick="goUnit3d(UNIT.apt)">'+navIcons.cube+'See it in 3D</button>':'');
   const wo=$('pWo');pl.insertBefore(chips,wo);pl.appendChild(acts);
 })(drawPlate);
 

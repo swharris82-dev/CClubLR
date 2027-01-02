@@ -81,6 +81,29 @@ let lastClub='today';
 const hub=document.createElement('nav');hub.id='hubNav';hub.setAttribute('aria-label','Screens in this area');$('pageTitle').insertAdjacentElement('afterend',hub);
 
 const tile=(l,js,svg,s)=>'<button class="more-t" onclick="'+js+'"'+(s?' data-t="'+s[0]+'" data-v="'+(s[2]||'')+'"':'')+'>'+(svg||'')+'<span>'+l+'</span></button>';
+window.VIEWS3D=VIEWS3D;
+/* The 3D view of one piece of equipment, from its record: [plant view, id to open]. null when there is none. */
+window.unit3d=function(tag){
+  const t=String(tag||'').toUpperCase().trim(),L=(typeof ahuMeta==='function'?ahuMeta():[]),a=L.find(x=>x.tag.toUpperCase()===t);
+  if(a)return ['ahus',a.dev];
+  if(/^FCU-\d+$/.test(t))return ['fcus',t];
+  if(/^EF-/.test(t))return ['efs',t];
+  if(/^Z-\d/.test(t))return ['zones',t];
+  if(/^(BLR|B)-\d+$/.test(t))return ['boilers'];
+  if(/^DHW/.test(t))return ['dhw'];
+  if(/RAYPAK|^B-C\d/.test(t))return ['raypak'];
+  if(/WIC|WIF|^WI-|WALK/.test(t))return ['refs'];
+  if(/^(CT|CH|P|HX|PHX|ET|CHWP|CWP|HWP)-\d+$/.test(t))return ['plant'];
+  return null};
+window.goUnit3d=function(tag){
+  const u=unit3d(tag);if(!u)return;
+  if(window.H3&&H3.webgl()&&!H3.on()&&u[0]!=='plant')H3.set(1);
+  goPlant(u[0],u[0]==='plant'?1:0);if(u[1]==null)return;
+  let n=0;const go=()=>{if(TAB!=='plant')return;
+    if(typeof PL!=='undefined'&&PL&&(typeof plBuilt==='undefined'||plBuilt)){
+      if(u[0]==='ahus')return ahuOpen(u[1]);
+      const e=eqVals().find(x=>x.tag.toUpperCase()===u[1]);if(e)eqOpen(e.id);return}
+    if(++n<60)setTimeout(go,150)};setTimeout(go,150)};
 const goV=v=>"goPlant('"+v[1]+"'"+(v[2]?',1':'')+')';
 function navBuild(){
   const role=roleOf(),A=areas(),nav=$('tabs'),phone=PHONE[role]||PHONE.tech;
@@ -99,6 +122,7 @@ function navBuild(){
   g.innerHTML=(allowedTabs().includes('course')?'<button class="more-course" onclick="goScreen(\'course\')">'+SVG.course+'<span><b>Course IQ</b><small>Crew, spray, fleet and the course map</small></span><em>›</em></button>':'')+
     (isStaff()?'':A.filter(a=>!(window.SIM&&SIM.on)||!phone.includes(a[0])).map(a=>'<div class="more-sec">'+a[1]+'</div><div class="more-grid">'+screens(a).map(s=>tile(s[1],goJs(s),SVG[s[2]==='pm'||s[2]==='events'?s[2]:s[0]],s)).join('')+
       (a[0]==='plant'&&!(window.SIM&&SIM.on)?VIEWS3D.map(v=>tile(v[0],goV(v),SVG.cube)).join(''):'')+'</div>').join(''));
+  if(window.SIM&&SIM.on&&allowedTabs().includes('plant'))g.insertAdjacentHTML('afterbegin','<div class="more-sec">Equipment in 3D</div><div class="more-grid">'+VIEWS3D.map(v=>tile(v[0],goV(v),SVG.cube)).join('')+'</div>');
   $('findBtn').classList.toggle('hide',isStaff());
   sw.classList.toggle('hide',!allowedTabs().includes('course'));
   mark();
