@@ -18,7 +18,7 @@ try { QUEUEABLE.push(/^\/unit\/[^/]+\/runtime$/); } catch (e) {}
 window.loadPm = async function () {
   syncWorkNav();
   const pane = $('pmPane');
-  pane.innerHTML = '<div class="filters" id="pmNav">' + PMNAV.map(([k, l]) => '<div data-v="' + k + '" class="' + (PMVIEW === k ? 'on' : '') + '">' + l + '</div>').join('') + '</div><div id="pmBody"></div>';
+  pane.innerHTML = '<div class="subnav" id="pmNav">' + PMNAV.map(([k, l]) => '<div data-v="' + k + '" class="' + (PMVIEW === k ? 'on' : '') + '">' + l + '</div>').join('') + '</div><div id="pmBody"></div>';
   $('pmNav').querySelectorAll('div').forEach(d => d.onclick = () => { PMVIEW = d.dataset.v; loadPm(); });
   $('pmBody').innerHTML = '<div class="panel"><span class="spin"></span><span class="dim">Loading</span></div>';
   try {
@@ -37,16 +37,16 @@ window.drawPm = function (t) {
   const in14 = (() => { const d = new Date(t + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 14); return d.toISOString().slice(0, 10); })();
   const late = PMS.filter(p => p.next_due < t), soon = PMS.filter(p => p.next_due >= t && p.next_due <= in14), later = PMS.filter(p => p.next_due > in14);
   const rd = PMS.reduce((s, p) => s + (p.reading_count ? 1 : 0), 0);
-  let h = '<div class="panel"><div class="stats">' +
-    '<div class="stat"><div class="n">' + PMS.length + '</div><div class="l">PM tasks</div></div>' +
-    '<div class="stat"><div class="n" style="color:' + (late.length ? 'var(--rose)' : 'var(--text)') + '">' + late.length + '</div><div class="l">overdue</div></div>' +
-    '<div class="stat"><div class="n">' + soon.length + '</div><div class="l">next 14 days</div></div></div>' +
-    (canWork() ? '<div class="row" style="margin-top:12px;"><button class="btn" onclick="newPmForm()">+ PM task</button>' +
+  const wk = n => { const d = new Date(t + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const wkN = (x, y) => PMS.filter(p => p.next_due >= wk(x) && p.next_due < wk(y)).length;
+  let h = '<div class="panel"><div class="ls-hd"><div class="eyebrow">When PM comes due</div><span class="n">' + PMS.length + ' PM tasks</span></div>' +
+    LK.load([{ l: 'Overdue', n: late.length, s: 'late' }, { l: 'Next 7 days', n: wkN(0, 7), s: 'now' }, { l: 'Week 2', n: wkN(7, 14) }, { l: 'Week 3', n: wkN(14, 21) }, { l: 'Week 4', n: wkN(21, 28) }]) +
+    (canWork() ? '<div class="row" style="margin-top:18px;"><button class="btn" onclick="newPmForm()">+ PM task</button>' +
       '<button class="btn-2" onclick="starterPlan()">Load standard plan</button></div>' +
-      '<div class="dim" style="margin-top:8px;font-size:12px;">Standard plan adds the usual PM for every piece of equipment on file, with readings to log. Skips anything already scheduled. ' + rd + ' of ' + PMS.length + ' tasks take readings.</div>' : '') +
+      '<details style="margin-top:12px"><summary class="dim" style="font-size:13.5px;cursor:pointer">What the standard plan adds</summary><div class="dim" style="margin-top:6px;font-size:13.5px;line-height:1.5">Standard plan adds the usual PM for every piece of equipment on file, with readings to log. Skips anything already scheduled. ' + rd + ' of ' + PMS.length + ' tasks take readings.</div></details>' : '') +
     '<div id="pmNewBox"></div></div>';
   if (!PMS.length) h += '<div class="empty"><div class="big">No PM scheduled</div>Load the standard plan or add tasks one at a time.</div>';
-  const sec = (title, list) => list.length ? '<div class="bldg" style="margin:14px 0 8px">' + title + ' · ' + list.length + '</div>' + list.map(p => pmRow(p, t)).join('') : '';
+  const sec = (title, list) => list.length ? '<div class="sec-h' + (title === 'Overdue' ? ' late' : '') + '"><span>' + title + '</span><b data-noi18n>' + list.length + '</b></div>' + list.map(p => pmRow(p, t)).join('') : '';
   h += sec('Overdue', late) + sec('Next 14 days', soon) + sec('Later', later);
   body.innerHTML = h;
 };
@@ -66,12 +66,12 @@ function pmTags(p) {
   return tags.length ? '<div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap">' + tags.join('') + '</div>' : '';
 }
 window.pmRow = function (p, t) {
-  const d = p.next_due.split('-');
   const how = p.trigger_type === 'seasonal' && p.season ? 'every year' : p.trigger_type === 'runtime' ? 'by run hours, at most every ' + freqLabel(p.freq_days) : 'every ' + freqLabel(p.freq_days);
-  return '<div class="pm' + (p.next_due < t ? ' late' : '') + '"><div class="dd"><div class="d">' + (+d[2]) + '</div><div class="mo">' + MON[+d[1] - 1] + '</div></div>' +
-    '<div class="bd"><div class="t">' + esc(p.title) + '</div><div class="m">' + (p.apt ? esc(p.apt) + ' · ' : '') + esc(p.bldg || '') + ' · ' + esc(how) +
-    (p.last_done ? ' · last ' + esc(fmtDate(p.last_done)) : '') + '</div>' + pmTags(p) + '</div>' +
-    '<div class="go">' + (p.open_wo ? '<button class="btn" data-es="Abrir" onclick="openWo(' + p.open_wo + ')">Open</button>' : (canWork() ? '<button class="btn-2" onclick="editPm(' + p.id + ')">Edit</button>' : '')) + '</div></div>';
+  const late = p.next_due < t, n = late ? Math.round((Date.parse(t) - Date.parse(p.next_due)) / 864e5) : 0;
+  return '<div class="pm' + (late ? ' late' : '') + '">' + LK.leaf(p.next_due, late ? 'late' : '') +
+    '<div class="bd"><div class="t">' + esc(p.title) + '</div><div class="m">' + esc([p.apt, p.bldg].filter(Boolean).join(' · ')) + '</div>' +
+    '<div class="m q">' + (late ? '<span class="bad">' + n + ' day' + (n === 1 ? '' : 's') + ' overdue</span> · ' : '') + '<span>' + esc(how) + '</span>' + (p.last_done ? ' · <span>last ' + esc(fmtDate(p.last_done)) + '</span>' : '') + '</div>' + pmTags(p) + '</div>' +
+    '<div class="go">' + (p.open_wo ? '<button class="btn-2" data-es="Abrir" onclick="openWo(' + p.open_wo + ')">Open</button>' : (canWork() ? '<button class="btn-2" onclick="editPm(' + p.id + ')">Edit</button>' : '')) + '</div></div>';
 };
 
 /* ----- PM edit form: trigger, shutdown, kit ----- */
@@ -93,7 +93,7 @@ window.newPmForm = function (apt, pm) {
       '<label class="ck-row" style="border:0;padding-top:12px"><input type="checkbox" id="pmSD"' + (e.needs_shutdown ? ' checked' : '') + '><span>Needs the unit shut down. Keeps it off no-work event days and shows the club-hours window.</span></label>' +
       '<label class="fl">Checklist <span style="text-transform:none;letter-spacing:0">(one step per line)</span></label>' +
       '<textarea id="pmC" rows="6" placeholder="Replace filters&#10;Cold deck temp [°F 50-60]&#10;Blower motor amps [A]">' + esc(e.checklist || '') + '</textarea>' +
-      '<div class="dim" style="font-size:12px;margin-top:4px">To log a number, end the line with the unit and range in brackets: <code>Cold deck temp [°F 50-60]</code>, <code>Filter pressure drop [in. w.c. max 1.0]</code>, or just <code>Motor amps [A]</code>. A reading outside the range opens a repair work order.</div>' +
+      '<div class="dim" style="font-size:13px;margin-top:4px">To log a number, end the line with the unit and range in brackets: <code>Cold deck temp [°F 50-60]</code>, <code>Filter pressure drop [in. w.c. max 1.0]</code>, or just <code>Motor amps [A]</code>. A reading outside the range opens a repair work order.</div>' +
       '<label class="fl">Parts kit <span style="text-transform:none;letter-spacing:0">(pre-fills close-out and the shopping list)</span></label><div id="kitList"></div>' +
       '<input id="kitQ" placeholder="Search stock to add a part" autocomplete="off"><div id="kitRes"></div>' +
       '<div class="row" style="margin-top:12px;"><button class="btn-2" onclick="$(\'pmNewBox\').innerHTML=\'\'">Cancel</button>' +
@@ -107,11 +107,11 @@ window.newPmForm = function (apt, pm) {
       if (v === 'seasonal') {
         h = '<div class="row"><div><label class="fl">Month</label>' + sel('pmSM', MONTHS_FULL.map((m, i) => [i + 1, m]), sm) + '</div>' +
           '<div><label class="fl">Day</label><input id="pmSDay" type="number" min="1" max="31" value="' + sd + '"></div></div>' +
-          '<input type="hidden" id="pmF" value="365"><div class="dim" style="font-size:12px;margin-top:4px">Good for spring tower startup, fall boiler service, and the free cooling test before cold weather.</div>';
+          '<input type="hidden" id="pmF" value="365"><div class="dim" style="font-size:13px;margin-top:4px">Good for spring tower startup, fall boiler service, and the free cooling test before cold weather.</div>';
       } else if (v === 'runtime') {
         h = '<div class="row"><div><label class="fl">Run hours between</label><input id="pmRH" type="number" min="1" value="' + esc(e.run_hours || 2000) + '"></div>' +
           '<div>' + freqSel('Or at most') + '</div></div>' +
-          '<div class="dim" style="font-size:12px;margin-top:4px">Log the hour meter on the equipment record or when closing out. It comes due when the hours run out, or after the day limit if nobody reads the meter.</div>';
+          '<div class="dim" style="font-size:13px;margin-top:4px">Log the hour meter on the equipment record or when closing out. It comes due when the hours run out, or after the day limit if nobody reads the meter.</div>';
       } else {
         h = '<div class="row"><div>' + freqSel('Repeats') + '</div><div><label class="fl">Next due</label><input type="date" id="pmD" value="' + esc(e.next_due || today()) + '"></div></div>';
       }
@@ -145,7 +145,7 @@ function drawKit() {
   el.innerHTML = PMKIT.map((x, i) => '<div class="pkr on"><span style="flex:1">' + esc(x.name) + '</span>' +
     '<input type="number" step="any" min="0" value="' + x.qty + '" style="width:70px;padding:6px" onchange="PMKIT[' + i + '].qty=+this.value">' +
     '<span class="dim" style="width:34px">' + esc(x.uom || '') + '</span><span class="rm" onclick="PMKIT.splice(' + i + ',1);drawKit()">✕</span></div>').join('') ||
-    '<div class="dim" style="font-size:12px;margin-bottom:6px">No kit. Filter and belt kits can be set up from the sizes on each record (PM, then Parts).</div>';
+    '<div class="dim" style="font-size:13px;margin-bottom:6px">No kit. Filter and belt kits can be set up from the sizes on each record (PM, then Parts).</div>';
 }
 window.savePm = async function (id) {
   const tt = $('pmTT').value;
@@ -178,21 +178,21 @@ async function drawRounds() {
     '<div class="row" style="margin-top:8px"><input id="scanType" placeholder="Or type a tag: AHU-2" style="font-family:var(--mono);text-transform:uppercase" list="tagList">' +
     '<button class="btn-2" style="flex:0 0 auto" onclick="scanOpen($(\'scanType\').value)">Go</button></div>' + tagList() +
     '<input type="file" id="scanIn" accept="image/*" capture="environment" style="display:none">' +
-    '<div class="dim" id="scanMsg" style="margin-top:6px;font-size:12px">Scan the QR tag on a unit to open the PM due on it. Walk names come from where each unit is; rename one on its record.</div></div>';
+    '<div class="dim" id="scanMsg" style="margin-top:6px;font-size:13px">Scan the QR tag on a unit to open the PM due on it. Walk names come from where each unit is; rename one on its record.</div></div>';
   if (!d.routes.length) h += '<div class="empty"><div class="big">Nothing due in this window</div>Pick a longer window, or check the Schedule.</div>';
   d.routes.forEach((r, ri) => {
     h += '<div class="panel"><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">' +
       '<div style="font-family:var(--disp);font-size:17px;font-weight:700;line-height:1.25">' + esc(r.name) + '</div>' +
-      '<div class="dim" style="font-size:12px;margin-top:2px">' + r.stops.length + ' stop' + (r.stops.length > 1 ? 's' : '') + ' · ' + r.count + ' task' + (r.count > 1 ? 's' : '') +
+      '<div class="dim" style="font-size:13px;margin-top:2px">' + r.stops.length + ' stop' + (r.stops.length > 1 ? 's' : '') + ' · ' + r.count + ' task' + (r.count > 1 ? 's' : '') +
       (r.late ? ' · <span style="color:var(--rose)">' + r.late + ' overdue</span>' : '') + (r.shutdown ? ' · ' + r.shutdown + ' need shutdown' : '') + '</div></div>' +
-      '<button class="btn-2" style="flex:0 0 auto;padding:7px 10px;font-size:12px" onclick="printTags(' + ri + ')">Tags</button></div>';
+      '<button class="btn-2" style="flex:0 0 auto;padding:7px 10px;font-size:13px" onclick="printTags(' + ri + ')">Tags</button></div>';
     if (r.parts.length) h += '<div class="note n-warr" style="margin:10px 0 4px;color:var(--text)"><b style="color:var(--mint)">Pull before you go</b>' +
       r.parts.map(p => esc(qn(p.qty) + ' ' + p.uom + ' ' + p.name) + (p.on_hand < p.qty ? ' <span style="color:var(--rose)">(' + qn(p.on_hand) + ' on hand)</span>' : '') + (p.location ? ' <span class="dim">· ' + esc(p.location) + '</span>' : '')).join('<br>') + '</div>';
     r.stops.forEach((s, i) => {
       h += '<div style="border-top:1px solid var(--edge);padding:10px 0 4px;display:flex;gap:10px">' +
-        '<div style="flex:0 0 26px;height:26px;border-radius:50%;background:var(--ice);color:#F3EFE5;font-family:var(--mono);font-size:12px;display:flex;align-items:center;justify-content:center">' + (i + 1) + '</div>' +
+        '<div style="flex:0 0 26px;height:26px;border-radius:50%;background:var(--ice);color:#F3EFE5;font-family:var(--mono);font-size:13px;display:flex;align-items:center;justify-content:center">' + (i + 1) + '</div>' +
         '<div style="flex:1;min-width:0"><div style="font-family:var(--mono);font-weight:600">' + esc(s.apt || 'No tag') + '<span class="dim" style="font-weight:400"> · ' + esc(s.type) + '</span></div>' +
-        (s.location ? '<div class="dim" style="font-size:12px">' + esc(s.location) + '</div>' : '') +
+        (s.location ? '<div class="dim" style="font-size:13px">' + esc(s.location) + '</div>' : '') +
         s.wos.map(w => '<div class="att" onclick="openWo(' + w.id + ')" style="padding:7px 0"><div style="flex:1;min-width:0"><div class="t">' + esc(w.title) + '</div>' +
           '<div class="m">' + (w.late ? '<span style="color:var(--rose)">overdue since ' + esc(fmtDate(w.due_date)) + '</span>' : 'due ' + esc(fmtDate(w.due_date))) +
           (w.readings ? ' · ' + w.readings + ' reading' + (w.readings > 1 ? 's' : '') : '') + (w.assigned_to ? ' · ' + esc(w.assigned_to) : '') + '</div></div>' +
@@ -293,7 +293,7 @@ async function drawKits() {
     '<div class="stat"><div class="n">' + d.with_kits + '</div><div class="l">PMs with kits</div></div></div>' +
     (canWork() ? '<div class="row" style="margin-top:12px">' + (short.length ? '<button class="btn" onclick="copyPmOrder()">Copy order list</button>' : '') +
       '<button class="btn-2" onclick="suggestKits()">Set up kits from records</button></div>' : '') +
-    '<div class="dim" id="kitMsg" style="margin-top:8px;font-size:12px">' + (d.without_kits ? d.without_kits + ' filter or belt PMs have no kit yet. "Set up kits" reads the filter size and count and the belt size typed on each record.' : 'Counts each PM as many times as it comes due in the window.') + '</div></div>';
+    '<div class="dim" id="kitMsg" style="margin-top:8px;font-size:13px">' + (d.without_kits ? d.without_kits + ' filter or belt PMs have no kit yet. "Set up kits" reads the filter size and count and the belt size typed on each record.' : 'Counts each PM as many times as it comes due in the window.') + '</div></div>';
   const line = r => '<div class="att" style="cursor:default"><div style="flex:1;min-width:0"><div class="t">' + esc(r.name) + '</div>' +
     '<div class="m">need ' + qn(r.need) + ' · on hand ' + qn(r.on_hand) + (r.vendor ? ' · ' + esc(r.vendor) : '') + (r.location ? ' · ' + esc(r.location) : '') + '</div>' +
     '<div class="m" style="margin-top:2px">' + esc(r.uses.slice(0, 4).join(', ') + (r.uses.length > 4 ? ' +' + (r.uses.length - 4) : '')) + '</div></div>' +
@@ -333,8 +333,8 @@ async function drawScore() {
     kpi(pct(d.planned_pct), 'Planned work', d.planned + ' PM, ' + d.reactive + ' repairs', d.planned_pct == null ? '' : d.planned_pct >= 60 ? 'good' : d.planned_pct < 35 ? 'bad' : '') +
     kpi(d.overdue_count, 'PM overdue now', d.active + ' active tasks', d.overdue_count ? 'bad' : 'good', "goPm('schedule')") +
     kpi(d.out_of_range, 'Readings out of range', d.readings + ' logged, ' + d.repairs_from_readings + ' repair' + (d.repairs_from_readings === 1 ? '' : 's') + ' opened', d.out_of_range ? '' : 'good') +
-    '</div><div class="dim" style="font-size:12px;margin-top:10px">Planned work is PM as a share of all closed work. Most well-run plants aim for 60% or more. Planned hours: ' + pct(d.planned_hours_pct) + ' (' + d.planned_hours + ' of ' + Math.round((d.planned_hours + d.reactive_hours) * 10) / 10 + ' hrs).</div></div>';
-  h += '<div class="panel"><div class="eyebrow">Last six months</div><div class="legend"><span><i style="background:#2F64A8"></i>PM on time</span><span><i style="background:#B8801F"></i>Planned share</span></div>' + scoreChart(d.months) + '</div>';
+    '</div><div class="dim" style="font-size:13px;margin-top:10px">Planned work is PM as a share of all closed work. Most well-run plants aim for 60% or more. Planned hours: ' + pct(d.planned_hours_pct) + ' (' + d.planned_hours + ' of ' + Math.round((d.planned_hours + d.reactive_hours) * 10) / 10 + ' hrs).</div></div>';
+  h += '<div class="panel"><div class="eyebrow">Last six months</div><div class="legend"><span><i style="background:var(--c1)"></i>PM on time</span><span><i style="background:var(--c2)"></i>Planned share</span></div>' + scoreChart(d.months) + '</div>';
   if (d.out_recent.length) h += '<div class="panel"><div class="eyebrow">Recent readings out of range</div>' + d.out_recent.map(r =>
     '<div class="att"' + (r.repair ? ' onclick="openWo(' + r.repair + ')"' : '') + '><div style="flex:1;min-width:0"><div class="t">' + esc(r.step) + ' · ' + esc(r.value + (r.uom ? ' ' + r.uom : '')) + '</div>' +
     '<div class="m">' + esc(r.apt || '') + ' · expected ' + esc(rngText(r)) + ' · ' + esc(fmtDate(r.at)) + '</div></div>' + (r.repair ? '<span class="tag">WO #' + r.repair + '</span>' : '') + '</div>').join('') + '</div>';
@@ -344,22 +344,22 @@ async function drawScore() {
   if (d.by_category.length) h += '<div class="panel"><div class="eyebrow">On time by trade, ' + SCDAYS + ' days</div>' + d.by_category.map(c =>
     '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--edge)"><div style="flex:0 0 120px;font-size:13px">' + esc(c.category) + '</div>' +
     '<div style="flex:1;height:8px;background:var(--raised);border-radius:4px;overflow:hidden"><div style="height:100%;width:' + c.pct + '%;background:' + (c.pct >= 90 ? 'var(--mint)' : c.pct < 75 ? 'var(--rose)' : 'var(--sulfur)') + '"></div></div>' +
-    '<div style="flex:0 0 76px;text-align:right;font-family:var(--mono);font-size:12px">' + c.pct + '% of ' + c.n + '</div></div>').join('') + '</div>';
+    '<div style="flex:0 0 76px;text-align:right;font-family:var(--mono);font-size:13px">' + c.pct + '% of ' + c.n + '</div></div>').join('') + '</div>';
   $('pmBody').innerHTML = h;
 }
 function scoreChart(months) {
-  const W = 400, H = 170, pl = 30, pr = 6, pt = 10, pb = 22, iw = W - pl - pr, ih = H - pt - pb;
+  const W = 400, H = 170, pl = 40, pr = 6, pt = 10, pb = 22, iw = W - pl - pr, ih = H - pt - pb;
   const gw = iw / months.length, bw = Math.min(16, (gw - 8) / 2);
   let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="PM on time and planned share by month" style="display:block">';
   [0, 50, 100].forEach(v => { const y = pt + ih - ih * v / 100;
-    s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y + '" y2="' + y + '" stroke="#DDD5C3" stroke-width="1"' + (v ? ' stroke-dasharray="2 3"' : '') + '/>' +
-      '<text x="' + (pl - 5) + '" y="' + (y + 3) + '" text-anchor="end" font-size="10" fill="#7C8494" font-family="IBM Plex Mono,monospace">' + v + '%</text>'; });
+    s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y + '" y2="' + y + '" stroke="var(--c-grid)" stroke-width="1"' + (v ? ' stroke-dasharray="2 3"' : '') + '/>' +
+      '<text x="' + (pl - 5) + '" y="' + (y + 3) + '" text-anchor="end" font-size="12" fill="var(--dim)">' + v + '%</text>'; });
   const bar = (x, v, c) => v == null ? '' : '<rect x="' + x + '" y="' + (pt + ih - ih * v / 100) + '" width="' + bw + '" height="' + Math.max(1, ih * v / 100) + '" rx="2" fill="' + c + '"><title>' + v + '%</title></rect>';
   months.forEach((m, i) => {
     const cx = pl + gw * i + gw / 2;
-    s += bar(cx - bw - 1, m.on_time_pct, '#2F64A8') + bar(cx + 1, m.planned_pct, '#B8801F');
-    if (m.on_time_pct == null && m.planned_pct == null) s += '<text x="' + cx + '" y="' + (pt + ih - 4) + '" text-anchor="middle" font-size="9" fill="#7C8494">no PM</text>';
-    s += '<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10" fill="#7C8494" font-family="IBM Plex Mono,monospace">' + esc(m.label) + '</text>';
+    s += bar(cx - bw - 1, m.on_time_pct, 'var(--c1)') + bar(cx + 1, m.planned_pct, 'var(--c2)');
+    if (m.on_time_pct == null && m.planned_pct == null) s += '<text x="' + cx + '" y="' + (pt + ih - 4) + '" text-anchor="middle" font-size="11" fill="var(--dim)">no PM</text>';
+    s += '<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle" font-size="12" fill="var(--dim)">' + esc(m.label) + '</text>';
   });
   return s + '</svg>';
 }
@@ -374,7 +374,7 @@ async function drawHours(edit) {
     (d.rules.length ? d.rules.map(r => '<div class="att"' + (isMgr() ? ' onclick="hoursForm(' + r.id + ')"' : ' style="cursor:default"') + '><div style="flex:1;min-width:0"><div class="t">' + esc(r.building) + '</div>' +
       '<div class="m">' + esc(daysTxt(r.days)) + ' · open ' + esc(r.start_time) + ' to ' + esc(r.end_time) + (r.note ? ' · ' + esc(r.note) : '') + '</div></div>' + (isMgr() ? '<span class="dim">Edit</span>' : '') + '</div>').join('')
       : '<div class="dim">No club hours set.</div>') +
-    (isMgr() ? '<button class="btn-2" style="margin-top:12px" onclick="hoursForm()">+ Building hours</button>' : '<div class="dim" style="margin-top:10px;font-size:12px">A manager can change these.</div>') +
+    (isMgr() ? '<button class="btn-2" style="margin-top:12px" onclick="hoursForm()">+ Building hours</button>' : '<div class="dim" style="margin-top:10px;font-size:13px">A manager can change these.</div>') +
     '<div id="hrBox"></div></div>';
   h += '<div class="panel"><div class="eyebrow">When can it come down?</div><div class="row"><input id="hrB" list="woBldgList" placeholder="Building" value="Clubhouse"><button class="btn-2" style="flex:0 0 auto" onclick="hoursLook()">Check</button></div>' + bldgList() + '<div id="hrOut" style="margin-top:8px"></div></div>';
   $('pmBody').innerHTML = h;
@@ -419,10 +419,10 @@ window.completeForm = async function () {
   if (reads.length) {
     h += '<div class="eyebrow" style="margin-top:4px">Readings</div><div id="rdList">' + reads.map((s, i) =>
       '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--edge)"><div style="flex:1;min-width:0;font-size:14px">' + esc(s.label) +
-      (rngText(s) ? '<div class="dim" style="font-size:11px;font-family:var(--mono)">normal ' + esc(rngText(s)) + (s.uom ? ' ' + esc(s.uom) : '') + '</div>' : '') + '</div>' +
+      (rngText(s) ? '<div class="dim" style="font-size:13px;font-family:var(--mono)">normal ' + esc(rngText(s)) + (s.uom ? ' ' + esc(s.uom) : '') + '</div>' : '') + '</div>' +
       '<input type="number" step="any" inputmode="decimal" data-i="' + i + '" class="rdIn" style="width:92px;padding:8px;font-family:var(--mono)">' +
-      '<span class="dim" style="width:44px;font-size:12px">' + esc(s.uom || '') + '</span></div>').join('') +
-      '</div><div class="dim" id="rdWarn" style="font-size:12px;margin-top:6px">Leave a reading blank if you could not take it.</div>';
+      '<span class="dim" style="width:44px;font-size:13px">' + esc(s.uom || '') + '</span></div>').join('') +
+      '</div><div class="dim" id="rdWarn" style="font-size:13px;margin-top:6px">Leave a reading blank if you could not take it.</div>';
   }
   if (checks.length) h += '<div id="ckList" style="margin-top:8px">' + checks.map(c => '<label class="ck-row"><input type="checkbox" data-c="' + esc(c.line) + '" checked><span>' + esc(c.label) + '</span></label>').join('') + '</div>';
   const showMeter = pm && w.apt && (pm.trigger_type === 'runtime' || (pm.runtime && pm.runtime.meter != null));
@@ -503,23 +503,23 @@ async function loadReadings(apt) {
     const d = await api('/unit/' + encodeURIComponent(apt) + '/readings');
     if (!UNIT || UNIT.apt !== apt || !$('rdPanel')) return;
     let h = '<div class="eyebrow">Readings and run hours</div>';
-    h += '<div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap"><div style="flex:1;min-width:140px"><div class="dim" style="font-size:11px;font-family:var(--mono);text-transform:uppercase;letter-spacing:1px">Hour meter</div>' +
+    h += '<div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap"><div style="flex:1;min-width:140px"><div class="dim" style="font-size:13px;font-family:var(--mono);text-transform:uppercase;">Hour meter</div>' +
       '<div style="font-family:var(--disp);font-size:22px;font-weight:700">' + (d.runtime_hours == null ? '—' : esc(qn(d.runtime_hours)) + ' hrs') + '</div>' +
-      '<div class="dim" style="font-size:12px">' + (d.runtime_at ? 'read ' + esc(fmtDate(d.runtime_at)) : 'Not read yet') + (d.rate ? ' · about ' + esc(qn(Math.round(d.rate * 10) / 10)) + ' hrs a day' : '') + '</div></div>' +
+      '<div class="dim" style="font-size:13px">' + (d.runtime_at ? 'read ' + esc(fmtDate(d.runtime_at)) : 'Not read yet') + (d.rate ? ' · about ' + esc(qn(Math.round(d.rate * 10) / 10)) + ' hrs a day' : '') + '</div></div>' +
       (canWork() ? '<div style="display:flex;gap:6px;flex:1;min-width:200px"><input type="number" step="any" id="rtIn" placeholder="New reading"><button class="btn-2" style="flex:0 0 auto" onclick="saveRuntime()">Log</button></div>' : '') + '</div>' +
-      (canWork() ? '<label class="ck-row" style="border:0;font-size:12px;padding:6px 0 0"><input type="checkbox" id="rtReset"><span>Meter was reset or replaced</span></label>' : '') +
-      '<div class="dim" id="rtMsg" style="font-size:12px"></div>';
+      (canWork() ? '<label class="ck-row" style="border:0;font-size:13px;padding:6px 0 0"><input type="checkbox" id="rtReset"><span>Meter was reset or replaced</span></label>' : '') +
+      '<div class="dim" id="rtMsg" style="font-size:13px"></div>';
     if (!d.series.length) h += '<div class="dim" style="margin-top:12px">No readings yet. They show up here after a PM with readings is closed out.</div>';
     d.series.forEach(s => {
       h += '<div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--edge)"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">' +
         '<div style="font-weight:600;font-size:14px">' + esc(s.step) + '</div><div style="font-family:var(--mono);font-size:13px;' + (s.points[s.points.length - 1].ok ? '' : 'color:var(--rose)') + '">' + esc(qn(s.last) + (s.uom ? ' ' + s.uom : '')) + '</div></div>' +
-        '<div class="dim" style="font-size:11px;font-family:var(--mono)">' + (rngText(s) ? 'normal ' + esc(rngText(s)) + ' · ' : '') + s.points.length + ' reading' + (s.points.length > 1 ? 's' : '') +
+        '<div class="dim" style="font-size:13px;font-family:var(--mono)">' + (rngText(s) ? 'normal ' + esc(rngText(s)) + ' · ' : '') + s.points.length + ' reading' + (s.points.length > 1 ? 's' : '') +
         (s.out ? ' · <span style="color:var(--rose)">' + s.out + ' out of range</span>' : '') +
         (s.drift ? ' · <span style="color:var(--ember)">trending ' + s.drift + '</span>' : '') + '</div>' + spark(s) + '</div>';
     });
     if (canWork()) h += '<details style="margin-top:14px"><summary class="dim" style="cursor:pointer;font-size:13px">PM walk: ' + esc(d.route) + '</summary>' +
       row2(F('Walk name', inp('rtRoute', d.route_custom, d.route)), F('Stop order', inp('rtOrd', d.route_order || '', '1', 'number'))) +
-      '<button class="btn-2" style="margin-top:8px" onclick="saveRoute()">Save walk</button><div class="dim" style="font-size:12px;margin-top:6px">Leave the name blank to use the building and location. Units with the same walk name are grouped on Rounds.</div></details>';
+      '<button class="btn-2" style="margin-top:8px" onclick="saveRoute()">Save walk</button><div class="dim" style="font-size:13px;margin-top:6px">Leave the name blank to use the building and location. Units with the same walk name are grouped on Rounds.</div></details>';
     $('rdPanel').innerHTML = h;
   } catch (e) { $('rdPanel').innerHTML = '<div class="eyebrow">Readings and run hours</div><div class="dim">' + esc(e.message) + '</div>'; }
 }

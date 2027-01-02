@@ -1073,6 +1073,44 @@ window.ES_DICT = {
 "Cleaned hose kit strainer, water rise back to 10 F, reset lockout": "Se limpió el filtro del kit de mangueras, el aumento de temperatura del agua volvió a 10 F, se restableció el bloqueo",
 "Clubhouse, Central Plant, Indoor Tennis Center": "Clubhouse, Central Plant, Indoor Tennis Center",
 // ---- Life safety
+"Fire marshal readiness": "Preparación para el jefe de bomberos",
+"out of 100": "de 100",
+"Device checks current": "Revisiones de dispositivos al día",
+"Contractor inspections current": "Inspecciones de contratistas al día",
+"Every device and inspection is current.": "Todos los dispositivos e inspecciones están al día.",
+"Print binder": "Imprimir carpeta",
+"failed a check": "falló una revisión",
+"Needs action now": "Requiere acción ahora",
+"Nothing is out of service or past due.": "Nada está fuera de servicio ni vencido.",
+"Next 90 days": "Próximos 90 días",
+"Nothing expires or comes due in the next 90 days.": "Nada vence en los próximos 90 días.",
+"Contractor inspection": "Inspección de contratista",
+"No record yet": "Sin registro todavía",
+"No record": "Sin registro",
+"Never done": "Nunca hecho",
+"never done": "nunca hecho",
+"Expired": "Vencido",
+"Failed": "Falló",
+"Needs attention": "Requiere atención",
+"Pads expire": "Vencen los parches",
+"Battery expires": "Vence la batería",
+"Hydrotest due": "Prueba hidrostática pendiente",
+"State certificate expires": "Vence el certificado estatal",
+"Panel batteries due for replacement": "Baterías del panel por cambiar",
+"Every check here is current.": "Todas las revisiones aquí están al día.",
+"Nothing here is out of service.": "Nada aquí está fuera de servicio.",
+"Nothing matches. Try a tag, a building or a room.": "Nada coincide. Pruebe una etiqueta, un edificio o una sala.",
+"Ready to print": "Listo para imprimir",
+"Pick exactly what goes in.": "Elija exactamente qué incluir.",
+"Cover, contents, every device, fixes and a sign-off page": "Portada, contenido, cada dispositivo, arreglos y página de firmas",
+"This month's walk list": "Lista de recorrido del mes",
+"Every check coming due, with a box to tick": "Cada revisión por vencer, con casilla para marcar",
+"Failed checks, their work orders, and what passed since": "Revisiones fallidas, sus órdenes y lo que ya pasó",
+"One page per building, a box for each month": "Una página por edificio, una casilla por mes",
+"Summary for Bruce": "Resumen para Bruce",
+"One page: readiness, problems, what is coming due": "Una página: preparación, problemas y lo que vence",
+"Mark done": "Marcar hecho",
+"Add an inspection": "Agregar una inspección",
 "Life safety": "Seguridad contra incendios",
 "Overview": "Resumen",
 "Devices": "Dispositivos",
@@ -1147,6 +1185,11 @@ window.ES_DICT = {
 
 /* Text that has a number or name in the middle. [regex, (match, ...groups) => Spanish] */
 window.ES_PATTERNS = [
+  [/^(\d+) days? overdue$/i, (m, n) => n + (n === '1' ? ' día vencido' : ' días vencido')],
+  [/^(\d+) devices? (?:is|are) out of service$/, (m, n) => n + (n === '1' ? ' dispositivo fuera de servicio' : ' dispositivos fuera de servicio')],
+  [/^(\d+) inspections? (?:is|are) past due$/, (m, n) => n + (n === '1' ? ' inspección vencida' : ' inspecciones vencidas')],
+  [/^(\d+) checks? (?:is|are) due$/, (m, n) => n + (n === '1' ? ' revisión pendiente' : ' revisiones pendientes')],
+  [/^(\d+) parts? ha(?:s|ve) expired$/, (m, n) => n + (n === '1' ? ' pieza vencida' : ' piezas vencidas')],
   [/^(\d+) overdue$/i, (m, n) => n + ' vencidas'],
   [/^(\d+) out of range$/i, (m, n) => n + ' fuera de rango'],
   [/^(\d+) open$/i, (m, n) => n + ' abiertas'],
@@ -1761,4 +1804,16 @@ Object.assign(window.ES_DICT, {
   [/^(.+) is ([\d.]+)°F, target (\d+)°F$/, (m,r,t,g)=>r+' está a '+t+'°F, objetivo '+g+'°F'],[/^(\d+) overdue PM on (.+)$/, (m,n,u)=>n+' MP vencidos en '+u],[/^(\d+) life safety devices? out of service$/, (m,n)=>n+' dispositivos de seguridad fuera de servicio'],[/^(\d+) jobs? scheduled during the event$/, (m,n)=>n+' trabajos programados durante el evento'],
   [/^Target (\d+)°F, give or take (\d+)°$/, (m,a,b)=>'Objetivo '+a+'°F, más o menos '+b+'°']);
 })(window.ES_DICT, window.ES_PATTERNS);
-
+// ---- shared look, Jan 2027: work, PM, events, filters, kitchen, vendors
+(function(D,P){ const M=(m)=>({Jan:'ene',Feb:'feb',Mar:'mar',Apr:'abr',May:'may',Jun:'jun',Jul:'jul',Aug:'ago',Sep:'sep',Oct:'oct',Nov:'nov',Dec:'dic'}[m]||m);
+Object.assign(D,{
+"Emergency or overdue":"Emergencia o vencido","Scheduled":"Programado","Coming up":"Próximamente","Generate report":"Crear informe","When PM comes due":"Cuándo vence el MP","Week 2":"Semana 2","Week 3":"Semana 3","Week 4":"Semana 4",
+"What the standard plan adds":"Qué agrega el plan estándar","With conflicts":"Con conflictos","nothing planned":"nada planeado","Hours to work around":"Horarios a tener en cuenta","Add to my calendar":"Agregar a mi calendario","during an event":"durante un evento",
+"Temperature checks, 7 days":"Revisiones de temperatura, 7 días","Due in 2 weeks":"Vence en 2 semanas","Next 7 days":"Próximos 7 días","Next 120 days":"Próximos 120 días","Due today":"Vence hoy","All units":"Todas las unidades","never logged":"sin registro","Changed":"Cambiado","Washed":"Lavado","Wash screens":"Lavar mallas","Size not known":"Medida desconocida","From BAS trend":"De la tendencia del BAS","Filters to have on hand":"Filtros que hay que tener a mano","For changes due in the next 30 days":"Para cambios de los próximos 30 días"
+}); P.push(
+  [/^(\d+) conflicts?$/, (m,n)=>n+(n==='1'?' conflicto':' conflictos')],[/^(\d+) planned$/, (m,n)=>n+(n==='1'?' planeado':' planeados')],[/^(\d+) late$/, (m,n)=>n+(n==='1'?' vencido':' vencidos')],
+  [/^(\d+) during an event$/, (m,n)=>n+' durante un evento'],[/^late, was due (\w{3}) (\d+)$/, (m,a,d)=>'vencido, era para el '+d+' '+M(a)],[/^(\d+) jobs?$/, (m,n)=>n+(n==='1'?' trabajo':' trabajos')],
+  [/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (\w{3}) (\d+)$/, (m,w,a,d)=>({Mon:'lun',Tue:'mar',Wed:'mié',Thu:'jue',Fri:'vie',Sat:'sáb',Sun:'dom'}[w])+', '+d+' '+M(a)],
+  [/^(\d+) units? still need the size checked\. Tap a unit to fill it in\.$/, (m,n)=>'Falta revisar la medida en '+n+(n==='1'?' unidad':' unidades')+'. Toque una unidad para llenarla.'],
+  [/^By (.+)$/, (m,w)=>'Por '+w],[/^In warranty until (\w{3}) (\d+), (\d{4})$/, (m,a,d,y)=>'En garantía hasta el '+d+' '+M(a)+' '+y],[/^Warranty expired (\w{3}) (\d+), (\d{4})$/, (m,a,d,y)=>'Garantía vencida el '+d+' '+M(a)+' '+y]);
+})(window.ES_DICT, window.ES_PATTERNS);

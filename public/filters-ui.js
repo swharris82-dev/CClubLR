@@ -38,14 +38,11 @@ async function loadFilters(){
 
 function drawFilters(){
   const d=FLT, c=d.counts, due=c.late+c.never+c.soon;
-  let h='<div class="panel"><div class="fltk">'+
-    '<div class="'+(FLTVIEW==='due'?'on':'')+'" onclick="FLTVIEW=\'due\';drawFilters()"><b style="color:'+(c.late?'var(--rose)':'inherit')+'">'+(c.late+c.soon)+'</b><span>due in 2 weeks'+(c.late?' ('+c.late+' overdue)':'')+'</span></div>'+
-    '<div class="'+(FLTVIEW==='ok'?'on':'')+'" onclick="FLTVIEW=\'ok\';drawFilters()"><b>'+c.ok+'</b><span>current</span></div>'+
-    '<div class="'+(FLTVIEW==='all'?'on':'')+'" onclick="FLTVIEW=\'all\';drawFilters()"><b>'+d.units.length+'</b><span>all units</span></div></div>';
-  if(d.need.length) h+='<div class="eyebrow" style="margin:14px 0 8px">Filters to have on hand (due in the next 30 days)</div><div class="fltneed">'+
-    d.need.map(n=>'<span>'+n.qty+' × '+esc(n.size)+'</span>').join('')+'</div>';
-  if(c.unsized) h+='<div class="dim" style="font-size:12.5px;margin-top:10px">'+c.unsized+' unit'+(c.unsized===1?'':'s')+' still need the size checked. Tap a unit to fill it in.</div>';
-  h+='</div>';
+  const tile=(k,n,l,s,bad)=>kpi(n,l,s,(bad?'bad ':'')+(FLTVIEW===k?'sel':''),"FLTVIEW='"+k+"';drawFilters()");
+  let h='<div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">'+tile('due',c.late+c.soon,'Due in 2 weeks',c.late?c.late+' overdue':'',c.late)+tile('ok',c.ok,'Current','')+tile('all',d.units.length,'All units','')+'</div>';
+  if(d.need.length||c.unsized) h+='<div class="panel">'+(d.need.length?'<div class="eyebrow">Filters to have on hand</div><div class="dim" style="font-size:13.5px;margin:-4px 0 12px">For changes due in the next 30 days</div><div class="fltneed">'+
+    d.need.map(n=>'<span data-noi18n><b>'+n.qty+'</b>'+esc(n.size)+'</span>').join('')+'</div>':'')+
+    (c.unsized?'<div class="dim" style="font-size:13.5px;margin-top:12px">'+c.unsized+' unit'+(c.unsized===1?'':'s')+' still need the size checked. Tap a unit to fill it in.</div>':'')+'</div>';
 
   let L=d.units;
   if(FLTVIEW==='due') L=L.filter(u=>u.state==='late'||u.state==='soon');
@@ -58,12 +55,13 @@ function drawFilters(){
 }
 
 function fltRow(u){
-  const when=(u.days<0?(-u.days)+' day'+(u.days===-1?'':'s')+' overdue':u.days===0?'Due today':'Due '+fmtDate(u.next_due))+(u.last_done?' · last '+fmtDate(u.last_done):' · never logged');
-  return '<div class="flt"><div class="main" onclick="fltEdit('+u.unit_id+')">'+
-    '<div><span class="tg" data-noi18n>'+esc(u.tag)+'</span>'+(u.serves?'<span class="sv">'+esc(u.serves)+'</span>':'')+'<span class="fst '+u.state+'">'+FLT_STATE[u.state]+'</span></div>'+
-    '<div class="sz'+(u.filters.length||u.wash?'':' unk')+'" data-noi18n>'+esc(fltSize(u))+(u.filters.length&&!u.confirmed&&!u.wash?' <span class="dim" style="font-size:12px;font-weight:600">verify</span>':'')+'</div>'+
-    '<div class="m">'+esc(when)+(u.location?' · '+esc(u.location):'')+'</div></div>'+
-    (canWork()?'<button class="go" onclick="fltDone('+u.unit_id+')">'+(u.wash?'Washed':'Changed')+'</button>':'')+'</div>';
+  const od=u.days<0;
+  const when=od?(-u.days)+' day'+(u.days===-1?'':'s')+' overdue':u.days===0?'Due today':'Due '+fmtDate(u.next_due);
+  return '<div class="flt">'+LK.tile('fan',u.state==='ok'?'ok':od?'late':u.state==='soon'?'soon':'late')+'<div class="main" onclick="fltEdit('+u.unit_id+')">'+
+    '<div><span class="tg" data-noi18n>'+esc(u.tag)+'</span>'+(u.serves?' <span class="sv">'+esc(u.serves)+'</span>':'')+'</div>'+
+    '<div class="sz'+(u.filters.length||u.wash?'':' unk')+'"'+(u.filters.length?' data-noi18n':'')+'>'+esc(fltSize(u))+(u.filters.length&&!u.confirmed&&!u.wash?' <span class="dim" style="font-size:13px;font-weight:600">verify</span>':'')+'</div>'+
+    '<div class="m"><span class="'+(od?'bad':'')+'">'+esc(when)+'</span> · <span>'+(u.last_done?'last '+esc(fmtDate(u.last_done)):'never logged')+'</span></div>'+(u.location?'<div class="m" data-noi18n>'+esc(u.location)+'</div>':'')+'</div>'+
+    (canWork()?'<button class="go" onclick="fltDone('+u.unit_id+')">'+LK.icon('okmark')+'<span>'+(u.wash?'Washed':'Changed')+'</span></button>':'')+'</div>';
 }
 
 function fltDone(id){
@@ -93,7 +91,7 @@ function fltEdit(id){
     '<label class="fl">Filter size and count</label><div id="fltRows">'+rows.map((r,i)=>'<div class="fltrow">'+
       '<input class="fsz" value="'+esc(r.size)+'" placeholder="16x24x2" inputmode="decimal"'+(wr?'':' disabled')+'>'+
       '<input class="q fq" type="number" min="1" value="'+esc(r.qty)+'" placeholder="Qty"'+(wr?'':' disabled')+'></div>').join('')+'</div>'+
-    (wr?'<div class="dim" style="font-size:12px">Leave a row blank to drop it.</div>':'')+
+    (wr?'<div class="dim" style="font-size:13px">Leave a row blank to drop it.</div>':'')+
     '<label style="display:flex;gap:10px;align-items:center;margin-top:14px;font-size:15px"><input type="checkbox" id="fltOk" style="width:22px;height:22px;margin:0"'+(u.confirmed?' checked':'')+(wr?'':' disabled')+'> Size checked at the unit</label>'+
     '<label style="display:flex;gap:10px;align-items:center;margin-top:10px;font-size:15px"><input type="checkbox" id="fltWash" style="width:22px;height:22px;margin:0"'+(u.wash?' checked':'')+(wr?'':' disabled')+'> Washable (no filters to buy)</label>'+
     F('Change every (days)',inp('fltEvery',u.every,'90','number',wr?'':' disabled'))+
