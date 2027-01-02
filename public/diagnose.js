@@ -197,7 +197,7 @@ function fixHtml(){
 const workText=()=>S.causes.filter(c=>c.r).map(c=>'Checked '+c.cause.replace(/^[A-Z][a-z]/,m=>m.toLowerCase())+': '+(c.found||(c.r==='yes'?'confirmed':c.r==='no'?'ruled out':'not conclusive'))+(c.found&&c.r==='no'?' (ruled out)':'')+'.').concat(S.fix?S.fix.steps.filter((s,i)=>S.done[i]):[]).join('\n').replace(/\.\./g,'.');
 function saveHtml(){
   const t=S.t;
-  return '<div class="panel dx-save"><h3>Close it out</h3>'+(S.saved?'<div class="dx-sv">'+LK.status('ok','Saved')+'<span>It is in the history of <b data-noi18n>'+esc(S.apt)+'</b>.</span></div><div class="acts"><button class="btn-2" data-act="new">Start a new one</button></div>'
+  return '<div class="panel dx-save"><h3>Close out the job</h3>'+(S.saved?'<div class="dx-sv">'+LK.status('ok','Saved')+'<span>It is in the history of <b data-noi18n>'+esc(S.apt)+'</b>.</span></div><div class="acts"><button class="btn-2" data-act="new">Start a new one</button></div>'
     :'<div class="dx-cl"><span>Cause for the record</span><b data-noi18n>'+esc(diagText())+'</b></div><label class="fl" for="lgWork">What you found and did</label><textarea id="lgWork" rows="4" placeholder="Filled in from your checks. Add to it.">'+esc(S.work!=null?S.work:workText())+'</textarea>'+
     '<div class="row"><div><label class="fl" for="lgHrs">Hours</label><input type="number" step=".25" inputmode="decimal" id="lgHrs" placeholder="0"></div><div><label class="fl" for="lgCost">Vendor cost avoided</label><input type="number" inputmode="decimal" id="lgCost" placeholder="0"></div></div>'+
     '<label class="fl" for="lgBasis">Basis for that figure</label><input type="text" id="lgBasis" placeholder="Contractor quote, typical call-out rate">'+
