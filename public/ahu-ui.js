@@ -338,7 +338,7 @@ async function ahuChart(){
   const map={cd:'cd',hd:'hd',mat:'mat',space:'space',chw:'chw_vlv',hw:'hw_vlv',oa:'oa_dmp'};
   const TD=await plTrendData(S.map(([k])=>[k,'ahu.'+a.dev+'.'+map[k]]),AHHIST[a.dev]);
   if(!$('ahChart')) return;
-  TR.draw($('ahChart'),{title:a.tag+', '+a.name,legend:$('ahLeg'),lines:trLines(S,TD.series),prev:trPrev(TD),pct:!temps});
+  TR.draw($('ahChart'),{title:a.tag+', '+a.name+(temps?': temperatures':': valves and damper'),legend:$('ahLeg'),lines:trLines(S,TD.series),prev:trPrev(TD),pct:!temps});
 }
 function ahuRecord(tag){ closeSheet(); if($('aptIn')){ $('aptIn').value=tag; showTab('record'); if(typeof openUnit==='function') openUnit(); } }
 function ahuWo(dev,btn){ return woOnce('ahu.'+dev,btn,()=>ahuWoGo(dev)); }
