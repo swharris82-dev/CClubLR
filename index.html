@@ -11789,7 +11789,7 @@ function rmPlan(R){
       const wrap=rmWrap(z.name,rw/6.7),lines=wrap&&rh>=wrap.length*15+(z.t!=null?20:4)?wrap:null;
       if(lines){y=c[1]-(lines.length*15+(z.t!=null?18:0))*k/2+12*k;lines.forEach(t=>{h+='<text class="nm" data-noi18n x="'+c[0]+'" y="'+y.toFixed(1)+'" font-size="'+f(12.5)+'">'+esc(t)+'</text>';y+=15*k});y+=3*k}
       if(z.t!=null&&!rmOff(z)&&rw>=22&&rh>=16)h+='<text class="tp" x="'+c[0]+'" y="'+(lines?y:y+4*k).toFixed(1)+'" font-size="'+f(12.5)+'">'+rmDeg(z.t)+'</text>';
-      if(lines)y-=4*k;
+      if(lines)y+=3*k;
     }
     if(rmOff(z)){ // keep temperature pills off each other
       let n=0;while(n++<8&&put.some(q=>Math.abs(q[0]-c[0])<48*k&&Math.abs(q[1]-y)<25*k))y+=6*k;
@@ -11799,6 +11799,7 @@ function rmPlan(R){
   });
   if(names)l.notes.forEach(n=>h+='<text class="nt" x="'+n.at[0]+'" y="'+n.at[1]+'" font-size="'+f(12)+'">'+esc(n.text)+'</text>');
   rmPut('rmPlan','plan',h+'</svg>');
+  const bb=$('rmBigB');if(bb)bb.hidden=!RMBIG&&names; // already big enough to read
 }
 function rmWrap(t,n){
   const out=[];let cur='';
