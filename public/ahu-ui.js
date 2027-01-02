@@ -187,7 +187,7 @@ function ahuMini(a){
 function ahuCard(a,i){
   return '<div class="ahc" id="ac-'+a.dev+'" style="animation-delay:'+(i*45)+'ms" onclick="ahuOpen('+a.dev+')">'+
     '<div class="hd"><span class="tg">'+esc(a.tag)+'</span><span class="chip" id="ac-'+a.dev+'-st">--</span></div>'+
-    '<div class="nm">'+esc(a.name)+'</div>'+(window.H3?H3.holder('ahu',a.dev):'')+ahuMini(a)+'<div id="ac-'+a.dev+'-fan"></div>'+
+    '<div class="nm">'+esc(a.name)+'</div><div id="ac-'+a.dev+'-occ"></div>'+(window.H3?H3.holder('ahu',a.dev):'')+ahuMini(a)+'<div id="ac-'+a.dev+'-fan"></div>'+
     '<div class="rd"><div>Mixed air<b id="ac-'+a.dev+'-mat">--</b></div><div>CHW valve<b id="ac-'+a.dev+'-chw">--</b></div><div>'+(a.mz?'HW valve':'OA damper')+'<b id="ac-'+a.dev+'-x">--</b></div></div></div>';
 }
 
@@ -214,6 +214,7 @@ function ahuRefresh(V,A){
     const show=AHFILT==='all'||(AHFILT==='alarm'&&(st==='bad'||st==='warn'||st==='dead'))||(AHFILT==='run'&&ahuOn(x))||(AHFILT==='off'&&!ahuOn(x));
     c.style.display=show?'':'none';
     $('ac-'+a.dev+'-st').textContent=AH_ST_LBL[st]; $('ac-'+a.dev+'-fan').innerHTML=fanBadge(x,false,a.ts);
+    if($('ac-'+a.dev+'-occ')&&typeof suTag==='function') $('ac-'+a.dev+'-occ').innerHTML=x.offline?'':suTag(suOcc(x.occ));
     const on=ahuOn(x), fan=$('am-'+a.dev+'-fan'); if(fan) fan.classList.toggle('stop',!on);
     ['fc','fh'].forEach(k=>{ const f=$('am-'+a.dev+'-'+k); if(f) f.classList.toggle('on',on); });
     const ang=x.oa_dmp==null?0:(90-x.oa_dmp*.9); for(let i=0;i<4;i++){ const l=$('am-'+a.dev+'-dmp'+i); if(l) l.style.transform='rotate('+ang+'deg)'; }
@@ -243,7 +244,9 @@ function ahuOpen(dev){
   const wr=!(ME&&(ME.role==='viewer'||ME.role==='staff'));
   let h='<div class="ahdet">'+(window.H3?H3.holder('ahu',a.dev,true):'')+ahuBig(a)+'<div id="ahDetFan"></div></div>'+
     (a.mz&&window.H3&&H3.on()?'<div class="dim" style="font-size:12.5px;margin:-4px 2px 10px">Each zone damper stands at its BAS position: hot deck blades on top, cold deck below. Tap a zone to jump to its damper control.</div>':'')+
+    (typeof suJump==='function'?suJump():'')+
     '<div class="panel"><div class="eyebrow">Alarms</div><div id="ahDetAlm"></div></div>'+
+    (typeof suPanel==='function'?suPanel('ahu.'+a.dev):'')+
     '<div class="panel"><div class="eyebrow">Outputs</div><div class="ahbars" id="ahDetBars"></div></div>'+
     (wr&&typeof ctlAhuPanel==='function'?'<div class="panel"><div class="eyebrow">Remote control · OA damper, setpoints, valves, fan</div><div id="ahCtl"><span class="spin"></span></div></div>':'')+
     '<div class="panel"><div class="eyebrow">Readings</div><div class="pltiles" id="ahDetTiles"></div></div>'+
@@ -256,6 +259,7 @@ function ahuOpen(dev){
     '<div id="ahDet"></div>';
   sheet(a.tag+' · '+a.name,a.building+(a.mz?' · multizone':'')+' · BAS '+a.dev,h);
   ahuDetRefresh(plAlarms()); ahuChart();
+  if($('suBox')) suLoad('ahu.'+dev,()=>ahuOpen(dev));
   if($('ahCtl')){ CTL_RETURN=null; ctlAhuPanel(dev,'ahCtl'); }
   if(PLMODE!=='demo'&&typeof eqPts==='function') eqPts('ahu.'+dev);
 }
@@ -317,7 +321,7 @@ function ahuDetRefresh(A){
   $('ahDetBars').innerHTML=bar('Chilled water valve',x.chw_vlv,'#3d8fd6')+(a.mz?bar('Hot water valve',x.hw_vlv,'#e2603a'):'')+bar('Outside air damper',x.oa_dmp,'#8DB8E0');
   const hrs=x.sf_hours;
   $('ahDetTiles').innerHTML=[
-    plTile('Mode',x.occ==null?'?':x.occ?'OCC':'UNOCC',''),
+    plTile('Mode',x.occ==null?'?':x.occ===1?'Occupied':x.occ===0?'Unoccupied':'Mode '+x.occ,''),
     plTile('Supply fan command',x.fan_cmd==null?'?':x.fan_cmd>=1?'ON':'OFF',''),
     plTile('Supply fan proven',fs==='offline'?'?':x.fan_status!=null?(on?'YES':'NO'):fs==='failed'?'NO':'?','',fs==='failed'?'bad':fs==='unproven'?'warn':''),
     plTile(a.mz?'Cold deck':'Supply air',plF(x.cd),'°F',x.cd!=null&&x.cd_sp!=null&&x.cd-x.cd_sp>8&&on?'warn':''),

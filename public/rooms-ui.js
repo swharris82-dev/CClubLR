@@ -37,8 +37,7 @@ const RM_COMFORT=[66,76]; // used when the BAS gives no setpoint for the room
   '.rmmore{border-radius:0;padding:0;display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;margin-top:10px;border:0;border-top:1px solid var(--edge);background:none;color:var(--text);font:inherit;font-size:16px;font-weight:600;cursor:pointer}.rmmore .ic{transition:transform var(--med)}.rmmore[aria-expanded=true] .ic{transform:rotate(180deg)}'+
   '.rmgrp{margin:16px 0 2px;font-size:15px;font-weight:700}.rmmgr{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 4px}.rmmgr .btn-2{min-height:44px}'+
   '.rmnow{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:2px 0 14px}.rmnow .big{font-size:52px;font-weight:700;letter-spacing:-2px;line-height:1;font-variant-numeric:tabular-nums}.rmnow .big small{display:block;font-size:14px;font-weight:500;letter-spacing:0;color:var(--dim);margin-top:6px}'+
-  '.rmset{display:flex;align-items:center;justify-content:space-between;gap:14px;background:var(--deep);border-radius:14px;padding:12px}.rmset button{width:58px;height:58px;border:0;border-radius:14px;background:var(--navy-tint);color:var(--ice);font-size:30px;font-weight:600;line-height:1;cursor:pointer}.rmset button:active{background:var(--navy-tint-2)}'+
-  '.rmset output{font-size:38px;font-weight:700;letter-spacing:-1px;font-variant-numeric:tabular-nums}.rmact{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.rmact .btn-2{flex:1;min-height:46px}.rmfull{width:100%;min-height:50px;margin-top:12px}'+
+  '.rmact{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.rmact .btn-2{flex:1;min-height:46px}.rmfull{width:100%;min-height:50px;margin-top:12px}'+
   '@media(max-width:430px){.rmbar{width:70px}}@media(prefers-reduced-motion:reduce){.rmmore .ic{transition:none}}';
   document.head.appendChild(s);
 })();
@@ -52,6 +51,11 @@ function rmClean(tag,name){
   const z=/^Z-(.+)$/.exec(tag||''),n=String(name||'').replace(/\s*\([^)]*\)/g,'').trim();
   return z&&(!n||/^AHU-\d+ zone \d+$/i.test(n))?'Zone '+z[1]:n||tag;
 }
+/* A room with its own air handler is held to that unit's setpoints when the app has them. */
+function rmAhuSp(dev){
+  if(PLMODE!=='demo')return (RMC&&RMC.ahu_sp||{})[dev]||{};
+  const u=typeof SUD!=='undefined'?SUD['ahu.'+dev]:null;return u?{space_sp:u.sp,htg_sp:u.sp-u.ho,clg_sp:u.sp+u.co,unocc_htg_sp:u.uh,unocc_clg_sp:u.uc}:{};
+}
 function rmRooms(){
   const lv=(RM&&RM.levels)||[],nm=(RM&&RM.names)||{},at={};
   lv.forEach((l,i)=>l.rooms.forEach(r=>{at[r.eid]={i,name:r.name}}));
@@ -60,7 +64,7 @@ function rmRooms(){
   const out=(typeof eqVals==='function'?eqVals():[]).filter(e=>(e.kind==='fcu'||e.kind==='zone')&&!/slave/i.test(e.name||''))
     .map(e=>mk(e.id,e.tag,e.name,e.building,e.ts?e.v||{}:{},{ctl:true}));
   (typeof ahuVals==='function'?ahuVals():[]).filter(a=>RM_AHU.includes(+a.dev))
-    .forEach(a=>out.push(mk('ahu.'+a.dev,a.tag,a.name,a.building,a.ts?a.v||{}:{},{dev:a.dev})));
+    .forEach(a=>out.push(mk('ahu.'+a.dev,a.tag,a.name,a.building,a.ts?Object.assign({},a.v,rmAhuSp(a.dev)):{},{dev:a.dev})));
   // Two rooms can share a name on the BAS; the unit tells them apart.
   const n={};out.forEach(r=>n[r.name]=(n[r.name]||0)+1);
   out.forEach(r=>{if(n[r.name]>1)r.name+=' '+r.tag});
@@ -239,38 +243,16 @@ function rmNowHtml(r){
 }
 function rmOpen(eid){
   const r=rmRooms().find(x=>x.eid===eid);if(!r){toast('The BAS has no reading for this room');return}
-  const c=rmCtl(eid),demo=PLMODE==='demo',lim=(RMC&&RMC.zone_limits)||[62,80],can=ME&&['admin','manager','tech'].includes(ME.role);
-  let why='';
-  if(!r.ctl)why='This room has its own air handler. Its setpoints are on '+r.tag+'.';
-  else if(!can)why='Your role can see room temperatures but not change them.';
-  else if(!demo&&!(RMC&&RMC.enabled))why='Remote control is off. An admin or manager can turn it on at the top of Plant > Controls.';
-  else if(!demo&&!(c&&c.mapped))why=c&&/can't be written/.test(c.help||'')?c.help:'No setpoint the app can change is matched for '+r.tag+' yet. Open the unit below to set its Space setpoint point.';
-  const start=Math.max(lim[0],Math.min(lim[1],r.sp!=null?Math.round(r.sp*2)/2:c&&c.sp!=null?Math.round(c.sp*2)/2:72)),slow=!demo&&RMC&&RMC.gateway&&!RMC.gateway.online;
   const lv=r.level>=0?RM.levels[r.level].name:'';
   rmDraw.now='';
   sheet(r.name,[r.tag,lv].filter(Boolean).join(' · '),
-    '<div id="rmNow" data-eid="'+esc(eid)+'"></div>'+
-    (why?'<div class="note n-sys">'+esc(why)+'</div>':
-      '<label class="fl">New setpoint</label><div class="rmset"><button onclick="rmStep(-.5)" aria-label="Down half a degree">−</button><output id="rmSp" data-v="'+start+'">'+rmHalf(start)+'</output><button onclick="rmStep(.5)" aria-label="Up half a degree">+</button></div>'+
-      '<label class="fl">Note (optional)</label><input id="rmWhy" maxlength="200" placeholder="Event at 6, guests said it was cold">'+
-      (slow?'<div class="note n-warn" style="margin-top:12px">The HVAC PC is not answering right now, so this change will wait for it.</div>':'')+
-      '<button class="btn rmfull" id="rmGo" onclick="rmSend(\''+eid+'\')">Change setpoint</button>')+
-    '<div class="rmact"><button class="'+(r.ctl?'btn-2':'btn')+'" style="min-height:46px" onclick="'+(r.ctl?'eqOpen(\''+eid+'\')':'ahuOpen('+r.dev+')')+'">Open '+esc(r.tag)+'</button>'+
+    '<div id="rmNow" data-eid="'+esc(eid)+'"></div>'+suPanel(eid)+
+    '<div class="rmact"><button class="btn-2" style="min-height:46px" onclick="'+(r.ctl?'eqOpen(\''+eid+'\')':'ahuOpen('+r.dev+')')+'">Open '+esc(r.tag)+'</button>'+
     (RM.can_edit?'<button class="btn-2" onclick="rmRename(\''+eid+'\')">Rename room</button>':'')+'</div>');
   rmPut('rmNow','now',rmNowHtml(r));
+  suLoad(eid,()=>{rmOpen(eid);rmLoadQuiet()});
 }
-function rmStep(d){
-  const o=$('rmSp'),lim=(RMC&&RMC.zone_limits)||[62,80],v=Math.max(lim[0],Math.min(lim[1],+o.dataset.v+d));
-  if(v===+o.dataset.v){toast('Setpoints go from '+lim[0]+' to '+lim[1]+'°');return}
-  o.dataset.v=v;o.textContent=rmHalf(v);
-}
-async function rmSend(eid){
-  const v=+$('rmSp').dataset.v,r=rmRooms().find(x=>x.eid===eid),note=($('rmWhy').value||'').trim(),b=$('rmGo');
-  if(PLMODE==='demo'){RMSP[eid]=v;const u=typeof EQSIM!=='undefined'&&EQSIM&&EQSIM[eid];if(u&&u.sp!=null)u.sp=v;closeSheet();toast('Demo setpoint changed');rmRefresh();return}
-  b.disabled=true;
-  try{RMC=await api('/plant/controls/zsp.'+eid,{method:'POST',body:{value:v,reason:'Comfort: '+(r?r.name:eid)+(note?'. '+note:'')}});closeSheet();toast('Sent. Waiting for the HVAC PC.');rmRefresh();rmTimer()}
-  catch(e){b.disabled=false;toast(e.message)}
-}
+async function rmLoadQuiet(){if(PLMODE!=='demo')try{RMC=await api('/plant/controls')}catch(e){}rmRefresh();rmTimer()}
 function rmRename(eid){
   const r=rmRooms().find(x=>x.eid===eid);if(!r)return;
   sheet('Rename room',r.tag,'<label class="fl">Name people use for it</label><input id="rmNm" maxlength="40" value="'+esc(RM.names[eid]||'').replace(/"/g,'&quot;')+'" placeholder="'+esc(r.name).replace(/"/g,'&quot;')+'">'+

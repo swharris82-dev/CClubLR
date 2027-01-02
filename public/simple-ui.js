@@ -28,7 +28,7 @@ const AREAS=[
 const PLANT=[
   ['Overview',[['plant','Overview']]],
   ['Hot water',[['boilers','Heating boilers'],['raypak','Commons Raypak'],['dhw','Domestic hot water']]],
-  ['Air side',[['ahus','Air handlers'],['fcus','Fan coils'],['zones','Zones'],['efs','Exhaust fans'],['refs','Walk-ins'],['floors','Rooms']]],
+  ['Air side',[['ahus','Air handlers'],['fcus','Fan coils'],['zones','Zones'],['efs','Exhaust fans'],['refs','Walk-ins'],['floors','Rooms'],['sched','Schedules']]],
   ['Controls',[['controls','Controls']]],
   ['Advisor',[['advisor','Advisor']]],
   ['Forecast',[['forecast','Forecast']]],

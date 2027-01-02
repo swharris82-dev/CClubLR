@@ -332,7 +332,7 @@ function eqCard(e,i){
   return '<div class="eqc" id="eq-'+e.id.replace(/[^\w]/g,'_')+'" style="animation-delay:'+(i*40)+'ms" onclick="eqOpen(\''+e.id+'\')"></div>';
 }
 function eqCardInner(e,st){
-  return '<div class="hd"><span class="tg">'+esc(e.tag)+'</span><span class="chip">'+(e.kind==='ref'&&st==='run'?'OK':e.kind==='zone'&&st==='off'?'NO AIR':EQ_ST[st])+'</span></div><div class="nm">'+esc(e.name)+'</div>'+(window.H3?H3.holder('eq',e.id):'')+eqSvg(e,false)+eqBadge(e,false)+
+  return '<div class="hd"><span class="tg">'+esc(e.tag)+'</span><span class="chip">'+(e.kind==='ref'&&st==='run'?'OK':e.kind==='zone'&&st==='off'?'NO AIR':EQ_ST[st])+'</span></div><div class="nm">'+esc(e.name)+'</div>'+(typeof suTag==='function'&&(e.kind==='fcu'||e.kind==='zone')&&e.ts&&!(e.v||{}).offline?suTag(suOcc((e.v||{}).occ)):'')+(window.H3?H3.holder('eq',e.id):'')+eqSvg(e,false)+eqBadge(e,false)+
     '<div class="rd">'+eqReadout(e).map(([l,v])=>'<div>'+l+'<b>'+v+'</b></div>').join('')+'</div>'+(e.verify?'<span class="vf">dev # to verify</span>':'');
 }
 
@@ -414,13 +414,16 @@ async function eqOpen(id){
   const wr=!(ME&&(ME.role==='viewer'||ME.role==='staff'));
   sheet(e.tag+' · '+e.name,[e.building,e.dev!=null?'BAS '+e.dev:'found by name on the BAS',e.verify?'device number to verify':''].filter(Boolean).join(' · '),
     '<div class="eqbig">'+(window.H3?H3.holder('eq',e.id,true):'')+eqSvg(e,true).replace('<svg ','<svg id="eqBigSvg" ')+'<div id="eqDetFan"></div>'+'</div>'+
+    (typeof suJump==='function'&&(e.kind==='fcu'||e.kind==='zone')?suJump():'')+
     '<div class="panel"><div class="eyebrow">Alarms</div><div id="eqDetAlm"></div></div>'+
+    (typeof suPanel==='function'&&(e.kind==='fcu'||e.kind==='zone')?suPanel(e.id):'')+
     '<div class="panel"><div class="eyebrow">Readings</div><div class="pltiles" id="eqDetTiles"></div></div>'+
     '<div class="panel"><div class="plbar" style="justify-content:space-between;margin-bottom:6px"><div class="eyebrow" style="margin:0">Trend</div>'+plRangeHtml('eqChart')+'</div><div id="eqLeg"></div><div class="plchart" style="height:200px"><svg id="eqChart"></svg></div></div>'+
     eqChartPanels(e)+
     '<div class="panel"><div class="eyebrow">BAS points'+(typeof isMgr==='function'&&isMgr()?' and mapping':'')+'</div><div id="eqDetPts" class="dim" style="font-size:13px">'+(PLMODE==='demo'?'Shows every point on this device once the BAS scanner sends data.':'Loading…')+'</div></div>'+
     '<div class="acts" style="margin-bottom:12px">'+(wr?'<button class="btn" onclick="eqWo(\''+id+'\',this)">Make work order</button>':'')+'</div><div id="eqDet"></div>');
   eqDetRefresh(plAlarms()); eqChart(); if(PLMODE!=='demo') eqPts(id);
+  if($('suBox')) suLoad(id,()=>eqOpen(id));
 }
 function eqDetRefresh(A){
   const e=eqVals().find(x=>x.id===EQSEL); if(!e||!$('eqDetTiles')) return;
@@ -429,7 +432,7 @@ function eqDetRefresh(A){
   const mine=A.filter(a=>String(a.rule||'').startsWith(e.id+'.'));
   $('eqDetAlm').innerHTML=mine.length?mine.map(r=>'<div class="plalm '+(r.level==='critical'?'':'pl-warn')+'"><h4>'+esc(r.title)+'</h4><p>'+esc(r.detail)+'</p><ul>'+(plEqChecks(r.rule)||[]).map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul></div>').join(''):'<div class="dim" style="font-size:14px">No alarms.</div>';
   const roles=eqRoles(e.kind), x=e.v;
-  $('eqDetTiles').innerHTML=(x.sat==null&&x.sat_calc!=null?plTile('Supply air (calculated)','≈'+plF(x.sat_calc,1),'°F'):'')+roles.map(([k,l,u])=>{ const v=x[k]; const onoff=/^(occ|fan_cmd|fan_status|fan_fail|cmd|status|fail|pump|dehum)$/.test(k); let t=v==null?'?':(onoff?(+v>=1?'ON':'OFF'):k==='err'?(+v>=1?String(Math.round(v)):'none'):k==='fan_speed'?eqSpeedText(x):plF(v,u==='%'?0:1)); return plTile(e.sp_calc&&(k==='htg_sp'||k==='clg_sp')?l+(k==='htg_sp'?' (occupied − offset)':' (occupied + offset)'):l,t,u&&v!=null&&!onoff?u:''); }).join('');
+  $('eqDetTiles').innerHTML=(x.sat==null&&x.sat_calc!=null?plTile('Supply air (calculated)','≈'+plF(x.sat_calc,1),'°F'):'')+roles.map(([k,l,u])=>{ const v=x[k]; const onoff=/^(occ|fan_cmd|fan_status|fan_fail|cmd|status|fail|pump|dehum)$/.test(k); let t=v==null?'?':k==='occ'&&(+v===0||+v===1)?(+v?'Occupied':'Unoccupied'):(onoff?(+v>=1?'ON':'OFF'):k==='err'?(+v>=1?String(Math.round(v)):'none'):k==='fan_speed'?eqSpeedText(x):plF(v,u==='%'?0:1)); return plTile(e.sp_calc&&(k==='htg_sp'||k==='clg_sp')?l+(k==='htg_sp'?' (occupied − offset)':' (occupied + offset)'):l,t,u&&v!=null&&!onoff?u:''); }).join('');
   if(PLMODE==='demo') eqChart();
 }
 /* Exhaust fan point check: what feeds each fan, and a tap to map it. */

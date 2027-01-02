@@ -119,7 +119,10 @@ function savePriorities(list) {
     up.run(dev, obj, level, value, was && was.level === level && was.value === value && was.since ? was.since : now, now);
   }
 }
-const held = () => db.prepare(`SELECT q.*, p.name FROM bas_prio q LEFT JOIN bas_points p ON p.dev=q.dev AND p.obj=q.obj WHERE q.level=8 AND q.checked > ? ORDER BY q.since`).all(new Date(Date.now() - 6 * 3600e3).toISOString());
+// A room unit's Command Mode sits at priority 8 whenever it is commanded, by its
+// schedule too, so that alone doesn't mean somebody is holding it.
+const held = () => db.prepare(`SELECT q.*, p.name FROM bas_prio q LEFT JOIN bas_points p ON p.dev=q.dev AND p.obj=q.obj WHERE q.level=8 AND q.checked > ? ORDER BY q.since`).all(new Date(Date.now() - 6 * 3600e3).toISOString())
+  .filter(h => !(/^BV/.test(h.obj) && /command\s*mode|\bocc/i.test(h.name || '')));
 
 /* ---------- list for the Adjust screen ---------- */
 function list({ q, dev, only }) {

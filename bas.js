@@ -268,7 +268,7 @@ const EQUIP = [
   fcu(7, 201087, 'Main Gym', 'Fitness Center'),
   fcu(8, 201088, 'Gym Office', 'Fitness Center'),
   fcu(9, 201089, 'Gym North Studio', 'Fitness Center', true),
-  fcu(10, 101090, 'Pool Kitchen', 'Pool Pavilion', true),
+  Object.assign(fcu(10, 101090, 'Pool Kitchen', 'Pool Pavilion', true), { alt: 201090 }),
   fcu(11, 101091, 'Main Grill Kitchen', 'Clubhouse'),
   fcu(12, 101092, 'Main Grill Kitchen', 'Clubhouse', true),
   fcu(13, 101093, 'Main Grill Kitchen', 'Clubhouse'),
@@ -317,7 +317,8 @@ const AHU_DEVS = new Set([101101, 101102, 101103, 101104, 101105, 101106, 101107
    land on the cold deck and leave the hot deck blank. */
 const SP_WORD = /set\s*point|stpt|\bsp\b|\bspt\b|setpt/i;
 const AHU_PAT = [
-  ['occ', /^(?!.*(set\s*point|stpt|offset)).*(\bocc(upied)?\b|system mode)/i, ['BV', 'BI', 'MSV']],
+  ['occ', /^\s*occ(upied|upancy)?\s*(status|state)?\s*$/i, ['BV', 'BI']], // the plain status before anything that only mentions it
+  ['occ', /^(?!.*(set\s*point|stpt|offset|force)).*(\bocc(upied)?\b|system mode)/i, ['BV', 'BI', 'MSV']],
   ['fan_cmd', /^(?!.*(alarm|fail|delay|hours|runtime)).*(supply fan.*(cmd|command|start|enable|s\/s)|\bsf\b.*(cmd|enable|s\/s)|^\s*(supply fan|sf)\s*$)/i, ['BO', 'BV']],
   ['fan_status', /^(?!.*(cmd|command|alarm|fail|delay|hours|runtime|exh|return|\bef\b|\brf\b)).*(supply fan.*(status|sts|proof|proven)|\bsf\b.*(sts|status|proof)|\bsfs\b|^\s*fan (status|proof))/i, ['BI', 'BV']],
   ['fan_status', FAN_PROOF_RE, ['BI'], false, FAN_PROOF_NOT],
@@ -353,8 +354,10 @@ function guessKind(dev, name, pts) {
 }
 function allEquip() {
   const known = new Set(EQUIP.flatMap(e => e.devs ? e.devs : e.dev ? [e.dev] : []));
-  const out = EQUIP.slice();
-  const devs = db.prepare('SELECT * FROM bas_devices ORDER BY dev').all();
+  const devs = db.prepare('SELECT * FROM bas_devices ORDER BY dev').all(), seen = new Set(devs.map(d => d.dev));
+  // A unit whose number was a guess (alt) uses the other number once only that one answers.
+  const out = EQUIP.map(e => e.alt && seen.has(e.alt) && !seen.has(e.dev) ? Object.assign({}, e, { dev: e.alt, verify: false }) : e);
+  out.forEach(e => { if (e.alt && e.dev === e.alt) known.add(e.alt); });
   for (const d of devs) {
     if (known.has(d.dev) || PLANT_DEVS.has(d.dev) || AHU_DEVS.has(d.dev)) continue;
     const pts = db.prepare('SELECT obj, name FROM bas_points WHERE dev=?').all(d.dev);

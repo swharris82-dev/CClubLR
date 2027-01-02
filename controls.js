@@ -31,6 +31,9 @@ CREATE TABLE IF NOT EXISTS bas_holds (
   key TEXT PRIMARY KEY, cmd_id INTEGER, until TEXT, action TEXT, value REAL, by TEXT, back_id INTEGER, tries INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS idx_bc_key ON bas_commands(key, id);
 `);
+// Changes that take more than one write share a grp (1/2027): the next goes out
+// only after the one before it is done, and the rest stop if one fails.
+try { db.exec('ALTER TABLE bas_commands ADD COLUMN grp INTEGER'); } catch (e) { /* already there */ }
 
 const iso = d => (d || new Date()).toISOString();
 const getS = k => { const r = db.prepare('SELECT v FROM bas_ctl_state WHERE k=?').get(k); return r ? r.v : null; };
@@ -82,6 +85,7 @@ const BY = Object.fromEntries(CATALOG.map(c => [c.key, c]));
    name, or set by a manager there). Key: zsp.<equipment id>. */
 const ZONE_MIN = 62, ZONE_MAX = 80;
 let bas = null;
+const setpts = () => require('./setpoints');
 function zoneControls() {
   try {
     bas = bas || require('./bas');
@@ -186,6 +190,7 @@ function ctlFor(key) {
   if (String(key).startsWith('zsp.')) return zoneControls().find(z => z.key === key) || null;
   if (String(key).startsWith('ahu.')) return ahuControls().find(z => z.key === key) || null;
   if (String(key).startsWith('zdmp.')) return zoneDampers().find(z => z.key === key) || null;
+  if (String(key).startsWith('usp.')) return setpts().controlFor(key);
   if (String(key).startsWith('pt.')) {
     // A point behind a named control goes through that control and its limits.
     const r = require('./points').refOf(key), a = r && aliases()[r.dev + ':' + r.obj];
@@ -197,7 +202,7 @@ function ctlFor(key) {
 function aliases() {
   const out = {};
   for (const c of CATALOG) { const m = mapped(c); if (m.object) out[m.device + ':' + m.object] = c; }
-  for (const c of [...ahuControls(), ...zoneControls(), ...zoneDampers()]) if (c.obj && !out[c.dev + ':' + c.obj]) out[c.dev + ':' + c.obj] = c;
+  for (const c of [...ahuControls(), ...zoneControls(), ...setpts().controls(), ...zoneDampers()]) if (c.obj && !out[c.dev + ':' + c.obj]) out[c.dev + ':' + c.obj] = c;
   return out;
 }
 const OBJ_RE = /^(AI|AO|AV|BI|BO|BV|MSV|MSO) \d{1,7}$/;
@@ -205,7 +210,7 @@ const WRITE_ROLES = ['admin', 'manager', 'tech'];
 const MAP_ROLES = ['admin', 'manager'];
 
 function mapped(c) {
-  if (c.zone || c.ahu || c.zdmp || c.pt) return { device: c.dev, object: c.obj };
+  if (c.zone || c.ahu || c.zdmp || c.pt || c.usp) return { device: c.dev, object: c.obj };
   const m = db.prepare('SELECT * FROM bas_ctl_map WHERE key=?').get(c.key);
   return { device: m && m.device ? m.device : c.dev, object: m ? (m.object || '') : c.obj };
 }
@@ -221,6 +226,7 @@ function expire() {
               WHERE status='pending' AND created_at < ?`).run(iso(), iso(new Date(Date.now() - 10 * 60000)));
   db.prepare(`UPDATE bas_commands SET status='failed', done_at=?, result='Sent to the HVAC PC but no result came back.'
               WHERE status='sent' AND sent_at < ?`).run(iso(), iso(new Date(Date.now() - 5 * 60000)));
+  stopGroups();
 }
 function plantVal(key) {
   if (!key) return null;
@@ -228,6 +234,7 @@ function plantVal(key) {
   return r ? r : null;
 }
 function view(user) {
+  let roomCtl = null;
   expire();
   const gw = getS('gw_last_poll');
   const gwAge = gw ? (Date.now() - Date.parse(gw)) / 60000 : null;
@@ -259,8 +266,9 @@ function view(user) {
       const last = db.prepare('SELECT * FROM bas_commands WHERE key=? ORDER BY id DESC LIMIT 1').get(c.key);
       return Object.assign({}, c, { dev: undefined, obj: undefined, device: c.dev, object: c.obj, mapped: !!c.obj, priority: c.obj ? priorityFor(c, c.obj) : null, last: last || null });
     }),
+    ahu_sp: setpts().ahuRooms(),
     holds: db.prepare('SELECT * FROM bas_holds ORDER BY until').all().map(h => { const c = ctlFor(h.key); return Object.assign(h, { label: c ? `${c.tag && !String(c.label).startsWith(c.tag) ? c.tag + ' ' : ''}${c.label}` : h.key }); }),
-    log: db.prepare('SELECT * FROM bas_commands ORDER BY id DESC LIMIT 40').all()
+    log: db.prepare('SELECT * FROM bas_commands ORDER BY id DESC LIMIT 40').all().map(l => { const c = /^(usp|zsp)\./.test(l.key) ? (roomCtl = roomCtl || Object.fromEntries([...setpts().controls(), ...zoneControls()].map(x => [x.key, x])))[l.key] : null; return c ? Object.assign(l, { label: c.label, kind: c.kind, units: c.units, step: c.step, role: c.role }) : l; })
   };
 }
 
@@ -272,7 +280,7 @@ function request(key, o, by) {
   const c = ctlFor(key); if (!c) throw bad(404, String(key).startsWith('pt.') ? 'This point is not open for changes' : 'Unknown control');
   const m = mapped(c);
   if (!m.object) throw bad(400, c.zone ? 'No writable space setpoint is mapped for this zone yet. Set it on the equipment sheet.' : 'This control is not tied to a BAS point yet. Enter the object from Compass first.');
-  if (c.pt && !pointCapable()) throw bad(400, 'The HVAC PC needs the new control program before it can change this point. Run update_2026_12_27.bat there.');
+  if ((c.pt || c.usp) && !pointCapable()) throw bad(400, 'The HVAC PC needs its update before it can change this point. Run update_2027_01_02.bat on it once.');
   const reason = String(o.reason || '').trim().slice(0, 300);
   if (reason.length < 3) throw bad(400, 'Say why, so the log makes sense later');
   const action = o.action === 'release' ? 'release' : 'write', pri = priorityFor(c, m.object); let value = null;
@@ -284,6 +292,8 @@ function request(key, o, by) {
       if (value < c.min || value > c.max) throw bad(400, `Allowed range is ${c.min} to ${c.max} ${c.units || ''}`.trim());
       value = Math.min(c.max, Math.max(c.min, Math.round(Math.round(value / c.step) * c.step * 1000) / 1000));
     }
+    // One value of a heating and cooling pair, changed alone or put back by a timer.
+    if (c.usp && !o.grp) { const m2 = setpts().check(c, value); if (m2) throw bad(400, m2); }
   } else if (pri == null) throw bad(400, 'Setpoints are changed, not released. Enter the value you want.');
   const hours = o.hours == null || o.hours === '' ? 0 : Number(o.hours);
   if (!(hours >= 0 && hours <= 168)) throw bad(400, 'A timed change can run up to 7 days');
@@ -298,8 +308,8 @@ function request(key, o, by) {
     // A timed setpoint changed again still goes back to where it was before the first change.
     const h0 = db.prepare('SELECT * FROM bas_holds WHERE key=?').get(c.key);
     if (!o.back) db.prepare('DELETE FROM bas_holds WHERE key=?').run(c.key);
-    const id = Number(db.prepare(`INSERT INTO bas_commands (key, device, object, action, value, prev, priority, reason, requested_by, requested_by_id, status, created_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?, 'pending', ?)`).run(c.key, m.device, m.object, action, value, prev, pri, reason, by.name, by.id, iso()).lastInsertRowid);
+    const id = Number(db.prepare(`INSERT INTO bas_commands (key, device, object, action, value, prev, priority, reason, requested_by, requested_by_id, status, created_at, grp)
+      VALUES (?,?,?,?,?,?,?,?,?,?, 'pending', ?, ?)`).run(c.key, m.device, m.object, action, value, prev, pri, reason, by.name, by.id, iso(), o.grp || null).lastInsertRowid);
     if (hours && action === 'write') db.prepare('INSERT INTO bas_holds (key, cmd_id, until, action, value, by) VALUES (?,?,?,?,?,?)')
       .run(c.key, id, iso(new Date(Date.now() + hours * 3600e3)), pri == null ? 'write' : 'release', pri == null ? (h0 && h0.action === 'write' ? h0.value : prev) : null, by.name);
     return { id, c, prev, value };
@@ -307,10 +317,23 @@ function request(key, o, by) {
 }
 function currentOf(c) {
   if (c.zone) return c.sp;
-  if (c.ahu || c.zdmp || c.pt) return c.current ? c.current.value : null;
+  if (c.ahu || c.zdmp || c.pt || c.usp) return c.current ? c.current.value : null;
   const cv = db.prepare('SELECT value FROM bas_ctl_values WHERE key=?').get(c.key), pv = plantVal(c.read);
   return cv ? cv.value : pv ? pv.value : null;
 }
+const newGroup = () => Number(db.prepare('SELECT COALESCE(MAX(grp),0)+1 g FROM bas_commands').get().g);
+/* A newer change to a unit replaces what is still waiting for the same values. */
+function cancelUnit(eid, roles) {
+  const q = db.prepare(`UPDATE bas_commands SET status='cancelled', done_at=?, result='Replaced by a newer change' WHERE key=? AND status='pending'`);
+  roles.forEach(r => q.run(iso(), r === 'sp' && !eid.startsWith('ahu.') ? 'zsp.' + eid : `usp.${eid}.${r}`));
+}
+/* Drop the rest of a group once one of its writes did not go through. */
+function stopGroups() {
+  db.prepare(`UPDATE bas_commands SET status='cancelled', done_at=?, result='Not sent, because the write before it did not go through' WHERE status='pending' AND grp IS NOT NULL
+    AND EXISTS (SELECT 1 FROM bas_commands p WHERE p.grp=bas_commands.grp AND p.id<bas_commands.id AND p.status IN ('failed','expired','cancelled'))`).run(iso());
+}
+/* The HVAC PC knows a point by its device and object, so a unit's setpoint travels under that name. */
+const wireKey = c => String(c.key).startsWith('usp.') ? `pt.${c.device}.${String(c.object).replace(/\s+/g, '_')}` : c.key;
 const pointCapable = () => (getS('gw_version') || '') >= 'ctl-2026-12-27';
 /* Put timed changes back when their time is up. Runs on every check-in from
    the HVAC PC and every minute. If remote control is off or the PC is away it
@@ -432,7 +455,8 @@ function mount(app, auth, keyOk) {
     expire(); runHolds();
     let cmds = [];
     if (getS('enabled') === '1') {
-      cmds = db.prepare(`SELECT id, key, device, object, action, value, priority FROM bas_commands WHERE status='pending' ORDER BY id LIMIT 10`).all();
+      cmds = db.prepare(`SELECT id, key, device, object, action, value, priority FROM bas_commands c WHERE status='pending'
+        AND NOT EXISTS (SELECT 1 FROM bas_commands p WHERE p.grp=c.grp AND p.id<c.id AND p.status IN ('pending','sent')) ORDER BY id LIMIT 10`).all();
       const mark = db.prepare(`UPDATE bas_commands SET status='sent', sent_at=? WHERE id=?`);
       for (const c of cmds) mark.run(iso(), c.id);
     }
@@ -441,11 +465,12 @@ function mount(app, auth, keyOk) {
     let inspect = [];
     if (pointCapable() && Date.now() - lastInspect > 55000) { lastInspect = Date.now(); inspect = require('./points').nextInspect(6); }
     const watch = CATALOG.map(c => Object.assign({ key: c.key }, mapped(c))).filter(m => m.object);
-    res.json({ enabled: getS('enabled') === '1', commands: cmds, watch, follow, inspect,
+    res.json({ enabled: getS('enabled') === '1', commands: cmds.map(c => Object.assign({}, c, { key: wireKey(c) })), watch, follow, inspect,
       limits: Object.assign(Object.fromEntries(CATALOG.filter(c => c.kind !== 'bin').map(c => [c.key, [c.min, c.max]])),
         Object.fromEntries(cmds.filter(c => String(c.key).startsWith('zsp.')).map(c => [c.key, [ZONE_MIN, ZONE_MAX]])),
         Object.fromEntries(cmds.filter(c => String(c.key).startsWith('ahu.')).map(c => [c.key, AHU_LIMITS[String(c.key).split('.')[2]]]).filter(x => x[1])),
         Object.fromEntries(cmds.filter(c => String(c.key).startsWith('zdmp.')).map(c => [c.key, [0, 100]])),
+        Object.fromEntries(cmds.filter(c => String(c.key).startsWith('usp.')).map(c => { const k = ctlFor(c.key); return [wireKey(c), k && k.kind !== 'bin' ? [k.min, k.max] : null]; }).filter(x => x[1])),
         Object.fromEntries(cmds.filter(c => String(c.key).startsWith('pt.')).map(c => { const k = ctlFor(c.key); return [c.key, k && k.kind !== 'bin' ? [k.min, k.max] : null]; }).filter(x => x[1]))) });
   });
 }
@@ -459,4 +484,4 @@ function gatewayStatus() {
   return { enabled: getS('enabled') === '1', last_poll: gw, online: age != null && age < 3, writes_allowed: getS('gw_allow') === '1', version: ver,
     point_capable: pointCapable(), ahu_capable: /^ctl-2026-12-0[3-9]|^ctl-2026-12-[1-3]\d|^ctl-202[7-9]/.test(ver), recent };
 }
-module.exports = { request, ctlFor, currentOf, aliases, mapped, runHolds, mount, CATALOG, zoneControls, ahuControls, AHU_CTL, zoneDampers, gatewayStatus };
+module.exports = { newGroup, cancelUnit, request, ctlFor, currentOf, aliases, mapped, runHolds, mount, CATALOG, zoneControls, ahuControls, AHU_CTL, zoneDampers, gatewayStatus };

@@ -186,8 +186,8 @@ function ctlStatus(c){
 }
 function ctlLogHtml(){
   const L=CTL.log||[];if(!L.length)return '<div class="dim">No changes yet.</div>';
-  return L.slice(0,25).map(l=>{const c0=ctlFind(l.key)||{label:l.key,kind:'sp'},c=Object.assign({},c0,{label:c0.ahu?c0.tag+' '+c0.label:c0.label});
-    return '<div><b>'+esc(c.label)+'</b>: '+(l.action==='release'?'set to Auto':(l.prev!=null&&c.kind!=='bin'?esc(ctlFmt(c,l.prev))+' → ':'')+esc(ctlFmt(c,l.value)))+
+  return L.slice(0,25).map(l=>{const c0=ctlFind(l.key)||{label:l.label||l.key,kind:l.kind||'sp',units:l.units,step:l.step},occ=l.role==='cmd'||l.role==='force',c=Object.assign({},c0,{label:c0.ahu?c0.tag+' '+c0.label:c0.label});
+    return '<div><b>'+esc(c.label)+'</b>: '+(l.action==='release'?(occ?'back to the schedule':'set to Auto'):(l.prev!=null&&c.kind!=='bin'?esc(ctlFmt(c,l.prev))+' → ':'')+esc(occ?(+l.value>=1?'Occupied':'Unoccupied'):ctlFmt(c,l.value)))+
       ' <span class="chip" style="font-size:11px;font-weight:800">'+esc(l.status)+'</span><div class="w">'+esc(l.requested_by||'')+' · '+esc(new Date(l.created_at).toLocaleString())+' · '+esc(l.reason||'')+(l.result?' · '+esc(l.result):'')+(l.object?' · '+esc(l.device+' '+l.object):'')+'</div></div>'}).join('');
 }
 function ctlRefreshVals(){
