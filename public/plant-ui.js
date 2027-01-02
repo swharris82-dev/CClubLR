@@ -323,7 +323,7 @@ function plRules(V){
   if(V.run&&V.fla>45&&V.flow>300&&dt!=null&&dt<5)out.push({rule:'lowdt',level:'warn',equipment:'Chilled water loop',title:'Low chilled water delta T',detail:'Delta T '+dt.toFixed(1)+'°F at '+Math.round(V.flow)+' gpm.'});
   if(typeof plAhuRules==='function')out.push(...plAhuRules(V));
   if(typeof plEqRules==='function')out.push(...plEqRules(V));
-  if(V.hws!=null&&V.hws<120&&(PLMODE==='live'?V.hwp:(V.bLock||(V.hwFlow!=null&&V.hwFlow<5))))out.push({rule:'boiler',level:'critical',equipment:'Boilers B-1 / B-2',title:'Hot water supply low: boilers not making heat',detail:'HW supply '+plF(V.hws)+'°F, flow '+(V.hwFlow==null?'?':Math.round(V.hwFlow)+' gpm')+'. Hot decks and fan coils on this loop lose heat.'});
+  if(V.hws!=null&&V.hws<120&&(PLMODE==='live'?V.hwp:(V.bLock||(V.hwFlow!=null&&V.hwFlow<5))))out.push({rule:'boiler',level:'critical',equipment:'Boilers 3 and 4',title:'Hot water supply low: boilers not making heat',detail:'HW supply '+plF(V.hws)+'°F, flow '+(V.hwFlow==null?'?':Math.round(V.hwFlow)+' gpm')+'. Hot decks and fan coils on this loop lose heat.'});
   if(V.phx&&V.chws>50)out.push({rule:'phx',level:'critical',equipment:'PHX-1 heat exchanger',title:'PHX-1 on but chilled water is not cooling',detail:'CHW supply '+plF(V.chws)+'°F and climbing. PHX-1 CHW in/out '+plF(V.phxIn)+'/'+plF(V.phxOut)+'°F, not changing.'});
   return out;
 }
@@ -528,7 +528,7 @@ function plSvg(){
    '<rect x="1056" y="196" width="18" height="38" fill="#5a4636"/>'+
    '<text x="1065" y="20" text-anchor="middle" font-size="12.5" font-weight="700" fill="#cfdcec">Clubhouse AHUs and FCUs</text>'+
   '</g>'+
-  plBoiler('plB1',640,644,'B-1')+plBoiler('plB2',760,644,'B-2')+
+  plBoiler('plB1',640,644,'BLR 3')+plBoiler('plB2',760,644,'BLR 4')+
   plPump('plHwp',960,690,'HW pump')+
   plBadge('plBHws',996,636,152,'HW supply')+plBadge('plBHwr',420,662,150,'HW return')+plBadge('plBBoil',252,662,156,'Boilers')+
   // alarm halos
@@ -608,7 +608,7 @@ function plUpdateSvg(V,alarms){
   $('plChim').style.opacity=anyFire?'1':'0';
   plSetBadge('plBHws',(V.hws==null?'--':plF(V.hws,0)+'°F')+(V.hwFlow==null?'':' · '+Math.round(V.hwFlow)+' gpm'),V.hws!=null&&V.hws<120&&hwOn);
   plSetBadge('plBHwr',V.hwr==null?'--':plF(V.hwr,0)+'°F',false);
-  plSetBadge('plBBoil',V.bLock?'No-flow lockout':(V.bLock1||V.bLock2)?'B-'+(V.bLock1?1:2)+' in alarm':'B-1 '+(V.b1==null?'--':Math.round(V.b1)+'%')+' · B-2 '+(V.b2==null?'--':Math.round(V.b2)+'%'),!!V.bLock);
+  plSetBadge('plBBoil',V.bLock?'No-flow lockout':(V.bLock1||V.bLock2)?'Boiler '+(V.bLock1?3:4)+' in alarm':'Boiler 3: '+(V.b1==null?'--':Math.round(V.b1)+'%')+', Boiler 4: '+(V.b2==null?'--':Math.round(V.b2)+'%'),!!V.bLock);
   // time of day
   const h=V.hour==null?12:V.hour, night=h<6||h>=19.5?1:h<7.5?(7.5-h)/1.5:h>18?(h-18)/1.5:0;
   $('plNight').setAttribute('opacity',(night*.45).toFixed(2));$('plStars').style.opacity=night.toFixed(2);

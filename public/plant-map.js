@@ -220,7 +220,7 @@ function plMapHtml(){
     pmLink('chw','supply','return','CHW pump')+pmNode('bld','Building cooling')+
     pmNode('phx','PHX-1 free cooling',1)+
     '<div class="pm-sec pm-g-heat">Heating</div>'+
-    pmNode('boil','Boilers B-1 / B-2')+pmLink('hw','supply','return','HW pump')+pmNode('bldh','Building heating')+
+    pmNode('boil','Boilers 3 and 4')+pmLink('hw','supply','return','HW pump')+pmNode('bldh','Building heating')+
     '<div class="pm-sec pm-g-com">Commons heating</div>'+
     pmNode('rpk','Commons Raypak')+pmLink('rhw','to building','from building','Boiler pump')+pmNode('bldc','Commons building')+
     (typeof plBoxMapHtml==='function'?plBoxMapHtml():pmNode('walk','Walk-in cooler',1))+

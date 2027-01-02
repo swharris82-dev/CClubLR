@@ -239,7 +239,7 @@ const PLANT_GROUPS = {
   tower: { tag: 'CT-1', name: 'Cooling tower and condenser water', re: /cooling tower|\btower\b|\bct[\s-]?0?1\b|condenser water|\bcw pump/i, keys: ['tower_signal', 'tower_hz', 'ecwt', 'lcwt', 'cw_pump', 'oa_wb', 'oa_db'], devs: [505002] },
   phx: { tag: 'PHX-1', name: 'Plate heat exchanger (free cooling)', re: /\bphx|plate (and frame )?(heat )?exchanger|free cooling/i, keys: ['phx_on', 'phx_chw_in', 'phx_chw_out', 'chws', 'chwr', 'chw_gpm', 'oa_wb'], devs: [] },
   chw: { tag: 'CHW loop', name: 'Building chilled water loop', re: /chilled water|\bchw\b/i, keys: ['chws', 'chwr', 'chw_gpm', 'chw_pump', 'lchwt', 'echwt'], devs: [] },
-  heat: { tag: 'HW plant', name: 'Heating boilers B-1 and B-2', re: /boiler|heating water|hot water (pump|supply|return|loop|plant)|\bhw (pump|supply|return|loop|plant)|\bhws\b|\bhwr\b|\bblr\b|\bb[\s-]?[12]\b|no heat/i, not: /domestic|\bdhw\b|water heater|raypak|commons/i, keys: ['hws', 'hwr', 'hw_gpm', 'hw_pump', 'boiler1_on', 'boiler2_on', 'boiler1_fire', 'boiler2_fire', 'boiler1_err', 'boiler2_err', 'oa_db'], equip: 'blr.heat', devs: [] },
+  heat: { tag: 'HW plant', name: 'Heating boilers 3 and 4', re: /boiler|heating water|hot water (pump|supply|return|loop|plant)|\bhw (pump|supply|return|loop|plant)|\bhws\b|\bhwr\b|\bblr\b|\bb[\s-]?[1-4]\b|no heat/i, not: /domestic|\bdhw\b|water heater|raypak|commons/i, keys: ['hws', 'hwr', 'hw_gpm', 'hw_pump', 'boiler1_on', 'boiler2_on', 'boiler1_fire', 'boiler2_fire', 'boiler1_err', 'boiler2_err', 'oa_db'], equip: 'blr.heat', devs: [] },
   walkin: { tag: 'Walk-in', name: 'Walk-in cooler (water-cooled)', re: /walk-?in cooler/i, keys: ['walkin_temp', 'cw_pump', 'ecwt'], devs: [] }
 };
 const EQUIP_WORDS = [

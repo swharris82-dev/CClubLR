@@ -8,7 +8,7 @@
              with their control valves, blower and motor; multizones show the
              hot and cold decks and every zone damper at its BAS position
      fcu, ef, zone, ref   fan coil, exhaust fan, zone mixing box, walk-in
-     blr     boiler rooms: id "heat" (B-1/B-2 heating) or "dhw" (domestic)
+     blr     boiler rooms: id "heat" (Boilers 3 and 4, building heat) or "dhw" (domestic)
    Every view turns by hand (1/2): drag sideways to spin it (on a phone, up
    and down still scrolls the page); with a mouse, drag up and down to tilt.
    Pinch, or the + and - buttons, zoom. It stays framed at every angle,

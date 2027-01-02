@@ -1,6 +1,6 @@
 /* Plant > Heating boilers and Plant > Domestic hot water.
    Live values come from the BAS scanner through three pieces of equipment in
-   bas.js: blr.heat (heating plant B-1/B-2 on the VLX 120), dhw (domestic
+   bas.js: blr.heat (heating Boilers 3 and 4 on the VLX 120), dhw (domestic
    hot water Boilers 1 and 2 and the tank) and blr.commons (Commons Raypak,
    201110/202001). Points are matched by name; "Fix BAS points" opens the
    equipment sheet where a manager picks the right point for each role.
@@ -122,7 +122,7 @@ function blrHeatSvg(x){
   const tc=t=>t==null?'#5d6b7d':t>150?'#e2603a':t>130?'#e0a83b':'#3d8fd6';
   return '<svg viewBox="0 0 640 260" role="img" aria-label="Heating boiler drawing">'+
     '<text x="20" y="28" font-size="13" font-weight="800" fill="#b8c7da" letter-spacing=".5">HEATING HOT WATER · CENTRAL PLANT</text>'+
-    blrBoilerSvg(70,120,'B-1',s1[0],blrN(x.b1_fire))+blrBoilerSvg(190,120,'B-2',s2[0],blrN(x.b2_fire))+
+    blrBoilerSvg(70,120,'BLR 3',s1[0],blrN(x.b1_fire))+blrBoilerSvg(190,120,'BLR 4',s2[0],blrN(x.b2_fire))+
     '<path d="M104 120 V90 H224 V120 M164 90 V70 H600" fill="none" stroke="#44536a" stroke-width="8"/>'+
     '<path class="blr-flow'+(pump&&r1?'':' stop')+'" d="M104 120 V90 H164" fill="none" stroke="'+tc(hws)+'" stroke-width="4"/>'+
     '<path class="blr-flow'+(pump&&r2?'':' stop')+'" d="M224 120 V90 H164" fill="none" stroke="'+tc(hws)+'" stroke-width="4"/>'+
@@ -185,7 +185,7 @@ function blrInner(view){
   }
   const H=blrVals('blr.heat'),x=H.v;
   return blrOldNote(H)+(d3?'':blrFig(blrHeatSvg(x),H))+
-    '<div class="blrcards">'+blrCard('Boiler B-1',x,1)+blrCard('Boiler B-2',x,2)+
+    '<div class="blrcards">'+blrCard('Boiler 3',x,1)+blrCard('Boiler 4',x,2)+
     '<div class="blrc '+(x.hws==null?'':'idle')+'"><h4>Heating loop</h4><div class="st">'+(x.hws==null?'NO DATA':blrT(blrN(x.hws))+' SUPPLY')+'</div><div class="rows">'+
       [['Supply',blrT(blrN(x.hws))],['Return',blrT(blrN(x.hwr))],['Setpoint',blrT(blrN(x.hws_sp))],['HW pump',blrOn(x.hw_pump)],['Outside air',blrT(blrN(x.oat))]].map(([l,v])=>'<div><span>'+l+'</span><b>'+v+'</b></div>').join('')+'</div></div></div>'+
     '<div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div class="eyebrow" style="margin:0">Central plant heating · '+(H.found?esc(blrAgo(H.ts))||'from the BAS':'waiting for the BAS scan')+'</div>'+blrFixBtn('blr.heat')+'</div>'+blrMissing('blr.heat',x,roles('hwplant'))+'</div>';
@@ -211,7 +211,7 @@ function blrRpkInner(){
    readings (status on/off as 0 or 100 when there is no firing-rate point). */
 const BLR_CH={
   heat:{n:'Heating loop, central plant',p:'blr.heat.',S:[['hws','Supply','#d2452b'],['hwr','Return','#e9a23b'],['hws_sp','Setpoint','#9aa3ad']],alt:[['hws','hws'],['hwr','hwr']]},
-  heatfire:{n:'Boilers B-1 and B-2 firing (%)',p:'blr.heat.',S:[['b1_fire','B-1','#e2603a'],['b2_fire','B-2','#3d8fd6']],alt:[['b1_fire','blr.heat.b1_status',100],['b2_fire','blr.heat.b2_status',100]]},
+  heatfire:{n:'Boilers 3 and 4 firing (%)',p:'blr.heat.',S:[['b1_fire','Boiler 3','#e2603a'],['b2_fire','Boiler 4','#3d8fd6']],alt:[['b1_fire','blr.heat.b1_status',100],['b2_fire','blr.heat.b2_status',100]]},
   rpk:{n:'Commons Raypak',p:'blr.commons.',S:[['sys_supply','System supply','#e2603a'],['bldg_return','From building','#3d8fd6'],['sys_sp','Target','#9aa3ad'],['blr_hws','Boiler outlet','#a3372a']]},
   rpkfire:{n:'Commons Raypak firing (%)',p:'blr.commons.',S:[['fire','Firing rate','#e2603a']]},
   dhw:{n:'Domestic hot water tank',p:'dhw.',S:[['tank','Tank','#e2603a'],['tank_sp','Setpoint','#9aa3ad']]},
