@@ -1,0 +1,19 @@
+<!doctype html><title>3D build check</title><pre id=o style="font:14px monospace;white-space:pre-wrap">working</pre><iframe id=f style="width:1200px;height:900px;opacity:.01" aria-hidden=true></iframe><script>
+const wait=ms=>new Promise(r=>setTimeout(r,ms));try{sessionStorage.setItem('ciq_splash','1')}catch(e){}
+(async()=>{const L=[];f.src='index.html';await new Promise(r=>f.onload=r);const w=f.contentWindow,D=f.contentDocument,E=s=>w.eval(s);
+const warns=[];w.console.warn=(...a)=>warns.push(a.map(x=>x&&x.message||String(x)).join(' ').slice(0,140));w.console.error=w.console.warn;w.addEventListener('error',e=>warns.push('ERR '+e.message));
+await new Promise((ok,no)=>{const s=D.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/0.149.0/three.min.js';s.onload=ok;s.onerror=no;D.head.appendChild(s)});
+const T=w.THREE;T.WebGLRenderer=function(){return {domElement:D.createElement('canvas'),shadowMap:{},setClearColor(){},setScissor(){},setScissorTest(){},setViewport(){},setSize(a,b){this.domElement.width=a;this.domElement.height=b},render(s,c){s.updateMatrixWorld(true)},dispose(){}}};
+T.PMREMGenerator=function(){return {fromScene:()=>({texture:new T.Texture()}),dispose(){}}};
+const gc=w.HTMLCanvasElement.prototype.getContext;w.HTMLCanvasElement.prototype.getContext=function(k){return /^webgl/.test(k)?{}:gc.apply(this,arguments)};
+await wait(1500);L.push('3D on: '+E('H3.on()')+', plant: '+E('H3.plantOn()'));
+const snap=v=>{const a=[];v.scene.traverse(o=>{a.push(o.position.toArray().concat(o.rotation.x,o.rotation.y,o.rotation.z,o.scale.x,o.scale.y).map(n=>n.toFixed(4)).join());const m=o.material;if(m&&m.opacity!=null)a.push(m.opacity.toFixed(3)+(m.map?m.map.offset.x.toFixed(4)+m.map.offset.y.toFixed(4):''));const g=o.geometry&&o.geometry.attributes.position;if(g&&(o.isPoints||o.isInstancedMesh))a.push(String(g.array[0]));if(o.isInstancedMesh)a.push(String(o.instanceMatrix.array[12])+o.instanceMatrix.array[13])});return a};
+const res={};const test=(k,n)=>{const v=E('H3.views').get(k);if(!v){res[n]='NOT BUILT';return}try{v.frame(.05);const a=snap(v);for(let i=0;i<4;i++)v.frame(.05);const b=snap(v);let c=0;a.forEach((x,i)=>{if(x!==b[i])c++});res[n]=c}catch(e){res[n]='ERR '+e.message}};
+for(const [v,ks] of [['plant',['plant']],['boilers',['blr.heat','eq.blr.commons.b']],['dhw',['blr.dhw']],['raypak',['eq.blr.commons.b']]]){E("goPlant('"+v+"',"+(v==='plant'?1:0)+")");await wait(1200);ks.forEach(k=>test(k,v+':'+k))}
+for(const v of ['ahus','fcus','zones','efs','refs']){E("goPlant('"+v+"')");await wait(1200);L.push(v+' cards built: '+[...E('H3.views').keys()].filter(k=>!/\.b$/.test(k)&&E('H3.views').get(k).host.isConnected).length)}
+const un=JSON.parse(E('JSON.stringify(ahuMeta().map(a=>["ahu",a.dev,a.tag]).concat(eqVals().map(e=>["eq",e.id,e.tag])))'));
+for(const [k,id,t] of un){E('closeSheet()');E(k==='ahu'?'ahuOpen('+id+')':'eqOpen('+JSON.stringify(id)+')');await wait(25);test(k+'.'+id+'.b',t)}
+const n=Object.keys(res),bad=n.filter(x=>typeof res[x]==='string'),still=n.filter(x=>res[x]===0);
+L.push('3D views tested: '+n.length+', moving: '+n.filter(x=>res[x]>0).length+', failed: '+JSON.stringify(bad.map(x=>x+' '+res[x])),'not moving: '+JSON.stringify(still),'moving parts: '+JSON.stringify(res),'warnings: '+JSON.stringify([...new Set(warns)].slice(0,8)));
+f.remove();o.textContent=L.join('\n')})().catch(e=>o.textContent='ERR '+e.stack)
+</script>
