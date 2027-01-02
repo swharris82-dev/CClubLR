@@ -11799,7 +11799,7 @@ function rmPlan(R){
   });
   if(names)l.notes.forEach(n=>h+='<text class="nt" x="'+n.at[0]+'" y="'+n.at[1]+'" font-size="'+f(12)+'">'+esc(n.text)+'</text>');
   rmPut('rmPlan','plan',h+'</svg>');
-  const bb=$('rmBigB');if(bb)bb.hidden=!RMBIG&&names; // already big enough to read
+  const bb=$('rmBigB');if(bb)bb.style.display=!RMBIG&&names?'none':''; // already big enough to read
 }
 function rmWrap(t,n){
   const out=[];let cur='';
