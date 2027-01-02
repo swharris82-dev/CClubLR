@@ -131,8 +131,6 @@ header{padding-left:14px;padding-right:14px}
 /* On phones the switch replaces the wordmark while the course is open, so there is always a way back. */
 @media(max-width:719px){.in-course .brand>div{display:none}.in-course #appSwitch{display:flex}}
 
-/* closed map card sat 8px into view */
-.m3-info{transform:translateY(calc(-100% - 24px))}
 /* plant */
 .plgroups{margin-bottom:10px}
 .plbar{margin-bottom:10px}.note.pldemo{padding:8px 12px;margin-bottom:10px}.note.pldemo summary b{display:inline;font-size:13.5px}

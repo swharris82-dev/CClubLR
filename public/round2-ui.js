@@ -10,96 +10,36 @@ Object.assign(ROLE_TABS,{
   staff:['work','kitchen']
 });
 
-/* ================= PROPERTY MAP ================= */
-let MAP=null, MAPEDIT=false, MAPDRAG=null;
-const ST_FILL={critical:['#FBE3E0','#B3362D'],warn:['#F6EBCB','#9A7B32'],busy:['#E3ECF6','#4F6F99'],ok:['#E2F1EA','#2E7D5B']};
+/* ================= PROPERTY MAP =================
+   The drawing itself is map3d.js. This is the card around it, the building
+   list, and saving where a manager puts each building. */
+let MAP=null, MAPEDIT=false;
+const MAP_ST={critical:['late','Emergency'],warn:['soon','Needs attention'],busy:['info','Open work'],ok:['ok','All clear']};
 async function loadMap(){
   const b=$('mapBody');
   if(!MAP) b.innerHTML='<div class="panel"><span class="spin"></span><span class="dim">Loading the grounds</span></div>';
   try{ MAP=await api('/map'); drawMap(); }
   catch(e){ b.innerHTML='<div class="panel"><div class="note n-safe"><b>Failed</b>'+esc(e.message)+'</div></div>'; }
 }
-function mapSvg(){
-  const L=MAP.layout, W=MAP.canvas.w, H=MAP.canvas.h;
-  let s='<svg id="mapSvg" viewBox="0 0 '+W+' '+H+'" width="100%" style="display:block;touch-action:'+(MAPEDIT?'none':'pan-y')+'" role="img" aria-label="Map of club buildings">'+
-    '<defs><pattern id="mow" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="40" height="40" fill="#DDE9D2"/><rect width="20" height="40" fill="#D5E4C8"/></pattern></defs>'+
-    '<rect width="'+W+'" height="'+H+'" fill="#E8EFDF"/>'+
-    '<path d="M0 60 C 200 20, 420 140, 620 60 S 950 30, 1000 90 L1000 0 L0 0Z" fill="url(#mow)" opacity=".9"/>'+
-    '<path d="M-20 1060 C 150 1000, 300 1120, 480 1070 S 820 980, 1020 1060 L1020 1320 L-20 1320Z" fill="url(#mow)" opacity=".9"/>'+
-    '<ellipse cx="880" cy="1180" rx="95" ry="55" fill="#BFD7EA" stroke="#A3C2DB" stroke-width="3"/>'+
-    '<circle cx="200" cy="1180" r="10" fill="#fff" stroke="#9FB38C" stroke-width="3"/><line x1="200" y1="1180" x2="200" y2="1130" stroke="#6B5320" stroke-width="3"/><path d="M200 1130 l24 8 -24 8z" fill="#B3362D"/>'+
-    '<path d="M500 1300 L500 720 M500 720 L880 720 M500 430 L500 250 L900 250" stroke="#D9D2C0" stroke-width="26" fill="none" stroke-linecap="round"/>'+
-    '<rect x="60" y="300" width="300" height="200" rx="10" fill="#E4E0D6" stroke="#D2CCBD"/>'+
-    Array.from({length:6},(_,i)=>'<line x1="'+(90+i*48)+'" y1="310" x2="'+(90+i*48)+'" y2="370" stroke="#fff" stroke-width="3"/><line x1="'+(90+i*48)+'" y1="430" x2="'+(90+i*48)+'" y2="490" stroke="#fff" stroke-width="3"/>').join('')+
-    '<text x="210" y="408" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="20" fill="#9A9383" letter-spacing="3">PARKING</text>'+
-    '<text x="500" y="1290" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="18" fill="#9A9383" letter-spacing="3">COUNTRY CLUB BLVD</text>'+
-    '<text x="170" y="1235" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="17" fill="#7E956B" letter-spacing="3">GOLF COURSE</text>';
-  MAP.buildings.forEach(b=>{
-    const r=L[b.name]; if(!r) return;
-    const c=ST_FILL[b.status]||ST_FILL.ok;
-    const words=b.name.split(' '), lines=[]; let cur='';
-    words.forEach(w=>{ if((cur+' '+w).trim().length>(r.w/16)&&cur){ lines.push(cur); cur=w; } else cur=(cur+' '+w).trim(); }); if(cur) lines.push(cur);
-    const fs=Math.max(20,Math.min(30,r.w/9));
-    const ty=r.y+r.h/2-(lines.length-1)*fs*0.6+fs*0.35;
-    s+='<g class="bld" data-b="'+esc(b.name)+'" style="cursor:'+(MAPEDIT?'move':'pointer')+'">'+
-      '<rect x="'+r.x+'" y="'+r.y+'" width="'+r.w+'" height="'+r.h+'" rx="8" fill="'+c[0]+'" stroke="'+c[1]+'" stroke-width="'+(b.status==='critical'?5:3)+'"'+(MAPEDIT?' stroke-dasharray="10 6"':'')+'/>'+
-      '<rect x="'+(r.x+6)+'" y="'+(r.y+6)+'" width="'+(r.w-12)+'" height="8" rx="3" fill="'+c[1]+'" opacity=".25"/>'+
-      lines.map((l,i)=>'<text x="'+(r.x+r.w/2)+'" y="'+(ty+i*fs*1.15)+'" text-anchor="middle" font-family="Libre Caslon Text,Georgia,serif" font-weight="700" font-size="'+fs+'" fill="#1A2436" pointer-events="none">'+esc(l)+'</text>').join('')+
-      (b.equipment?'<text x="'+(r.x+12)+'" y="'+(r.y+r.h-12)+'" font-family="IBM Plex Mono,monospace" font-size="17" fill="#4A5466" pointer-events="none">'+b.equipment+' eq</text>':'');
-    if(b.open) s+='<circle cx="'+(r.x+r.w-4)+'" cy="'+(r.y+4)+'" r="24" fill="'+c[1]+'" stroke="#fff" stroke-width="4"/><text x="'+(r.x+r.w-4)+'" y="'+(r.y+12)+'" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-weight="700" font-size="22" fill="#fff" pointer-events="none">'+b.open+'</text>';
-    if(b.events&&b.events.length) s+='<g pointer-events="none"><rect x="'+(r.x+r.w-72)+'" y="'+(r.y+r.h-34)+'" width="62" height="24" rx="4" fill="#1F3A63"/><text x="'+(r.x+r.w-41)+'" y="'+(r.y+r.h-16)+'" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="14" fill="#D8BE7C">EVENT</text></g>';
-    if(MAPEDIT) s+='<rect class="rsz" data-b="'+esc(b.name)+'" x="'+(r.x+r.w-26)+'" y="'+(r.y+r.h-26)+'" width="26" height="26" fill="#1F3A63" style="cursor:nwse-resize"/>';
-    s+='</g>';
-  });
-  return s+'</svg>';
-}
 function drawMap(){
-  const n=MAP.buildings, em=n.filter(b=>b.status==='critical').length, wa=n.filter(b=>b.status==='warn').length;
-  const legend='<div class="legend" style="margin-bottom:8px;flex-wrap:wrap;display:flex;gap:12px;font-size:13px;font-family:var(--mono)">'+
-    [['critical','Emergency'],['warn','Needs attention'],['busy','Open work'],['ok','All clear']].map(([k,l])=>'<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+ST_FILL[k][1]+';margin-right:4px;vertical-align:-1px"></i>'+l+'</span>').join('')+'</div>';
-  const use3d=!MAPEDIT&&typeof map3dMount==='function'&&!!document.createElement('canvas').getContext;
-  let h='<div class="panel" style="padding:10px"><div class="eyebrow" style="margin-bottom:6px">The grounds'+(MAPEDIT?' · arranging the plan':'')+'</div>'+legend;
-  if(use3d) h+='<div id="map3dHost"></div><div class="dim" style="margin-top:6px;font-size:13px">Drag sideways to turn the grounds. Pinch to zoom, two fingers to move. Tap a building to fly in. Schematic, not to scale.</div>';
-  else h+='<div id="mapWrap" style="border-radius:4px;overflow:hidden;border:1px solid var(--edge)">'+mapSvg()+'</div>'+
-    '<div class="dim" style="margin-top:6px;font-size:13px">'+(MAPEDIT?'Drag buildings into place. Drag the dark corner to resize. The 3D view follows this plan.':'Tap a building to see its equipment and open work. Schematic, not to scale.')+'</div>';
-  if(isMgr()) h+='<div class="acts" style="margin-top:10px">'+(MAPEDIT?'<button class="btn" onclick="saveMapLayout()">Save layout</button><button class="btn-2" onclick="MAPEDIT=false;loadMap()">Cancel</button><button class="btn-2" onclick="resetMapLayout()">Reset</button>':'<button class="btn-2" onclick="MAPEDIT=true;drawMap()">Arrange buildings</button>')+'</div>';
+  const ord={critical:0,warn:1,busy:2,ok:3}, n=MAP.buildings.slice().sort((a,b)=>ord[a.status]-ord[b.status]);
+  let h='<div class="panel"><div class="eyebrow">'+(MAPEDIT?'Put each building where it belongs':'The grounds')+'</div>'+
+    (MAPEDIT?'<div class="gm-bar" id="gmEdit"></div>':'')+'<div id="map3dHost"></div>';
+  if(MAPEDIT) h+='<div class="acts" style="margin-top:12px"><button class="btn" onclick="saveMapPlaces()">Save places</button><button class="btn-2" onclick="MAPEDIT=false;loadMap()">Cancel</button><button class="btn-2" onclick="resetMapPlaces()">Put all back</button></div>';
+  else h+='<div class="gm-legend">'+['critical','warn','busy','ok'].map(k=>LK.status(MAP_ST[k][0],MAP_ST[k][1])).join('')+'</div><div class="dim" style="margin-top:12px;font-size:13px">Drag sideways to turn. Two fingers move and zoom. Tap a building to open it. Course, paths, courts and parking are to scale. Building shapes are simplified, and trees and cars are only drawn.</div>'+
+    (isMgr()?'<div class="acts" style="margin-top:12px"><button class="btn-2" onclick="MAPEDIT=true;drawMap()">Arrange buildings</button></div>':'');
   h+='</div>';
-  h+='<div class="panel"><div class="eyebrow">Buildings</div>'+n.slice().sort((a,b)=>({critical:0,warn:1,busy:2,ok:3}[a.status]-{critical:0,warn:1,busy:2,ok:3}[b.status])).map(b=>
-    '<div class="att" onclick="mapPick(\''+esc(b.name).replace(/'/g,"\\'")+'\')"><span class="lv" style="background:'+ST_FILL[b.status][1]+'"></span><div style="flex:1;min-width:0"><div class="t">'+esc(b.name)+'</div>'+
-    '<div class="m">'+[b.equipment+' equipment',b.open?b.open+' open':'',b.emergency?b.emergency+' emergency':'',b.pm_late?b.pm_late+' PM late':'',b.safety?b.safety+' safety':'',(b.events||[]).length?'event '+fmtDate(b.events[0].start_date):''].filter(Boolean).join(' · ')+'</div></div><span class="dim">›</span></div>').join('')+'</div>';
+  if(!MAPEDIT) h+='<div class="panel"><div class="eyebrow">Buildings</div>'+n.map(b=>
+    '<div class="att" data-b="'+esc(b.name).replace(/"/g,'&quot;')+'" onclick="mapPick(this.dataset.b)"><div style="flex:1;min-width:0"><div class="t">'+esc(b.name)+'</div>'+
+    '<div class="m">'+[b.equipment+' equipment',b.open?b.open+' open':'',b.emergency?b.emergency+' emergency':'',b.pm_late?b.pm_late+' PM late':'',b.safety?b.safety+' safety':'',(b.events||[]).length?'event '+fmtDate(b.events[0].start_date):''].filter(Boolean).join(' · ')+'</div></div>'+LK.status(MAP_ST[b.status][0],MAP_ST[b.status][1])+'</div>').join('')+'</div>';
   $('mapBody').innerHTML=h;
-  if(use3d) map3dMount($('map3dHost'),MAP); else wireMap();
+  map3dMount($('map3dHost'),MAP,{edit:MAPEDIT});
 }
 function mapPick(name){
-  if(!MAPEDIT&&typeof map3dFocus==='function'&&$('map3dHost')){ map3dFocus(name); setTimeout(()=>buildingSheet(name),750); }
-  else buildingSheet(name);
+  if(typeof map3dFocus==='function'&&$('map3dHost')){ map3dFocus(name); setTimeout(()=>buildingSheet(name),950); } else buildingSheet(name);
 }
-function svgPt(svg,e){ const p=svg.createSVGPoint(); p.x=e.clientX; p.y=e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
-function wireMap(){
-  const svg=$('mapSvg'); if(!svg) return;
-  svg.querySelectorAll('.bld').forEach(g=>{
-    g.addEventListener('click',()=>{ if(!MAPEDIT&&!MAPDRAG) buildingSheet(g.dataset.b); });
-  });
-  if(!MAPEDIT) return;
-  svg.addEventListener('pointerdown',e=>{
-    const rs=e.target.closest('.rsz'), g=e.target.closest('.bld'); if(!g&&!rs) return;
-    const name=(rs||g).dataset.b, r=MAP.layout[name], p=svgPt(svg,e);
-    MAPDRAG={name,mode:rs?'size':'move',sx:p.x,sy:p.y,r0:Object.assign({},r)};
-    svg.setPointerCapture(e.pointerId); e.preventDefault();
-  });
-  svg.addEventListener('pointermove',e=>{
-    if(!MAPDRAG) return; const p=svgPt(svg,e), d=MAPDRAG, r=MAP.layout[d.name];
-    const dx=p.x-d.sx, dy=p.y-d.sy, snap=v=>Math.round(v/10)*10;
-    if(d.mode==='move'){ r.x=snap(Math.max(0,Math.min(MAP.canvas.w-r.w,d.r0.x+dx))); r.y=snap(Math.max(0,Math.min(MAP.canvas.h-r.h,d.r0.y+dy))); }
-    else { r.w=snap(Math.max(90,d.r0.w+dx)); r.h=snap(Math.max(70,d.r0.h+dy)); }
-    $('mapWrap').innerHTML=mapSvg(); wireMap();
-    const s2=$('mapSvg'); s2.setPointerCapture&&s2.setPointerCapture(e.pointerId);
-  });
-  const end=()=>{ setTimeout(()=>{ MAPDRAG=null; },50); };
-  svg.addEventListener('pointerup',end); svg.addEventListener('pointercancel',end);
-}
-async function saveMapLayout(){ try{ const d=await api('/map/layout',{method:'PUT',body:{layout:MAP.layout}}); MAP.layout=d.layout; MAPEDIT=false; drawMap(); toast('Map saved'); }catch(e){ alert(e.message); } }
-async function resetMapLayout(){ if(!confirm('Put every building back in its default spot?')) return; try{ await api('/map/layout',{method:'DELETE'}); MAPEDIT=false; loadMap(); }catch(e){ alert(e.message); } }
+async function saveMapPlaces(){ try{ const d=await api('/map/places',{method:'PUT',body:{places:map3dPlaces()}}); MAP.places=d.places; MAPEDIT=false; drawMap(); toast('Map saved'); }catch(e){ alert(e.message); } }
+async function resetMapPlaces(){ if(!confirm('Put every building back in its default spot?')) return; try{ await api('/map/places',{method:'DELETE'}); MAPEDIT=false; loadMap(); }catch(e){ alert(e.message); } }
 async function buildingSheet(name){
   let d; try{ d=await api('/map/building?name='+encodeURIComponent(name)); }catch(e){ return alert(e.message); }
   const st=MAP?MAP.buildings.find(b=>b.name===name):null;
