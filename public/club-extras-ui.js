@@ -123,22 +123,7 @@ function partsTable(list){
     (p.certainty?'<span class="tag" style="margin-top:3px;display:inline-block">'+e2(CERT[p.certainty]||p.certainty)+'</span>':'')+'</td>'+
     '<td>'+e2(p.qty)+'</td><td><a href="'+e2(p.grainger)+'" target="_blank" rel="noopener noreferrer">Grainger</a></td></tr>').join('')+'</table>';
 }
-drawTriage=(orig=>function(t){
-  orig.apply(this,arguments);
-  const out=$('triageOut'); if(!out) return;
-  const list=t.parts||[];
-  if(t.manual_tip){ const n=document.createElement('div'); n.className='note n-code'; n.innerHTML='<b>Manual</b>'+e2(t.manual_tip);
-    const first=out.querySelector('.panel .firstmove'); if(first) first.insertAdjacentElement('afterend',n); }
-  if(!list.length) return;
-  // Replace the plain truck pills with the full parts list.
-  out.querySelectorAll('.eyebrow').forEach(eb=>{ if(/Bring on the truck/.test(eb.textContent)){ const pills=eb.nextElementSibling; if(pills) pills.remove(); eb.remove(); } });
-  const p=document.createElement('div'); p.className='panel'; p.id='dxParts';
-  p.innerHTML='<div class="eyebrow">Parts list</div><div class="dim" style="font-size:13px">Match the spec to the nameplate before buying. Grainger links open a search; nothing is ordered.</div>'+partsTable(list)+
-    '<div class="acts" style="margin-top:10px"><button class="btn-2" onclick="copyDxParts()">Copy for Google Sheets</button>'+
-    (t.parts_list_id?'<button class="btn-2" onclick="dlDxParts('+t.parts_list_id+')">Download CSV</button><span id="dxSheetBtn"></span>':'')+'</div>';
-  const main=out.querySelector('.panel'); if(main) main.insertAdjacentElement('afterend',p); else out.appendChild(p);
-  if(t.parts_list_id&&canEditX()) sheetStatus().then(s=>{ const b=$('dxSheetBtn'); if(b&&s.sheet) b.innerHTML='<button class="btn-2" onclick="sheetDxParts('+t.parts_list_id+',this)">Send to Google Sheet</button>'; });
-})(drawTriage);
+window.dxPartsTable=partsTable; window.dxSheetStatus=sheetStatus;   // the diagnosis (diagnose.js) shows the same list
 
 /* ================= Parts tab: lists from recent diagnoses ================= */
 async function loadDxLists(){

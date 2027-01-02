@@ -444,41 +444,7 @@ tr:last-child td{border-bottom:none;}
 .bchk .ck-row{font-size:14px;}
 details summary{cursor:pointer;}
 
-/* ---------- live video call ---------- */
-.live{position:fixed;inset:0;z-index:200;background:#060B14;color:#fff;display:flex;flex-direction:column;}
-.live video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#060B14;}
-.live-top{position:relative;z-index:2;display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top,0px)) 14px 26px;
-  background:linear-gradient(#060B14E6,#060B1400);}
-.live-top .eq{font-weight:800;font-size:17px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.live-top .eq small{display:block;font-size:12.5px;font-weight:500;color:#B9C7D9;}
-.live-state{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:700;background:rgba(255,255,255,.14);padding:6px 12px;border-radius:999px;white-space:nowrap;}
-.live-state i{width:9px;height:9px;border-radius:50%;background:#8FA0B8;}
-.live-state.on i{background:#FF5A4F;animation:pulse 1.4s infinite;}
-.live-state.talk i{background:#4FD3A0;}
-.live-mid{flex:1;position:relative;z-index:1;}
-.live-wait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;gap:12px;background:#060B14CC;font-size:16px;font-weight:600;}
-.live-wait .spin{width:30px;height:30px;border-width:3px;margin:0;}
-.live-wait .err{max-width:330px;line-height:1.5;font-weight:500;color:#FFD9D4;}
-.live-bot{position:relative;z-index:2;padding:40px 14px calc(16px + var(--safe-b));background:linear-gradient(#060B1400,#060B14F2 45%);}
-.live-caps{max-height:32vh;overflow-y:auto;display:flex;flex-direction:column;gap:7px;margin-bottom:12px;scrollbar-width:none;
-  -webkit-mask-image:linear-gradient(transparent,#000 22%);mask-image:linear-gradient(transparent,#000 22%);padding-top:22px;}
-.live-caps::-webkit-scrollbar{display:none;}
-.cap{max-width:88%;padding:9px 13px;border-radius:15px;font-size:15.5px;line-height:1.42;}
-.cap.ai{align-self:flex-start;background:rgba(255,255,255,.94);color:#121B2A;border-bottom-left-radius:5px;}
-.cap.tech{align-self:flex-end;background:rgba(27,58,105,.92);color:#fff;border-bottom-right-radius:5px;}
-.live-say{display:flex;gap:8px;margin-bottom:12px;}
-.live-say input{background:rgba(255,255,255,.12);border-color:transparent;color:#fff;border-radius:999px;padding:11px 16px;}
-.live-say input::placeholder{color:#A9BAD0;}
-.live-say input:focus{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.4);box-shadow:none;}
-.live-say button{flex:0 0 auto;border-radius:999px;background:#fff;color:var(--navy-deep);padding:0 18px;}
-.live-ctl{display:flex;justify-content:center;align-items:center;gap:14px;}
-.live-ctl button{width:56px;height:56px;border-radius:50%;padding:0;background:rgba(255,255,255,.16);color:#fff;display:flex;align-items:center;justify-content:center;}
-.live-ctl button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;}
-.live-ctl button.off{background:#fff;color:var(--rose);}
-.live-ctl button.lit{background:var(--brass-lit);color:var(--navy-deep);}
-.live-ctl .end{width:auto;padding:0 26px;background:var(--rose);font-size:16px;font-weight:800;gap:9px;}
-.live-meter{height:3px;border-radius:2px;background:rgba(255,255,255,.14);margin:0 30% 12px;overflow:hidden;}
-.live-meter i{display:block;height:100%;width:0;background:#4FD3A0;transition:width .09s linear;}
+/* The live video call and the Diagnose screen are in diagnose.css. */
 
 .ai-row{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--edge);}
 .ai-row:last-child{border-bottom:none;}
