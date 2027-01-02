@@ -613,7 +613,7 @@ class View{
     let S; try{ S=this.state(); }catch(e){ S=null; }
     /* Controller not answering: nothing here is known to be moving, so freeze
        every part, clear the air and water, gray it out and say so. */
-    const dead=!!(S&&S.x&&S.x.offline), d=RM.matches||dead?0:dt; this.showDead(dead,S);
+    const old=typeof plIsStale==='function'&&plIsStale(), dead=old||!!(S&&S.x&&S.x.offline), d=RM.matches||dead?0:dt; this.showDead(dead,S);
     if(S) try{ this.update(S,d,dead?0:this.t); }catch(e){ console.warn('3D update',e); }
     if(dead) this.flows.forEach(f=>f.on=false);
     this.ticks.forEach(c=>c.step(d));
@@ -633,7 +633,7 @@ class View{
     if(!dead){ if(this.sign){ this.sign.remove(); this.sign=null; } return; }
     if(!this.sign){ this.sign=document.createElement('div'); this.sign.className='h3sign'; }
     if(this.sign.parentNode!==this.host) this.host.appendChild(this.sign);
-    const o=S.e||S.a||{}, t=(window.LANG==='es'?'SIN SEÑAL':'NO SIGNAL')+(o.ts&&typeof plTime==='function'?' · '+plTime(o.ts):''); if(this.sign.textContent!==t) this.sign.textContent=t;
+    const old=typeof plIsStale==='function'&&plIsStale(), o=S&&(S.e||S.a)||{}, ts=old?PL.last_ts:o.ts, t=(old?(window.LANG==='es'?'ÚLTIMA LECTURA':'LAST READING'):(window.LANG==='es'?'SIN SEÑAL':'NO SIGNAL'))+(ts&&typeof plTime==='function'?' · '+plTime(ts):''); if(this.sign.textContent!==t) this.sign.textContent=t;
   }
   dispose(){ try{ this.io&&this.io.disconnect(); }catch(e){} this.scene.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); }
 }

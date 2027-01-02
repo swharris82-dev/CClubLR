@@ -19,6 +19,9 @@ let plTick=null, plPoll=null, plBuilt='';
   '.plmode{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:700;padding:6px 12px;border-radius:99px}'+
   '.plmode i{width:9px;height:9px;border-radius:50%;display:inline-block}'+
   '.plmode.pl-live{background:#E4F3EC;color:var(--mint)}.plmode.pl-live i{background:var(--mint);animation:plblink 1.6s ease-in-out infinite}'+
+  '.plmode.pl-old{background:var(--late-bg);color:var(--late)}.plmode.pl-old i{background:var(--late)}'+
+  '.plstale{background:var(--late-bg);color:var(--late);border:1px solid var(--late-line);border-radius:var(--r-s);padding:12px 14px;margin:0 0 12px;font-size:14.5px;line-height:1.45}.plstale b{display:block;font-size:15.5px}.plstale span{color:var(--text)}'+
+  '.pl-stale .plfig,.pl-stale .pltiles,.pl-stale .plstrip,.pl-stale .psloop,.pl-stale .pmap,.pl-stale .ahgrid,.pl-stale .eqgrid,.pl-stale .blrcards,.pl-stale .blrfig,.pl-stale .rpkfig,.pl-stale .blr3{filter:grayscale(1);opacity:.85}.pl-stale .plfig *,.pl-stale .rpkfig *,.pl-stale .blrfig *{animation-play-state:paused!important}'+
   '.plmode.pl-demo{background:#FBF1DC;color:#8A5A00}.plmode.pl-demo i{background:#D99A06}'+
   '.plalm{border-left:5px solid var(--rose);padding:12px 14px;border-radius:var(--r-s);background:var(--panel);border-top:1px solid var(--edge);border-right:1px solid var(--edge);border-bottom:1px solid var(--edge);margin-bottom:10px}'+
   '.plalm.pl-warn{border-left-color:#D99A06}.plalm h4{margin:0 0 3px;font-size:16px}.plalm p{margin:0 0 6px;font-size:14px}.plalm ul{margin:4px 0 10px;padding-left:20px;font-size:14px}'+
@@ -644,29 +647,43 @@ async function loadPlant(){
   const b=$('plantBody');if(!b)return;
   if(!PL)b.innerHTML='<div class="panel"><span class="spin"></span><span class="dim">Loading the plant</span></div>';
   try{PL=await api('/plant')}catch(e){PL={live:false,points:[],alarms:[],history:[],error:e.message}}
-  PLMODE=PLFORCE||(PL.live?'live':'demo');
+  PLMODE=plWant(PL);
   if(PLMODE==='demo'&&!PLSIM)plSimReset();
   plBuilt='';drawPlant();plStartTimers();
 }
 function plantStop(){clearInterval(plTick);clearInterval(plPoll);plTick=plPoll=null}
+/* Which readings to show. Once the plant has reported, the screen only ever
+   shows real readings: when they stop it keeps the last ones, greyed out with
+   the time they stopped. The simulation opens only from Setup, or on a server
+   that has never had plant data. */
+function plWant(P){plFresh(P);return PLFORCE||(P&&(P.live||P.last_ts||P.error)?'live':'demo')}
+/* A saved copy of an old answer (phone with no signal) still says it is live. */
+function plFresh(P){if(P&&P.live&&P.last_ts&&Date.now()-Date.parse(P.last_ts)>15*60000){P.live=false;P.cut=true}return P}
+function plIsStale(){return PLMODE==='live'&&!!PL&&!PL.live}
+function plStaleHtml(){
+  if(!plIsStale())return '';
+  if(!PL.last_ts)return '<div class="plstale" role="status"><b>The plant did not load</b><span>'+esc(PL.error||'Try again in a minute.')+'</span></div>';
+  return '<div class="plstale" role="status"><b>Not live. These are the last real readings, from '+esc(new Date(PL.last_ts).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))+'</b>'+
+    '<span>'+(PL.cut?'This device lost its connection to Clubhouse IQ. Check the signal.':'The HVAC PC stopped sending '+esc(plAgo(PL.last_ts))+'. Check that it is on and that the Clubhouse IQ Gateway task is running.')+' This screen goes live again by itself.</span></div>';
+}
 function plStartTimers(){
   plantStop();
   if(PLMODE==='demo')plTick=setInterval(()=>{if(TAB!=='plant'){plantStop();return}if(PLPAUSE)return;for(let i=0;i<PLSPEED;i++)plStep();plRefresh()},1000);
   plPoll=setInterval(plPollOnce,PLMODE==='demo'?60000:30000);
 }
-/* Poll the server in both modes. Live: new readings every 30 s. Demo because
-   the gateway was quiet: check each minute and switch to live by itself once
-   it reports again, and back to the demo note if it goes quiet. */
-let plPolling=false;
+/* Poll the server in both modes: new readings every 30 s, or each minute in
+   the demo. Readings that stop turn grey here and come back by themselves. */
+const plWallSrc=()=>PLMODE==='demo'?' · demo data':plIsStale()?' · NOT LIVE, last readings '+(PL.last_ts?plAgo(PL.last_ts):''):' · live from the BAS';
+let plPolling=false,PLSTALE=false;
 async function plPollOnce(){
   if(TAB!=='plant'){plantStop();return}
   if(plPolling)return;plPolling=true;
   try{
     const P=await api('/plant');PL=P;
-    const want=PLFORCE||(P.live?'live':'demo');
+    const want=plWant(P);
     if(want!==PLMODE){PLMODE=want;if(PLMODE==='demo'&&!PLSIM)plSimReset();plBuilt='';drawPlant();plStartTimers();}
     else if(PLMODE==='live')plRefresh();
-  }catch(e){}finally{plPolling=false}
+  }catch(e){if(PL&&PLMODE==='live'){plFresh(PL);plRefresh()}}finally{plPolling=false}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&TAB==='plant'&&plPoll)plPollOnce()});
 function plSetMode(m){PLFORCE=m;PLMODE=m;if(m==='demo'&&!PLSIM)plSimReset();plBuilt='';drawPlant();plStartTimers()}
@@ -678,17 +695,19 @@ function drawPlant(){
   const gi=Math.max(0,groups.findIndex(g=>g[1].some(x=>x[0]===PLVIEW)));
   let h='<div class="subnav plgroups">'+groups.map(([n,L],i)=>'<div class="'+(i===gi?'on':'')+'" onclick="PLVIEW=\''+L[0][0]+'\';plBuilt=\'\';drawPlant()">'+n+'</div>').join('')+'</div>'+
     '<div class="filters">'+groups[gi][1].map(([k,l])=>'<div class="'+(PLVIEW===k?'on':'')+'" onclick="PLVIEW=\''+k+'\';plBuilt=\'\';drawPlant()">'+l+'</div>').join('')+'</div>';
+  if(window.SIM&&SIM.on)h=SIM.plantTabs();
   h+='<div class="plbar">';
-  if(PLMODE==='live')h+='<span class="plmode pl-live"><i></i>Live from the BAS</span><span class="dim" style="font-size:13px" id="plWhen"></span>';
-  else h+='<span class="plmode pl-demo"><i></i>Demo mode</span><span class="dim" style="font-size:13px" id="plWhen"></span>'+(PL&&PL.live?'<button class="btn-2" onclick="plSetMode(\'live\')">Back to live</button>':'');
+  if(plIsStale())h+='<span class="plmode pl-old"><i></i>Not live</span><span class="dim" style="font-size:13px" id="plWhen"></span>';
+  else if(PLMODE==='live')h+='<span class="plmode pl-live"><i></i>Live from the BAS</span><span class="dim" style="font-size:13px" id="plWhen"></span>';
+  else h+='<span class="plmode pl-demo"><i></i>Demo mode</span><span class="dim" style="font-size:13px" id="plWhen"></span>'+(PL&&(PL.live||PL.last_ts)?'<button class="btn-2" onclick="plSetMode(\'live\')">'+(PL.live?'Back to live':'Back to real readings')+'</button>':'');
   const demoCtl='<div class="plbar" style="margin:8px 0 0"><select id="plScen" aria-label="Demo scenario" onchange="plScenario(this.value)">'+PL_SCEN.map(([k,n])=>'<option value="'+k+'"'+(k===PLSCEN?' selected':'')+'>'+n+'</option>').join('')+'</select>'+
     '<select aria-label="Speed" onchange="PLSPEED=+this.value">'+[[1,'1 min/sec'],[5,'5 min/sec'],[15,'15 min/sec']].map(([v,l])=>'<option value="'+v+'"'+(v===PLSPEED?' selected':'')+'>'+l+'</option>').join('')+'</select>'+
     '<button class="btn-2" id="plPauseB" onclick="PLPAUSE=!PLPAUSE;this.textContent=PLPAUSE?\'Resume\':\'Pause\'">'+(PLPAUSE?'Resume':'Pause')+'</button>'+
 '</div>';
   if(PLVIEW==='plant'&&typeof plOvSwitchHtml==='function')h+=plOvSwitchHtml();
   if(PLVIEW==='plant'&&PLOV!=='sum'&&window.H3)h+=H3.toggleHtml();
-  h+='</div>';
-  if(PLMODE==='demo')h+='<details class="note pldemo" style="background:#FBF1DC;color:#6B4A00"><summary style="cursor:pointer"><b>Simulated data.</b> '+(PL&&PL.last_ts&&!PL.live?'The plant gateway is not reporting.':'No live plant data yet.')+' <span style="text-decoration:underline">Demo settings</span></summary><div style="margin-top:6px"><span id="plScenNote">'+esc(PL_SCEN.find(s=>s[0]===PLSCEN)[2])+'</span> '+(PL&&PL.live?'':(PL&&PL.last_ts?'<b style="display:block;margin-top:4px">The plant gateway last sent data '+esc(plAgo(PL.last_ts))+' ('+esc(new Date(PL.last_ts).toLocaleString())+'). Check that the HVAC PC is on and the Clubhouse IQ Gateway task is running. This screen shows the demo until it reports again.</b>':'No gateway is sending plant data yet, so this screen runs a demo of the club\'s plant.'))+demoCtl+'</div></details>';
+  h+='</div>'+plStaleHtml();
+  if(PLMODE==='demo')h+='<details class="note pldemo" style="background:#FBF1DC;color:#6B4A00"><summary style="cursor:pointer"><b>Simulated data.</b> '+(PL&&PL.last_ts?'None of this is real.':'No live plant data yet.')+' <span style="text-decoration:underline">Demo settings</span></summary><div style="margin-top:6px"><span id="plScenNote">'+esc(PL_SCEN.find(s=>s[0]===PLSCEN)[2])+'</span> '+(PL&&PL.live?'':(PL&&PL.last_ts?'This is the demo. Go back to real readings to see the plant.':'No gateway is sending plant data yet, so this screen runs a demo of the club\'s plant.'))+demoCtl+'</div></details>';
   if(PLVIEW==='plant'&&PLOV==='sum'&&typeof plSumHtml==='function'){
     h+=plSumHtml();
   }else if(PLVIEW==='plant'){
@@ -722,7 +741,7 @@ function drawPlant(){
     h+='<div class="panel"><input type="search" placeholder="Search a panel message, like flow switch" value="'+esc(PLFQ)+'" oninput="PLFQ=this.value;plFaults()" aria-label="Search York faults">'+
       '<div id="plFaults" style="margin-top:8px"></div><div class="dim" style="font-size:12.5px;margin-top:8px">Summarized from York forms 160.54-M1 and the Style H OptiView operation manual. Check the manual for your software version before acting.</div></div>';
   }else h+=plSetupHtml();
-  $('plantBody').innerHTML=h;plBuilt=PLVIEW;PLCH_KEY='';
+  $('plantBody').innerHTML=h;plBuilt=PLVIEW;PLCH_KEY='';PLSTALE=plIsStale();$('plantBody').classList.toggle('pl-stale',PLSTALE);
   if(window.SMART&&SMART.has(PLVIEW))SMART.load(PLVIEW);
   if(PLVIEW==='bas'&&typeof eqBasLoad==='function')eqBasLoad();
   if(PLVIEW==='trends'){plChart();try{new ResizeObserver(()=>plChart()).observe($('plChartBox'))}catch(e){}}
@@ -738,6 +757,7 @@ function plScenario(k){
 }
 function plRefresh(){
   if(!$('plantBody')||TAB!=='plant')return;
+  {const w=$('plWall');if(w){w.classList.toggle('pl-stale',plIsStale());const s=w.querySelector('.ws');if(s)s.textContent=s.textContent.replace(/ · .*$/,'')+plWallSrc()}else if(plIsStale()!==PLSTALE){drawPlant();return}}
   const V=plView(),A=plAlarms();
   if($('plWhen')){const w=$('plWhen'),stale=PLMODE==='live'&&PL&&!PL.live;w.textContent=PLMODE==='demo'?'Plant time '+V.clock:V.clock+(stale?' · gateway not reporting':'');w.style.color=stale?'var(--rose)':'';w.style.fontWeight=stale?'700':''}
   if(PLVIEW==='plant'&&PLOV==='sum'&&typeof plSumRefresh==='function'){plAlarmCards(A);plSumRefresh();plLog();if(typeof ahuStrip==='function')ahuStrip(A)}
@@ -930,5 +950,5 @@ function plSetupHtml0(){
 
 function plDemoSwitchHtml(){
   return '<div class="panel"><div class="eyebrow">Demo mode</div><p style="font-size:14px;margin-top:0">Runs a simulation of the plant with real fault scenarios, for training or showing the app. It does not change any real data.</p>'+
-    (PLMODE==='live'?'<button class="btn-2" onclick="PLVIEW=\'plant\';plSetMode(\'demo\')">Switch to demo mode</button>':(PL&&PL.live?'<button class="btn" onclick="PLVIEW=\'plant\';plSetMode(\'live\')">Back to live data</button>':'<span class="dim" style="font-size:13px">Demo runs on its own until the gateway sends data.</span>'))+'</div>';
+    (PLMODE==='live'?'<button class="btn-2" onclick="PLVIEW=\'plant\';plSetMode(\'demo\')">Switch to demo mode</button>':(PL&&(PL.live||PL.last_ts)?'<button class="btn" onclick="PLVIEW=\'plant\';plSetMode(\'live\')">Back to real readings</button>':'<span class="dim" style="font-size:13px">Demo runs on its own until the gateway sends data.</span>'))+'</div>';
 }

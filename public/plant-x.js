@@ -152,7 +152,7 @@ let PLX_WAKE=null,PLX_CLK=null;
 async function plxWall(){
   if($('plWall')||!$('plFig'))return;
   const w=document.createElement('div');w.id='plWall';
-  w.innerHTML='<div class="wh"><img src="/crest.png" alt=""><div><div class="wt">Central <em>Plant</em></div><div class="ws">Country Club of Little Rock'+(PLMODE==='demo'?' · demo data':' · live from the BAS')+'</div></div>'+
+  w.innerHTML='<div class="wh"><img src="/crest.png" alt=""><div><div class="wt">Central <em>Plant</em></div><div class="ws">Country Club of Little Rock'+plWallSrc()+'</div></div>'+
     '<div class="wc"><b id="plWClk">--</b><span id="plWDate"></span></div><button class="wx" onclick="plxExitWall()">Exit</button></div><div id="plWStrip"></div><div id="plWFig"></div><div class="wa" id="plWAlm"></div>';
   document.body.appendChild(w);
   $('plWStrip').appendChild($('plStrip'));$('plWFig').replaceWith($('plFig'));
