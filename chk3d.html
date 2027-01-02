@@ -1,10 +1,10 @@
 <!doctype html><title>3D check</title><pre id=o style="font:14px monospace;white-space:pre-wrap">working</pre><iframe id=f style="width:1200px;height:900px;opacity:.01" aria-hidden=true></iframe><script>
 const wait=ms=>new Promise(r=>setTimeout(r,ms));try{sessionStorage.setItem('ciq_splash','1')}catch(e){}
 (async()=>{const L=[];f.src='index.html';await new Promise(r=>f.onload=r);await wait(3000);const w=f.contentWindow,D=f.contentDocument,E=s=>w.eval(s);
-for(const sim of [false,true]){try{await E('simSet('+sim+')');await wait(1500)}catch(e){L.push('SIM '+e.message)}
+E('H3.on=()=>true;H3.plantOn=()=>true;H3.webgl=()=>true');for(const sim of [false,true]){try{await E('simSet('+sim+')');await wait(1500)}catch(e){L.push('SIM '+e.message)}
  L.push('Today 3D buttons: '+D.querySelectorAll('#todayBody .td-3d button').length);
  L.push('--- Simple view '+(sim?'ON':'off')+'; 3D tiles in menu: '+[...D.querySelectorAll('#moreGroups button')].filter(b=>/goPlant/.test(b.outerHTML)).length);
- for(const v of ['plant','ahus','fcus','zones','efs','refs','boilers','dhw','raypak']){try{E("goPlant('"+v+"',"+(v==='plant'?1:0)+")");await wait(700);L.push(v+': '+D.querySelectorAll('#plantBody [data-h3]').length+' 3D windows')}catch(e){L.push(v+' ERR '+e.message)}}}
+ for(const v of ['plant','ahus','fcus','zones','efs','refs','boilers','dhw','raypak']){try{E("goPlant('"+v+"',"+(v==='plant'?1:0)+")");await wait(700);L.push(v+': '+D.querySelectorAll('#plantBody [data-h3]').length+' 3D windows '+[...new Set([...D.querySelectorAll('#plantBody [data-h3]')].map(e=>e.dataset.h3+(/^blr$/.test(e.dataset.h3)?'.'+e.dataset.id:'')))])}catch(e){L.push(v+' ERR '+e.message)}}}
 await E('simSet(false)');const un=E('JSON.stringify(ahuMeta().map(a=>["ahu",a.tag]).concat(eqVals().map(e=>[e.kind,e.tag])))');let ok=0,bad=[];
 for(const [k,t] of JSON.parse(un)){E('closeSheet()');try{if(k==='ahu')E('ahuOpen(ahuMeta().find(a=>a.tag==='+JSON.stringify(t)+').dev)');else E('eqOpen(eqVals().find(e=>e.tag==='+JSON.stringify(t)+').id)');await wait(30);D.querySelector('.sheet [data-h3][data-big]')?ok++:bad.push(t)}catch(e){bad.push(t+' '+e.message)}}
 L.push('opened units with a big 3D window: '+ok+', without: '+JSON.stringify(bad));E('closeSheet()');
