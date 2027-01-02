@@ -157,7 +157,7 @@ const ACTIONS=()=>[
   canWork()&&['Scan a tag','Action',()=>scanTag(),'qr camera nfc'],
   canWork()&&['Start live video diagnosis','Action',()=>{goScreen('diagnose')},'camera ai help'],
   canWork()&&['Setpoints and overrides','Action',()=>{PLVIEW='controls';plBuilt='';goScreen('plant')},'controls damper bas chiller'],
-  ['Floor plans','Plant',()=>{PLVIEW='floors';plBuilt='';goScreen('plant')},'rooms temperature zones'],
+  ['Rooms','Plant',()=>{PLVIEW='floors';plBuilt='';goScreen('plant')},'floor plan map temperature zones setpoint comfort'],
   ['Air handlers','Plant',()=>{PLVIEW='ahus';plBuilt='';goScreen('plant')},'ahu doas'],
   ['Plant Advisor','Plant',()=>{PLVIEW='advisor';plBuilt='';goScreen('plant')},'suggestions automatic autopilot'],
   ['Forecast','Plant',()=>{PLVIEW='forecast';plBuilt='';goScreen('plant')},'prediction predict next hours'],
