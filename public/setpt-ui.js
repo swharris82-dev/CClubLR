@@ -9,7 +9,7 @@ let SUU={},SUT=null,SUB=null,SUE=null,SUD={},SUS=null,SUF='ahu',SUDS=null;
   const s=document.createElement('style');
   s.textContent=
   '.suhd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.suhd .eyebrow{margin:0}'+
-  '#suBox{scroll-margin-top:10px}.suwhy{font-size:14px;color:var(--dim);margin:6px 0 0}'+
+  '#suBox{scroll-margin-top:128px}.suwhy{font-size:14px;color:var(--dim);margin:6px 0 0}'+
   '.suband{position:relative;height:58px;margin:16px 0 4px}.suband i{position:absolute;top:24px;height:10px;border-radius:5px}.suband .u{background:var(--raised)}.suband .o{background:var(--ok-line);opacity:.6}'+
   '.suband u{position:absolute;top:29px;width:17px;height:17px;margin:-8.5px 0 0 -8.5px;border-radius:50%;background:var(--ice);border:3px solid var(--panel);box-shadow:var(--e1)}.suband b{position:absolute;top:0;transform:translateX(-50%);font-size:13.5px;font-weight:700;white-space:nowrap}'+
   '.suband span{position:absolute;top:40px;font-size:13px;color:var(--dim);transform:translateX(-50%);font-variant-numeric:tabular-nums}'+
