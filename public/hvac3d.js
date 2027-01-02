@@ -34,24 +34,25 @@ let raf=0, last=0;
 /* ---------- styles ---------- */
 const css=document.createElement('style');
 css.textContent=
-'[data-h3]{position:relative;display:none;overflow:hidden;background:#0a1628}.h3on>[data-h3]{display:block}.h3on>svg,.h3on>.h3hide{display:none!important}'+
+'[data-h3]{position:relative;display:none;overflow:hidden;background:var(--night,#0a1730)}.h3on>[data-h3]{display:block}.h3on>svg,.h3on>.h3hide{display:none!important}'+
 '[data-h3] canvas.h3c{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab;outline:none}[data-h3] canvas.h3c:active{cursor:grabbing}'+
 '[data-h3] canvas.h3c:focus-visible{box-shadow:inset 0 0 0 2px #DCC27C}'+
 '.h3lead{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:block!important}.h3lead line{stroke:rgba(190,212,240,.55);stroke-width:1}.h3lead circle{fill:#dcebff;stroke:rgba(8,18,36,.8);stroke-width:1}'+
-'.h3l{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font:600 10.5px Figtree,system-ui,sans-serif;color:#c3d3e8;will-change:transform;'+
-  'background:linear-gradient(180deg,rgba(16,30,54,.9),rgba(8,17,33,.9));border:1px solid rgba(150,180,220,.28);border-left:3px solid #7f97b5;border-radius:7px;padding:4px 9px 4px 8px;text-align:left;line-height:1.25;'+
-  'box-shadow:0 6px 16px rgba(0,0,0,.4);transition:opacity .25s}'+
-'.h3l b{display:block;font-size:14px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}.h3l.sm{font-size:9.5px;padding:3px 7px 3px 6px}.h3l.sm b{font-size:12.5px}.h3l i{font-style:normal;color:#DCC27C}'+
-'.h3l.hot{border-left-color:#ff7a45}.h3l.hot b{color:#ffc3a0}.h3l.cold{border-left-color:#4aa3ff}.h3l.cold b{color:#b5dcff}.h3l.cw{border-left-color:#35c9a5}.h3l.cw b{color:#b4f0df}'+
-'.h3l.bad{border-color:#ff5a47;background:rgba(120,20,12,.9);color:#ffe1dc}.h3l.bad b{color:#fff}.h3l.ok{border-left-color:#45d483}.h3l.ok b{color:#8ff0b9}.h3l.pick{pointer-events:auto;cursor:pointer}'+
+'.h3l{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font:600 11.5px Figtree,system-ui,sans-serif;color:var(--night-mid,#b4c4da);will-change:transform;'+
+  'background:rgba(10,23,48,.88);border:1px solid var(--night-line,rgba(174,196,226,.18));border-radius:9px;padding:5px 10px;text-align:left;line-height:1.25;'+
+  'box-shadow:0 8px 20px -6px rgba(0,0,0,.55);transition:opacity .25s}'+
+'.h3l b{display:block;font-size:15px;font-weight:700;color:var(--night-text,#f0f4fa);font-variant-numeric:tabular-nums}.h3l.sm{font-size:11px;padding:4px 8px}.h3l.sm b{font-size:13.5px}.h3l i{font-style:normal;color:var(--brass-lit,#e0c680)}'+
+'.h3l.hot b{color:#F7B598}.h3l.cold b{color:#A9D2F6}.h3l.cw b{color:#A5E0CE}.h3l.ok b{color:var(--night-ok,#5fd3a0)}'+
+'.h3l.bad{border-color:var(--night-late,#ff8b80);background:rgba(104,20,14,.92);color:#ffdcd7}.h3l.bad b{color:#fff}.h3l.pick{pointer-events:auto;cursor:pointer}'+
+'@media(max-width:640px){.h3l,.h3l.sm{font-size:10.5px;padding:3px 7px}.h3l b,.h3l.sm b{font-size:12.5px}}'+
 '.h3dead canvas.h3c{filter:grayscale(1) brightness(.6)}.h3dead .h3l{filter:grayscale(1) brightness(.75)}'+
 '.h3sign{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:3;background:#b3362d;color:#fff;font:800 11.5px Figtree,system-ui,sans-serif;letter-spacing:.3px;padding:4px 10px;border-radius:99px;white-space:nowrap;pointer-events:none}'+
 '.h3l.pick:hover{border-color:#DCC27C}.h3l.sel{border-color:#DCC27C;box-shadow:0 0 0 2px rgba(220,194,124,.5)}'+
 '.h3ui{position:absolute;right:8px;bottom:8px;z-index:4;display:flex;gap:6px;align-items:center}'+
-'.h3ui button{min-width:38px;height:38px;padding:0 11px;border:1px solid rgba(160,190,230,.35);border-radius:10px;background:rgba(9,19,37,.82);color:#e4eefb;font:700 12.5px Figtree,system-ui,sans-serif;cursor:pointer}'+
+'.h3ui button{min-width:44px;height:44px;padding:0 11px;border:1px solid rgba(160,190,230,.35);border-radius:10px;background:rgba(9,19,37,.82);color:#e4eefb;font:700 12.5px Figtree,system-ui,sans-serif;cursor:pointer}'+
 '.h3ui button:hover,.h3ui button:focus-visible{border-color:#DCC27C;outline:none}.h3ui button[hidden]{display:none}.h3ui .zz{font-size:19px;line-height:1;padding:0}'+
 '.h3o{position:absolute;left:10px;bottom:10px;z-index:3;display:flex;align-items:center;gap:6px;color:#a9bdd6;font:600 11.5px Figtree,system-ui,sans-serif;pointer-events:none;transition:opacity .5s}.h3o svg{width:18px;height:18px;display:block!important}.h3o.gone{opacity:0}'+
-'.h3key{position:absolute;left:10px;top:10px;z-index:3;display:flex;flex-wrap:wrap;gap:4px 12px;max-width:calc(100% - 20px);color:#c3d3e8;font:600 11px Figtree,system-ui,sans-serif;pointer-events:none}.h3key i{display:inline-block;width:14px;height:5px;border-radius:3px;margin-right:5px;vertical-align:2px}'+
+'.h3key{position:absolute;left:10px;top:10px;z-index:3;display:flex;flex-wrap:wrap;gap:4px 12px;max-width:calc(100% - 20px);color:var(--night-mid,#b4c4da);font:600 12px Figtree,system-ui,sans-serif;pointer-events:none}.h3key i{display:inline-block;width:14px;height:5px;border-radius:3px;margin-right:5px;vertical-align:2px}'+
 '.h3tog{display:inline-flex;border:1.5px solid var(--edge-lit);border-radius:12px;overflow:hidden;vertical-align:middle}'+
 '.h3tog button{border:0;background:var(--panel);min-height:36px;padding:0 12px;font-weight:800;font-size:13px;color:var(--mid);cursor:pointer}'+
 '.h3tog button.sel{background:var(--ice);color:#fff}'+
@@ -85,7 +86,7 @@ function init(){
   // read hex colors as the screen colors they look like; without this every surface came out pale
   if(THREE.ColorManagement&&'legacyMode' in THREE.ColorManagement) THREE.ColorManagement.legacyMode=false;
   R=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
-  R.setClearColor(0x0a1628,1);
+  R.setClearColor(0x0a1730,1);
   R.outputEncoding=THREE.sRGBEncoding;
   R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=1.12;
   R.shadowMap.enabled=true; R.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -147,7 +148,7 @@ function texs(){
       const k=(y*w+x)*4; id.data[k]=id.data[k+1]=id.data[k+2]=255; id.data[k+3]=Math.round(a*255); }
     g.putImageData(id,0,0); });
   // studio backdrop, drawn in the 3D scene so glass and glow blend against it
-  TX.back=ctex(256,256,(g,w,h)=>{ const a=g.createLinearGradient(0,0,0,h); a.addColorStop(0,'#16294a'); a.addColorStop(.55,'#0e1d37'); a.addColorStop(1,'#081223'); g.fillStyle=a; g.fillRect(0,0,w,h);
+  TX.back=ctex(256,256,(g,w,h)=>{ const a=g.createLinearGradient(0,0,0,h); a.addColorStop(0,'#152b4f'); a.addColorStop(.55,'#10223f'); a.addColorStop(1,'#0a1730'); g.fillStyle=a; g.fillRect(0,0,w,h);
     const r=g.createRadialGradient(w/2,h*.45,0,w/2,h*.45,w*.62); r.addColorStop(0,'rgba(74,118,180,.5)'); r.addColorStop(1,'rgba(74,118,180,0)'); g.fillStyle=r; g.fillRect(0,0,w,h); });
   // floor disc: fine grid that fades out at the rim
   TX.disc=ctex(1024,1024,(g,w)=>{ const c=w/2; const a=g.createRadialGradient(c,c,0,c,c,c); a.addColorStop(0,'rgba(58,84,122,.95)'); a.addColorStop(.5,'rgba(33,52,82,.9)'); a.addColorStop(.86,'rgba(20,35,60,.55)'); a.addColorStop(1,'rgba(14,26,48,0)'); g.fillStyle=a; g.fillRect(0,0,w,w);
@@ -195,7 +196,7 @@ function mats(){
     red:S(0xa8322a,{metalness:.35,roughness:.32}), boiler:S(0x8f2a24,{metalness:.5,roughness:.26}), white:S(0xc9d2dc,{metalness:.15,roughness:.42}),
     cream:S(0xd9d2c3,{metalness:0,roughness:.7}), copper:S(0xc9774a,{metalness:1,roughness:.24}), brass:S(0xbf9440,{metalness:.95,roughness:.28}),
     rubber:S(0x101318,{metalness:0,roughness:.85}), concrete:S(0x5b6675,{metalness:0,roughness:.9,map:T.floor}), floor:S(0x4a586b,{metalness:.1,roughness:.6,map:T.floor}),
-    pad:S(0x39475b,{metalness:.1,roughness:.75}),
+    pad:S(0x131d2d,{metalness:.2,roughness:.62}),
     block:S(0x7c8899,{metalness:0,roughness:.95,map:T.block}), stone:S(0xcfc3ad,{metalness:0,roughness:.85,map:T.stone}),
     roof:S(0x48536a,{metalness:.1,roughness:.75,map:T.roof}), corr:S(0x95a2b2,{metalness:.8,roughness:.34,map:T.corr}), fill:S(0xaebccb,{metalness:0,roughness:.85,map:T.fill}),
     fin:S(0xaab7c6,{metalness:.75,roughness:.32,map:T.fin}), pleat:S(0xe0d6bd,{metalness:0,roughness:.95,map:T.pleat}), blade:S(0xaebbcb,{metalness:.9,roughness:.24}),
@@ -262,7 +263,14 @@ function cyl(r1,r2,h,m,ax,seg,open){ const g=new THREE.CylinderGeometry(r1,r2,h,
 function sph(r,m,sx,sy,sz){ const s=new THREE.Mesh(new THREE.SphereGeometry(r,24,16),m); if(sx) s.scale.set(sx,sy||sx,sz||sx); return s; }
 function tor(r,t,m,arc){ return new THREE.Mesh(new THREE.TorusGeometry(r,t,8,32,arc||Math.PI*2),m); }
 function nofit(o){ o.userData.nofit=true; return o; }
-const LM={}; function frameLines(p,w,h,d,col,op,x,y,z){ const k=(col||0x9fc0e6)+'|'+(op==null?.5:op), l=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w,h,d)),LM[k]||(LM[k]=new THREE.LineBasicMaterial({color:col||0x9fc0e6,transparent:true,opacity:op==null?.5:op}))); l.position.set(x||0,y||0,z||0); p.add(l); return l; }
+const LM={};
+function frameLines(p,w,h,d,col,op,x,y,z){
+  x=x||0; y=y||0; z=z||0; const k=(col||0x9fc0e6)+'|'+(op==null?.5:op);
+  if(Math.min(w,h,d)>.12){ // a duct or cabinet: real corner angles, which hold up at any screen density
+    const t=Math.min(.022,Math.min(w,h,d)*.06), m=LM['s'+k]||(LM['s'+k]=new THREE.MeshStandardMaterial({color:col||0x9fc0e6,metalness:.6,roughness:.35})), b=(a,c,e,X,Y,Z)=>add(p,new THREE.Mesh(new THREE.BoxGeometry(a,c,e),m),x+X,y+Y,z+Z).userData.noshade=true;
+    [-1,1].forEach(q=>[-1,1].forEach(r=>{ b(w+t,t,t,0,q*h/2,r*d/2); b(t,h+t,t,q*w/2,0,r*d/2); b(t,t,d+t,q*w/2,r*h/2,0); })); return null;
+  }
+  const l=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w,h,d)),LM[k]||(LM[k]=new THREE.LineBasicMaterial({color:col||0x9fc0e6,transparent:true,opacity:op==null?.5:op}))); l.position.set(x,y,z); p.add(l); return l; }
 function glow(p,col,size,x,y,z,op){
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:texs().soft,color:col,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:op==null?1:op,toneMapped:false}));
   s.scale.set(size,size,1); s.position.set(x||0,y||0,z||0); nofit(s); p.add(s); return s;
@@ -270,7 +278,7 @@ function glow(p,col,size,x,y,z,op){
 function led(p,x,y,z,r){
   r=r||.035; const m=new THREE.Mesh(new THREE.SphereGeometry(r,12,8),new THREE.MeshBasicMaterial({color:0x4a5668,toneMapped:false})); m.position.set(x,y,z); p.add(m);
   const g=glow(p,0x000000,r*10,x,y,z);
-  return {set(c,on){ m.material.color.set(on?c:0x4a5668); g.material.color.set(on?c:0x000000); }};
+  return {set(c,on,flat){ m.material.color.set(on?c:0x4a5668); g.material.color.set(on&&!flat?c:0x000000); }};
 }
 function screen(p,w,h,px,x,y,z,ry){
   const c=document.createElement('canvas'); c.width=px; c.height=Math.round(px*h/w);
@@ -319,6 +327,17 @@ function tcol(t,out){
   return out.set(st[st.length-1][1]);
 }
 
+/* Water by service, in the shared colors: chilled supply and return, hot supply
+   and return, tower supply and return. The color says which loop it is; a loop
+   that isn't doing its job (hot water gone cool, chilled water gone warm) fades
+   toward gray, so a cold heating loop never glows orange. */
+const SVC={chs:0x2b7fd0,chr:0x86bdeb,hws:0xd5502a,hwr:0xf0a583,cws:0x1e9c7c,cwr:0x8ed4c0,gas:0xd9a62e,cold:0x2b7fd0}, SVC_OFF=[['hws',85,120],['hwr',75,105],['chs',62,50],['chr',72,60]];
+let GR3=null;
+function wcol(k,t,out){
+  out.set(SVC[k]||0x9db2cb); const r=SVC_OFF.find(x=>x[0]===k); if(!r||t==null||isNaN(t)) return out;
+  const q=clamp((t-r[1])/(r[2]-r[1]),0,1); return q>=1?out:out.lerp(GR3||(GR3=new THREE.Color(0x8595aa)),1-q);
+}
+
 /* ================= particles ================= */
 /* Streaks that ride along paths: water in pipes, air through equipment.
    Each streak is a soft camera-facing ribbon pointed along its path, so
@@ -341,7 +360,7 @@ class Streams{
       return {pts,L,len:L[L.length-1]||1e-3,marks};
     });
     this.n=n;
-    const mat=new THREE.MeshBasicMaterial({map:texs().streak,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,opacity:o.op==null?1:o.op});
+    const mat=new THREE.MeshBasicMaterial({map:texs().streak,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,opacity:o.op==null?.62:o.op});
     this.mesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),mat,n);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.mesh.frustumCulled=false; nofit(this.mesh); this.mesh.renderOrder=6; parent.add(this.mesh);
     this.q=[];
@@ -630,7 +649,7 @@ class View{
     for(let e=-3;e<=6;e++) for(let a=0;a<24;a++){ const el=e*.26, az=a*Math.PI/12; d.set(Math.cos(el)*Math.sin(az),Math.sin(el),Math.cos(el)*Math.cos(az)); let m=-1e9, k=-1; for(let i=0;i<raw.length;i++){ const q=raw[i].dot(d); if(q>m){ m=q; k=i; } } if(k>=0) keep.add(k); }
     this.pts=[...keep].map(i=>raw[i]);
     const big=this.big; if(this.stageOn) this.stage();
-    this.root.traverse(o=>{ if(o.isMesh&&!o.isInstancedMesh){ const tr=o.material&&o.material.transparent; o.castShadow=big&&!tr&&!o.userData.nofit&&!o.material.isMeshBasicMaterial; o.receiveShadow=o.userData.shade?big:big&&!tr; } });
+    this.root.traverse(o=>{ if(o.isMesh&&!o.isInstancedMesh){ const tr=o.material&&o.material.transparent; o.castShadow=big&&!tr&&!o.userData.noshade&&!o.userData.nofit&&!o.material.isMeshBasicMaterial; o.receiveShadow=o.userData.shade?big:big&&!tr; } });
     bake(this.root);
   }
   /* the dark studio floor every model stands on */
@@ -651,7 +670,7 @@ class View{
     let D=0; const px=this.big?10:5, kx=Math.max(.4,1-2*px/w), ky=Math.max(.4,1-2*px/h);
     for(let i=0;i<P.length;i++){ d.subVectors(P[i],c); const z=d.dot(dir); D=Math.max(D,z+Math.abs(d.dot(right))/(th*kx),z+Math.abs(d.dot(up))/(tv*ky)); }
     D*=this.margin;
-    if(this.big) lp.forEach((p,i)=>{ d.subVectors(p,c); const z=d.dot(dir), y=d.dot(up), l=L[i]; D=Math.max(D,z+Math.abs(d.dot(right))/(th*Math.max(.35,1-Math.min(.6,(l.w*.9+8)/w))),y>0?z+y/(tv*Math.max(.4,1-2*(l.h+14)/h)):0); });
+    if(this.big) lp.forEach((p,i)=>{ d.subVectors(p,c); const z=d.dot(dir), y=d.dot(up), l=L[i]; D=Math.max(D,z+Math.abs(d.dot(right))/(th*.95),y>0?z+y/(tv*Math.max(.5,1-2*(l.h*.8+12)/h)):0); });
     return {c,D};
   }
   fit(w,h,snap){
@@ -824,17 +843,22 @@ function buildAhu(v,a,zones){
   const MT=mats(), mz=!!a.mz, N=mz?Math.max(zones.length,2):0, big=v.big;
   const H=1.8, D=mz?Math.max(1.9,N*.6):1.7, L=mz?5.8:5.2, y0=.16;
   const C={mz,zones:[],lab:{},L,H,D,spd:0};
-  plinth(v,L+3.2,D+1.6);
   const root=grp(v.root,-L/2,0,0);
+  add(root,box(L+.7,.09,D+1.3,MT.pad),L/2-.05,-.045,.25);
   // structure
   add(root,box(L+.1,y0,D+.1,MT.dark),L/2,y0/2,0);
   add(root,box(L,.03,D,MT.galvDark),L/2,y0+.015,0);
-  add(root,box(L,H,.04,MT.galv),L/2,y0+H/2,-D/2);
+  add(root,box(L,H,.05,MT.cab),L/2,y0+H/2,-D/2);
   add(root,box(L,.04,D,MT.roofGlass),L/2,y0+H,0);
   add(root,box(L,H,.02,MT.casing),L/2,y0+H/2,D/2);
   const posts=mz?[0,1.3,1.65,3.1,4.2,L]:[0,1.3,1.65,2.6,L];
   posts.forEach(x=>{ [-1,1].forEach(s=>{ add(root,box(.06,H,.06,MT.galvDark),x,y0+H/2,s*D/2); }); add(root,box(.06,.06,D,MT.galvDark),x,y0+H,0); });
   [-1,1].forEach(s=>[y0,y0+H].forEach(y=>add(root,box(L,.05,.05,MT.galvDark),L/2,y,s*D/2)));
+  // the back is closed: insulated doors with hinges and handles, one per section
+  for(let i=0;i<posts.length-1;i++){ const x0=posts[i]+.07, x1=posts[i+1]-.07; if(x1-x0<.5) continue; add(root,box(x1-x0,H-.2,.05,MT.cab),(x0+x1)/2,y0+H/2,-D/2-.035);
+    [.2,.8].forEach(k=>add(root,box(.05,.14,.03,MT.dark),x0+.05,y0+H*k,-D/2-.07)); [.35,.65].forEach(k=>add(root,box(.035,.15,.05,MT.steel),x1-.08,y0+H*k,-D/2-.085)); }
+  // lifting lugs and the drain stub on the base rail
+  [.25,L-.25].forEach(x=>[-1,1].forEach(q=>add(root,cyl(.05,.05,.05,MT.steel,'z',14),x,y0*.5,q*(D/2+.07))));
   // access door outlines and latches on the front
   for(let i=0;i<posts.length-1;i++){ const x0=posts[i]+.08, x1=posts[i+1]-.08; if(x1-x0<.3) continue;
     frameLines(root,x1-x0,H-.18,.001,0xcfe0f5,.35,(x0+x1)/2,y0+H/2,D/2+.012);
@@ -851,8 +875,8 @@ function buildAhu(v,a,zones){
   C.oad.g.position.set(.06,hy,0);
   // return air duct and damper in the roof
   const rax=.68, raw=.8, rah=.95;
-  add(root,box(raw,rah,D*.72,MT.ductGlass),rax,y0+H+rah/2,0); frameLines(root,raw,rah,D*.72,0xa9c4e6,.5,rax,y0+H+rah/2,0);
-  add(root,box(raw,.5,.9,MT.ductGlass),rax,y0+H+rah+.25,-D*.36-.2); frameLines(root,raw,.5,.9,0xa9c4e6,.5,rax,y0+H+rah+.25,-D*.36-.2);
+  add(root,box(raw,rah,D*.72,MT.ductGlass),rax,y0+H+rah/2,0); frameLines(root,raw,rah,D*.72,0x7288a6,.5,rax,y0+H+rah/2,0);
+  add(root,box(raw,.5,.9,MT.ductGlass),rax,y0+H+rah+.25,-D*.36-.2); frameLines(root,raw,.5,.9,0x7288a6,.5,rax,y0+H+rah+.25,-D*.36-.2);
   C.rad=v.tick(damper(root,D*.68,raw*.9,4,{as:1.1,init:100,rate:.9}));
   C.rad.g.rotation.z=Math.PI/2; C.rad.g.position.set(rax,y0+H+.08,0);
   // filter bank
@@ -872,9 +896,9 @@ function buildAhu(v,a,zones){
   const coils=[], ch=mz?H*.42:H*.86;
   const mkCoil=(x,y,hot,lab)=>{ const c=coil(root,.24,ch,D*.9,hot); c.g.position.set(x,y,0);
     if(!hot){ const pan=add(root,box(.5,.05,D*.94,MT.steel),x,y-ch/2-.06,0); pan.userData.pan=1; }
-    const z0=D/2+.05, zv=D/2+.42, ya=y+ch*.35, yb=y-ch*.35, svc=hot?0xe2603a:0x3d8fd6;
-    const sup=pipeRun(root,[[x-.07,yb,z0],[x-.07,yb,zv],[x-.07,-.3+y0,zv]],.035,svc,{noFlange:true,bend:.08});
-    const ret=pipeRun(root,[[x+.07,ya,z0],[x+.07,ya,zv+.22],[x+.07,-.3+y0,zv+.22]],.035,svc,{noFlange:true,bend:.08});
+    const z0=D/2+.05, zv=D/2+.42, ya=y+ch*.35, yb=y-ch*.35, svc=hot?SVC.hws:SVC.chs; [[-.07,zv],[.07,zv+.22]].forEach(q=>add(root,cyl(.075,.085,.04,MT.steel,'y',18),x+q[0],.02,q[1]));
+    const sup=pipeRun(root,[[x-.07,yb,z0],[x-.07,yb,zv],[x-.07,.03,zv]],.035,svc,{noFlange:true,bend:.08});
+    const ret=pipeRun(root,[[x+.07,ya,z0],[x+.07,ya,zv+.22],[x+.07,.03,zv+.22]],.035,svc,{noFlange:true,bend:.08});
     const vg=grp(root,x+.07,ya,zv-.02); vg.rotation.y=Math.PI/2; const vv=v.tick(globe(vg,.05,{rate:1.1}));
     const fl=v.water([sup,ret],[1,0]);
     coils.push({c,vv,fl,sup,ret,hot}); return coils[coils.length-1]; };
@@ -897,8 +921,8 @@ function buildAhu(v,a,zones){
   const zl=[-.3,-.1,.1,.3].map(z=>z*D), yIn=hy, mixX=1.0;
   if(!mz){
     const outX=fanX+R0*1.2, top=y0+H+.55, endX=L+1.4;
-    add(root,box(.55,top-(y0+H)+.25,D*.5,MT.ductGlass),outX,(y0+H+top+.25)/2,0); frameLines(root,.55,top-(y0+H)+.25,D*.5,0xa9c4e6,.45,outX,(y0+H+top+.25)/2,0);
-    add(root,box(endX-outX,.5,D*.5,MT.ductGlass),(outX+endX)/2+.14,top,0); frameLines(root,endX-outX,.5,D*.5,0xa9c4e6,.45,(outX+endX)/2+.14,top,0);
+    add(root,box(.55,top-(y0+H)+.25,D*.5,MT.ductGlass),outX,(y0+H+top+.25)/2,0); frameLines(root,.55,top-(y0+H)+.25,D*.5,0x7288a6,.45,outX,(y0+H+top+.25)/2,0);
+    add(root,box(endX-outX,.5,D*.5,MT.ductGlass),(outX+endX)/2+.14,top,0); frameLines(root,endX-outX,.5,D*.5,0x7288a6,.45,(outX+endX)/2+.14,top,0);
     LB('sa','',[endX-.3,top+.35,0],'sm cold');
     const P=[];
     zl.forEach(z=>{
@@ -918,7 +942,7 @@ function buildAhu(v,a,zones){
       const act=grp(g,.2,y0+H*.5,0); add(act,box(.14,.18,.1,MT.orange)); add(act,box(.145,.05,.105,MT.dark),0,.1,0);
       const crank=dyn(grp(act,0,0,.07)); add(crank,box(.012,.16,.014,MT.steel),0,.07,0); add(crank,cyl(.018,.018,.02,MT.steel,'z',10));
       const rod=dyn(add(g,box(.012,H*.46,.012,MT.steel),.2,y0+H*.5,.08));
-      add(g,box(1.3,.44,zw*.66,MT.ductGlass),.75,y0+H*.5,0); frameLines(g,1.3,.44,zw*.66,0xa9c4e6,.5,.75,y0+H*.5,0);
+      add(g,box(1.3,.44,zw*.66,MT.ductGlass),.75,y0+H*.5,0); frameLines(g,1.3,.44,zw*.66,0x7288a6,.5,.75,y0+H*.5,0);
       const pick=()=>{ const cur=C.zones[i]&&C.zones[i].z; if(v.onZone&&cur) v.onZone(cur); };
       g.userData.pick=pick; if(big) v.tap(g,pick);
       const lab=v.label('',[L+1.45,i%2?y0-.05:y0+H+.25,cz],'sm',big&&z?pick:null,root); if(!big) lab.hide=true;
@@ -957,8 +981,8 @@ function mountAhu(host,id,big){
     [[C.cc,chw],[C.hc,hw]].forEach(([c,p])=>{ if(!c) return; const k=p==null?0:clamp(p/100,0,1);
       c.vv.set(p==null?0:p); c.vv.led.set(c.hot?0xff8a3d:0x5fb4ff,k>.03);
       const kc=c.vv.pos/100; c.c.set(.08+kc*.9+(kc>.05?Math.sin(t*2.6)*.06:0));
-      const kv=c.vv.pos/100; c.fl.on=kv>.02; c.fl.speed=.12+kv*3.2; const tc=c.hot?(x.hd!=null?x.hd+25:150):42, br=.3+.7*kv; c.fl.color=(kk,st,u,cc)=>tcol(kk?tc+(c.hot?-15:10):tc,cc).multiplyScalar(br);
-      const sc=tcol(c.hot?150:42,tmp); c.sup.set(sc,k>.03); c.ret.set(sc,k>.03); });
+      const kv=c.vv.pos/100; c.fl.on=kv>.02; c.fl.speed=.12+kv*3.2; const br=.45+.55*kv; c.fl.color=(kk,st,u,cc)=>wcol(c.hot?(kk?'hwr':'hws'):(kk?'chr':'chs'),null,cc).multiplyScalar(br);
+      c.sup.set(wcol(c.hot?'hws':'chs',null,tmp),k>.03); c.ret.set(wcol(c.hot?'hwr':'chr',null,tmp),k>.03); });
     C.drip.on=on&&chw!=null&&chw>15;
     // filter loading darkens the media
     const dp=num(x.filter_dp); C.fmat.color.set(0xf4eedd).lerp(new THREE.Color(0x8a7250),dp==null?0:clamp((dp-.25)/.9,0,1));
@@ -1014,7 +1038,7 @@ function buildFcu(v,s0,big){
   [[.1,-1],[.1,1],[Lc-.1,-1],[Lc-.1,1]].forEach(([x,s])=>{ add(root,cyl(.012,.012,sy-H,MT.steel,'y',6),x,H+(sy-H)/2,s*(D/2-.05)); add(root,box(.12,.02,.12,MT.steel),x,sy,s*(D/2-.05)); });
   add(root,box(Lc,.03,D,MT.galv),Lc/2,y0,0); add(root,box(Lc,H,.03,MT.galv),Lc/2,H/2,-D/2);
   add(root,box(Lc,.02,D,MT.roofGlass),Lc/2,H,0); add(root,box(Lc,H,.02,MT.casing),Lc/2,H/2,D/2);
-  frameLines(root,Lc,H,D,0xa9c4e6,.45,Lc/2,H/2,0);
+  frameLines(root,Lc,H,D,0x7288a6,.45,Lc/2,H/2,0);
   for(let i=0;i<7;i++){ const sl=add(root,box(.03,.08,D*.9,MT.galvDark),-.02,.08+i*.075,0); sl.rotation.z=.6; }
   const fm=MT.pleat.clone(); add(root,box(.08,H*.88,D*.88,fm),.16,H/2,0);
   const R0=.17, W=D*.55, bl=blower(root,R0,W,{mat:MT.paint,blades:22}); bl.g.position.set(.78,H*.45,0); bl.g.rotation.z=-Math.PI/2;
@@ -1022,11 +1046,11 @@ function buildFcu(v,s0,big){
   const cc=coil(root,.16,H*.86,D*.9,false); cc.g.position.set(1.55,H/2,0);
   const hc=coil(root,.12,H*.86,D*.9,true); hc.g.position.set(1.85,H/2,0);
   add(root,box(.5,.04,D*.94,MT.steel),1.6,.04,0);
-  add(root,box(.7,H*.7,D*.6,MT.ductGlass),Lc+.35,H/2,0); frameLines(root,.7,H*.7,D*.6,0xa9c4e6,.5,Lc+.35,H/2,0);
+  add(root,box(.7,H*.7,D*.6,MT.ductGlass),Lc+.35,H/2,0); frameLines(root,.7,H*.7,D*.6,0x7288a6,.5,Lc+.35,H/2,0);
   const dif=add(root,box(.55,.05,.55,MT.white),Lc+.45,-.02,0); add(root,box(.55,.7,.5,MT.ductGlass),Lc+.45,.15,0);
   const valves=[[1.55,0x3d8fd6,0],[1.85,0xe2603a,1]].map(([x,svc,hot])=>{
     const z0=D/2+.04, zv=D/2+.36;
-    const sup=pipeRun(root,[[x-.05,H*.2,z0],[x-.05,H*.2,zv],[x-.05,sy-.1,zv]],.028,svc,{noFlange:true,bend:.06});
+    svc=hot?SVC.hws:SVC.chs; const sup=pipeRun(root,[[x-.05,H*.2,z0],[x-.05,H*.2,zv],[x-.05,sy-.1,zv]],.028,svc,{noFlange:true,bend:.06});
     const ret=pipeRun(root,[[x+.05,H*.8,z0],[x+.05,H*.8,zv+.16],[x+.05,sy-.1,zv+.16]],.028,svc,{noFlange:true,bend:.06});
     const g=grp(root,x+.05,H*.8,zv-.02); g.rotation.y=Math.PI/2; const vv=v.tick(globe(g,.042));
     const fl=v.water([sup,ret],[1,0]); return {vv,sup,ret,fl,hot};
@@ -1041,7 +1065,7 @@ function buildFcu(v,s0,big){
     const chw=num(x.chw_vlv), hw=num(x.hw_vlv);
     cc.set(.08+clamp((chw||0)/100,0,1)*.9); hc.set(.08+clamp((hw||0)/100,0,1)*.9); hc.g.visible=true;
     valves.forEach((q,i)=>{ const p=i?hw:chw, kk=p==null?0:clamp(p/100,0,1); q.vv.set(p||0); q.vv.led.set(i?0xff8a3d:0x5fb4ff,kk>.03); q.fl.on=kk>.03; q.fl.speed=.1+kk*2.8;
-      const sc=tcol(i?(num(x.hwst)!=null?num(x.hwst):150):(num(x.chwst)!=null?num(x.chwst):42),tmp); q.sup.set(sc,kk>.03); q.ret.set(sc,kk>.03); q.fl.color=(a,b,c2,c)=>tcol(i?(a?135:150):(a?52:42),c); });
+      const wt=i?num(x.hwst):num(x.chwst); q.sup.set(wcol(i?'hws':'chs',wt,tmp),kk>.03); q.ret.set(wcol(i?'hwr':'chr',null,tmp),kk>.03); q.fl.color=(a,b,c2,c)=>wcol(i?(a?'hwr':'hws'):(a?'chr':'chs'),a?null:wt,c); });
     v.setLabel(lab,'Supply<b>'+f1(num(x.sat))+'°</b>','sm '+(x.sat!=null&&x.space!=null&&x.sat<x.space?'cold':'hot'));
     const hs=num(x.htg_sp), cs=num(x.clg_sp), hwt=num(x.hwst), cwt=num(x.chwst);
     v.setLabel(lr,'Room<b>'+f1(num(x.space))+'°</b>'+(hs!=null&&cs!=null?'Heat '+f1(hs)+'° · Cool '+f1(cs)+'°':x.space_sp!=null?'SP '+f1(num(x.space_sp))+'°':''),'sm');
@@ -1053,7 +1077,7 @@ function buildEf(v,s0,big){
   add(root,box(3.0,.08,2.4,MT.galvDark),0,-.36,0); add(root,box(3.0,.22,2.4,new THREE.MeshStandardMaterial({color:0xd9c36a,roughness:.95})),0,-.21,0);
   add(root,box(3.0,.06,2.4,MT.dark),0,-.07,0);
   // duct below and the room grille
-  add(root,box(.7,1.2,.7,MT.ductGlass),0,-.98,0); frameLines(root,.7,1.2,.7,0xa9c4e6,.5,0,-.98,0);
+  add(root,box(.7,1.2,.7,MT.ductGlass),0,-.98,0); frameLines(root,.7,1.2,.7,0x7288a6,.5,0,-.98,0);
   const gr=add(root,box(.9,.04,.9,MT.white),0,-1.6,0); for(let i=-3;i<=3;i++) add(root,box(.84,.045,.02,MT.galvDark),0,-1.6,i*.11);
   // curb, gravity backdraft damper
   [[0,.45],[0,-.45]].forEach(([x,z])=>add(root,box(1.0,.5,.06,MT.galv),x,.21,z)); [[.47,0],[-.47,0]].forEach(([x,z])=>add(root,box(.06,.5,.9,MT.galv),x,.21,z));
@@ -1084,7 +1108,7 @@ function buildZone(v,s0,big){
   [[1.3,0xe2603a],[.5,0x3d8fd6]].forEach(([y,c])=>{ add(root,box(1.5,.38,.7,MT.ductGlass),-1.6,y,0); frameLines(root,1.5,.38,.7,c,.6,-1.6,y,0); });
   const hd=v.tick(damper(root,.62,.32,2,{mat:bladeHot(),as:.8})); hd.g.position.set(-.9,1.3,0);
   const cd=v.tick(damper(root,.62,.32,2,{mat:bladeCold(),as:.8,init:100})); cd.g.position.set(-.9,.5,0);
-  add(root,box(1.4,1.3,.9,MT.ductGlass),0,.9,0); frameLines(root,1.4,1.3,.9,0xa9c4e6,.6,0,.9,0);
+  add(root,box(1.4,1.3,.9,MT.ductGlass),0,.9,0); frameLines(root,1.4,1.3,.9,0x7288a6,.6,0,.9,0);
   add(root,box(.9,.38,.6,MT.ductGlass),1.1,.9,0); add(root,box(.38,.9,.38,MT.ductGlass),1.45,.4,0);
   // ceiling and diffuser
   add(root,box(4.6,.04,2.6,new THREE.MeshStandardMaterial({color:0xdfe3e8,roughness:.9,map:texs().ceil,transparent:true,opacity:.55,depthWrite:false})),.2,-.12,0);
@@ -1161,31 +1185,48 @@ function buildRaypak(v,s0,big){
     v.setLabel(lr,'From Commons<b>'+f1(num(x.bldg_return)!=null?num(x.bldg_return):cold)+'°</b>','sm');
     v.setLabel(lp,'Boiler pump<b>'+(x.pump==null&&flow==null?'--':pon?'ON':'OFF')+'</b>'+(flow!=null?f1(flow)+' gpm':''),'sm '+(pon?'ok':'')); };
 }
+/* One burner, drawn from its own readings: flame, vent, gas valve and screen
+   follow the firing rate or status. o.dom: a domestic hot water boiler.
+   set(f,lock,name,t,none): none means the BAS gave no reading for it, and it
+   says so; it is never drawn firing on a guess. */
 function boilerUnit(v,p,o){
-  const MT=mats(), g=grp(p,o.x,0,o.z), w=o.w||1.2, h=o.h||1.75, d=o.d||1.0, cab=MT.boiler.clone();
-  add(g,box(w+.1,.1,d+.1,MT.dark),0,.05,0);
-  add(g,box(w,h,d,cab),0,.1+h/2,0); add(g,box(w+.02,.08,d+.02,MT.dark),0,.1+h,0);
-  add(g,box(w*.86,h*.82,.02,MT.dark),0,.1+h*.5,d/2+.005);
-  const scr=screen(g,w*.55,h*.16,256,0,.1+h*.82,d/2+.02);
-  const vp=grp(g,0,.1+h*.45,d/2+.02); add(vp,tor(.2,.035,MT.steel)); add(vp,cyl(.2,.2,.01,new THREE.MeshStandardMaterial({color:0x1a0c05,metalness:.2,roughness:.1,transparent:true,opacity:.55}),'z',24));
-  const fire=v.puff(vp,26,{life:.55,s0:.16,s1:.05,op:1,map:texs().soft,color:(k,c)=>c.setRGB(1,.55+.4*(1-k),.15*(1-k)),src:q=>{ q.p.set((Math.random()-.5)*.26,-.15,-.06); q.v.set((Math.random()-.5)*.05,.4+Math.random()*.3,0); }});
-  const gl=glow(vp,0x000000,1.2,0,0,.05);
-  const bm=grp(g,w/2+.14,.1+h*.3,0); add(bm,cyl(.16,.16,.22,MT.galvDark,'z',20)); const bmm=motor(bm,.26,.09); bmm.position.set(0,.2,0);
-  const bwh=grp(bm,0,0,.12); for(let k=0;k<6;k++){ const b=add(bwh,box(.02,.12,.01,MT.steel)); b.rotation.z=k*Math.PI/3; b.position.set(Math.sin(k*Math.PI/3)*.05,Math.cos(k*Math.PI/3)*.05,0); }
-  const fl=new THREE.PointLight(0xff7a2e,0,3.2,2); fl.position.set(0,.1+h*.45,d/2+.35); g.add(fl);
-  // gas train: pipe, regulator and the main gas valve with its open/shut indicator
-  const gt=grp(g,-w/2-.08,.1+h*.25,0); add(gt,cyl(.035,.035,.5,MT.yellow,'y',10),0,-.1,0); add(gt,box(.12,.1,.1,MT.dark),0,.12,0);
-  const gv=add(gt,box(.04,.04,.06,MT.red),0,.2,0);
-  const flueH=o.flueH||1.3; add(g,cyl(.13,.13,flueH,MT.steel,'y',20),-w*.25,.1+h+flueH/2,-d*.2); add(g,cyl(.16,.16,.08,MT.steel,'y',20),-w*.25,.1+h+flueH,-d*.2);
-  const smoke=v.puff(g,18,{life:2.4,s0:.18,s1:.6,op:.28,col:0xc7d0db,src:q=>{ q.p.set(-w*.25+(Math.random()-.5)*.06,.1+h+flueH+.08,-d*.2); q.v.set(.05,.45,0); }});
-  const L=led(g,w*.36,.1+h*.82,d/2+.02,.03);
-  const lab=o.label?v.label('',[0,.1+h+flueH+.25,0],'sm',null,g):null;
-  return {g,set(f,lock,name,t){ const on=f!=null&&f>2&&!lock;
-    fire.on=on; smoke.on=on; bwh.rotation.z+=on?.6:0; fl.intensity=on?(.8+1.4*clamp(f/100,0,1))*(1+.12*Math.sin(t*13)):0; gv.material=on?MT.green:MT.red; gl.material.color.setRGB(on?1:0,on?.45:0,on?.12:0).multiplyScalar(on?.6+.4*clamp(f/100,0,1)+.12*Math.sin(t*11):0);
-    L.set(lock?0xff5a47:on?0xffb347:0x4ee08f,true);
-    cab.emissive.set(lock?0x5a0000:0x000000); cab.emissiveIntensity=lock?.4+.3*Math.sin(t*6):0;
-    scr.draw(name+'|'+(lock?'L':on?Math.round(f):'I'),(gg,W,Hh)=>lcd(gg,W,Hh,[name+(lock?'  LOCKOUT':on?'  FIRING':'  STANDBY'),[lock?'CHECK BOILER':on?'RATE '+Math.round(f)+'%':'NO CALL',lock?'#ff6b5a':on?'#ffcf8a':'#7CFF8E']]));
-    if(lab) v.setLabel(lab,name+'<b>'+(lock?'LOCKOUT':on?Math.round(f)+'%':'IDLE')+'</b>','sm '+(lock?'bad':on?'hot':'')); }};
+  const MT=mats(), g=grp(p,o.x,0,o.z), w=o.w||1.2, h=o.h||1.75, d=o.d||1.0, y0=.14, zf=d/2, col=o.dom?0x3b6f8f:0x8f2f27;
+  const skin=new THREE.MeshStandardMaterial({color:0xaab6c4,metalness:.45,roughness:.34}), face=new THREE.MeshStandardMaterial({color:col,metalness:.35,roughness:.3}), stone=new THREE.MeshStandardMaterial({color:0x1b2532,metalness:.5,roughness:.45,emissive:0x000000});
+  [-1,1].forEach(a=>[-1,1].forEach(b=>add(g,box(.14,y0,.14,MT.dark),a*(w/2-.1),y0/2,b*(d/2-.1)))); // feet
+  add(g,box(w,h,d,skin),0,y0+h/2,0);
+  add(g,box(w*.98,h*.3,.05,face),0,y0+h*.84,zf+.012);               // control head
+  add(g,box(w*.94,h*.62,.04,stone),0,y0+h*.35,zf+.01);              // burner door
+  [-1,1].forEach(a=>{ for(let i=0;i<6;i++) add(g,box(.02,.045,d*.62,MT.dark),a*(w/2+.004),y0+h*.18+i*.085,0); }); // louvers
+  [-1,1].forEach(a=>add(g,box(.03,h*.96,.03,MT.galvDark),a*(w/2-.01),y0+h/2,zf-.01));
+  const scr=screen(g,w*.56,h*.16,256,-w*.08,y0+h*.85,zf+.041), L=led(g,w*.36,y0+h*.85,zf+.05,.035);
+  add(g,cyl(.045,.045,.03,MT.dark,'z',16),w*.36,y0+h*.77,zf+.045);
+  // burner window: a bar of flames behind glass
+  const ww=w*.72, wh2=h*.24, wy=y0+h*.36, vp=grp(g,0,wy,zf+.03); frameLines(vp,ww,wh2,.02,0xb4bfcc,1); [[0,wh2/2,ww+.05,.04],[0,-wh2/2,ww+.05,.04]].forEach(q=>add(vp,box(q[2],q[3],.05,MT.steel),q[0],q[1],0)); [-1,1].forEach(a=>add(vp,box(.04,wh2+.04,.05,MT.steel),a*ww/2,0,0));
+  const back=new THREE.MeshBasicMaterial({color:0x07090d,toneMapped:false}); add(vp,new THREE.Mesh(new THREE.PlaneGeometry(ww,wh2),back),0,0,.002);
+  const fire2={r:0}, NF=7, bars=[]; for(let i=0;i<NF;i++) bars.push(-ww*.4+i*ww*.8/(NF-1));
+  const blue=v.puff(vp,NF*3,{life:.42,s0:.11,s1:.05,op:1,map:texs().soft,color:(k,c)=>c.setRGB(.10,.34,1).multiplyScalar(1-k*.5),src:q=>{ q.p.set(bars[Math.floor(Math.random()*NF)],-wh2*.4,.012); q.v.set(0,.18,0); }});
+  const fire=v.puff(vp,NF*6,{life:.5,s0:.12,s1:.03,op:1,map:texs().soft,color:(k,c)=>c.setRGB(1,.62-.34*k,.16-.14*k),src:q=>{ const hi=.5+.5*(fire2.r||0); q.p.set(bars[Math.floor(Math.random()*NF)]+(Math.random()-.5)*.03,-wh2*.32,.014); q.v.set((Math.random()-.5)*.03,wh2*(.55+Math.random()*.7)*hi*1.4,0); }});
+  add(vp,new THREE.Mesh(new THREE.PlaneGeometry(ww,wh2),new THREE.MeshStandardMaterial({color:0x9fc0e6,metalness:.2,roughness:.05,transparent:true,opacity:.1,depthWrite:false})),0,0,.04);
+  const gl=glow(vp,0x000000,w*1.1,0,0,.07), fl=new THREE.PointLight(0xff7a2e,0,3,2); fl.position.set(0,wy,zf+.5); g.add(fl);
+  // combustion blower on the side
+  const bm=grp(g,w/2+.13,y0+h*.3,0); add(bm,cyl(.17,.17,.2,MT.galvDark,'x',24)); add(bm,cyl(.07,.07,.24,MT.black,'x',16)); const bmm=motor(bm,.24,.085); bmm.position.set(.18,0,0);
+  const bwh=dyn(grp(bm,.105,0,0)); for(let k=0;k<8;k++){ const a=k*Math.PI/4, b=add(bwh,box(.02,.075,.02,MT.steel),0,Math.cos(a)*.11,Math.sin(a)*.11); b.rotation.x=a; }
+  // gas train: pipe, cock and the main valve with its open or shut light
+  const gasM=new THREE.MeshStandardMaterial({color:SVC.gas,metalness:.3,roughness:.4}), gt=grp(g,-w/2-.12,y0+h*.22,0); add(gt,cyl(.035,.035,.62,gasM,'y',12),0,-.06,0); add(gt,cyl(.035,.035,.14,gasM,'x',12),.06,.24,0); add(gt,box(.13,.12,.12,MT.dark),0,.08,0); add(gt,box(.03,.03,.14,MT.red),0,-.16,.05);
+  const gvM=new THREE.MeshStandardMaterial({color:0xa8322a,metalness:.3,roughness:.4}); add(gt,cyl(.03,.03,.05,gvM,'y',12),0,.17,0);
+  // vent
+  const flueH=o.flueH||1.3, fx=-w*.22, fz=-d*.18; add(g,cyl(.18,.18,.05,MT.steel,'y',24),fx,y0+h+.02,fz); add(g,cyl(.13,.13,flueH,MT.steel,'y',24),fx,y0+h+flueH/2,fz); [.35,.72].forEach(k=>add(g,cyl(.14,.14,.05,MT.galvDark,'y',24),fx,y0+h+flueH*k,fz)); add(g,new THREE.Mesh(new THREE.ConeGeometry(.2,.12,24),MT.galvDark),fx,y0+h+flueH+.12,fz);
+  const smoke=v.puff(g,12,{life:2.2,s0:.12,s1:.5,op:.13,col:0xc7d6ea,src:q=>{ q.p.set(fx+(Math.random()-.5)*.06,y0+h+flueH+.16,fz); q.v.set(.05,.4,0); }});
+  // light strip at the foot: orange firing, green ready, red locked out, dark when there is no reading
+  const stripM=new THREE.MeshBasicMaterial({color:0x223047,toneMapped:false}); add(g,new THREE.Mesh(new THREE.BoxGeometry(w*.86,.03,.015),stripM),0,y0+.03,zf+.035);
+  const lab=o.label?v.label('',[0,y0+h+flueH+.2,0],'sm',null,g,2):null;
+  return {g,top:y0+h,set(f,lock,name,t,none){ const on=!none&&f!=null&&f>2&&!lock, r=clamp((f||0)/100,0,1);
+    fire2.r=r; fire.on=blue.on=on; smoke.on=on; bwh.rotation.x+=on?.5:0; fl.intensity=on?(1+1.6*r)*(1+.1*Math.sin(t*13)):0; gvM.color.set(on?0x5fd3a0:0xa8322a); gl.material.color.setRGB(on?1:0,on?.42:0,on?.1:0).multiplyScalar(on?.28+.3*r+.05*Math.sin(t*11):0);
+    back.color.set(on?0x2a0e04:0x07090d); L.set(lock?0xff5a47:on?0xffa23d:0x4ee08f,!none,1);
+    stripM.color.set(none?0x223047:lock?(Math.sin(t*5)>0?0xff5a47:0x5a140e):on?0xff8a3d:0x2f9a68);
+    stone.emissive.set(lock?0x5a0a06:0x000000); stone.emissiveIntensity=lock?.5:0;
+    const tx=none?'NO READING':lock?'LOCKOUT':on?'FIRING':'STANDBY'; scr.draw(name+tx+(on?Math.round(f):''),(gg,W,Hh)=>lcd(gg,W,Hh,[name,[on?'FIRING '+Math.round(f)+'%':tx,none?'#8a9db8':lock?'#ff8b80':on?'#ffcf8a':'#7CFF8E']]));
+    if(lab) v.setLabel(lab,name+'<b>'+(none?'No reading':lock?'LOCKOUT':on?Math.round(f)+'%':'Standby')+'</b>','sm '+(lock?'bad':on?'hot':'')); }};
 }
 function tankUnit(v,p,o){
   const MT=mats(), g=grp(p,o.x,0,o.z), r=o.r||.55, h=o.h||2.0;
@@ -1253,7 +1294,7 @@ function towerUnit(v,sc,x,z){ const MT=mats();
   const rainF=v.stream(TW,rain,70,{w:.035,len:.45,jit:.04,bend:0});
   const air=[]; for(let i=0;i<10;i++){ const s=i%2?1:-1, x=(Math.random()-.5)*tw*.8, y=.9+Math.random()*(th*.7); air.push([[x,y,s*(td/2+1.2)],[x,y,s*(td/2-.2)],[x*.6,y+.2,s*.4],[x*.3,.55+th+.4,0],[x*.3,.55+th+1.4,0]]); }
   const airF=v.stream(TW,air,60,{w:.09,len:.5,jit:.15,bend:.5});
-  const plume=v.puff(TW,46,{life:4.6,s0:.7,s1:2.6,op:.075,col:0xe8f0fa,drift:.18,src:q=>{ const a=Math.random()*Math.PI*2, rr=Math.random()*.8; q.p.set(Math.cos(a)*rr,.55+th+1.3,Math.sin(a)*rr); q.v.set((Math.random()-.5)*.15,.7+Math.random()*.3,(Math.random()-.5)*.15); }});
+  const plume=v.puff(TW,46,{life:4.6,s0:.7,s1:2.6,op:.04,col:0xc9dcf2,drift:.18,src:q=>{ const a=Math.random()*Math.PI*2, rr=Math.random()*.8; q.p.set(Math.cos(a)*rr,.55+th+1.3,Math.sin(a)*rr); q.v.set((Math.random()-.5)*.15,.7+Math.random()*.3,(Math.random()-.5)*.15); }});
   return {TW,twFan,rainF,airF,plume,basin}; }
 function walkinUnit(v,sc,x,z){ const MT=mats();
   const WK=grp(sc,x,0,z); add(WK,box(2.4,2.0,1.7,MT.white),0,1.0,0); add(WK,box(.8,1.6,.06,MT.galv),.5,.85,.88); frameLines(WK,2.4,2.0,1.7,0x8b98a8,.6,0,1.0,0);
@@ -1320,353 +1361,241 @@ function clubhouseUnit(v,sc,x,z){ const MT=mats();
   [-1,1].forEach(s=>{ for(let i=0;i<3;i++){ add(BL,box(.04,.55,.5,MT.white),s*(bw/2+.01),.85+(i%2)*1.1,-1.2+i*1.1); add(BL,box(.02,.48,.42,winMat),s*(bw/2+.03),.85+(i%2)*1.1,-1.2+i*1.1); } });
   return {BL,winMat,winGl}; }
 
-/* ----- Commons Raypak on the plant scenes (12/14): its own loop in the Commons
-   Mech 101, drawn beside the central plant so it can be found and tapped.
-   Boiler (VERSA), Taco boiler pump, supply and return to a small Commons
-   building. Reads blr.commons through blrVals(). */
-function raypakPlantUnit(v,sc,x,z,go){ const MT=mats();
-  const G=grp(sc,x,0,z);
-  add(G,box(7.4,.1,2.6,MT.concrete),1.6,-.02,0);
-  const B=boilerUnit(v,G,{x:-1.2,z:0,w:1.0,h:1.4,d:.9,flueH:1.0});
-  const pp=pump(G,{col:MT.green}); pp.g.position.set(.7,0,.55); pp.g.scale.setScalar(.6);
-  // Commons building
-  const cb=grp(G,4.6,0,0); add(cb,box(2.0,1.6,1.8,MT.stone),0,.8,0); add(cb,box(2.15,.12,1.95,MT.cream),0,1.62,0);
-  const rf=add(cb,new THREE.Mesh(new THREE.ConeGeometry(1.55,.8,4),MT.roof),0,2.08,0); rf.rotation.y=Math.PI/4; rf.scale.z=.92;
-  const wm=new THREE.MeshBasicMaterial({color:0xffd58a,toneMapped:false,transparent:true,opacity:.3});
-  [-.55,0,.55].forEach(xx=>{ add(cb,box(.34,.46,.03,MT.white),xx,.95,.91); add(cb,box(.28,.4,.02,wm),xx,.95,.925); });
-  const sup=pipeRun(G,[[-1.2,1.52,-.2],[-1.2,1.9,-.2],[3.6,1.9,-.2],[3.6,1.2,-.2]],.07,0xe2603a);
-  const ret=pipeRun(G,[[3.6,.5,.55],[1.32,.5,.55]],.07,0xc98a6a);
-  const dis=pipeRun(G,[[.35,.92,.58],[.35,1.1,.58],[-.4,1.1,.58],[-.4,.45,.58],[-.4,.45,0],[-.7,.45,0]],.07,0xc98a6a,{noFlange:true});
-  const st=p=>v.water([p]);
-  const Fs=st(sup), Fr=st(ret), Fd=st(dis);
-  const lab=v.label('',[-1.2,2.75,.4],'sm',go,G), lb=v.label('',[4.6,2.5,.4],'sm',go,G);
-  [B.g,pp.g,cb].forEach(o=>v.tap(o,go));
-  const tmp=new THREE.Color();
-  return {G,update(dt,t){
-    const r=typeof blrVals==='function'?blrVals('blr.commons'):null; if(!r||!r.found){ lab.hide=true; lb.hide=true; B.set(0,false,'RAYPAK',t); return; }
-    lab.hide=false; lb.hide=false;
-    const x=r.v||{}, live=!r.stale, fire=num(x.fire), err=num(x.err), flow=num(x.flow), lock=err!=null&&err>=1&&!(fire>2);
-    const pon=live&&(num(x.pump)!=null?num(x.pump)>=1:flow!=null?flow>1:fire>2), wf=pon&&!(flow!=null&&flow<=.5);
-    B.set(live?fire:0,lock,lock?'ERR '+Math.round(err):live?'RAYPAK':'NOT LIVE',t);
-    const hot=num(x.blr_hws)!=null?num(x.blr_hws):num(x.sys_supply), cold=num(x.blr_hwr)!=null?num(x.blr_hwr):num(x.bldg_return);
-    const sp=flow!=null&&flow>.5?clamp(flow/8,1,3.4):2;
-    [[sup,Fs,num(x.sys_supply)!=null?num(x.sys_supply):hot],[ret,Fr,num(x.bldg_return)!=null?num(x.bldg_return):cold],[dis,Fd,cold]].forEach(([p,f,tt])=>{ p.set(tcol(tt,tmp),wf); f.on=wf; f.speed=sp; f.color=(a,b,u,c)=>tcol(tt,c); });
-    pp.spin.rotation.x+=pon?dt*30:0; pp.led.set(pon&&!wf?0xff5a47:0x4ee08f,pon);
-    const bt=num(x.bldg_supply)!=null?num(x.bldg_supply):num(x.sys_supply); wm.opacity=bt==null?.2:clamp((bt-70)/90,.15,.8);
-    v.setLabel(lab,'Commons Raypak<b>'+(lock?'ERROR '+Math.round(err):!live?'NOT LIVE':fire>2?'FIRING '+Math.round(fire)+'%':'IDLE')+'</b>'+f1(num(x.sys_supply))+'°'+(x.sys_sp!=null?' / '+f0(num(x.sys_sp))+'°':'')+(flow!=null?' · '+f1(flow)+' gpm':''),'sm '+(lock?'bad':fire>2?'hot':''));
-    v.setLabel(lb,'Commons<b>'+f1(num(x.bldg_supply)!=null?num(x.bldg_supply):num(x.sys_supply))+'° / '+f1(num(x.bldg_return))+'°</b>to / from','sm hot');
-  }};
+/* ----- central plant (rebuilt 1/2) -----
+   Four lanes, each on its own floor pad and each in its own color, all feeding
+   the building on the right:
+     back     chilled water: tower, tower pump, PHX-1, York chiller, CHW pump
+     middle   heating hot water: its boilers and the HW pump
+     front    domestic hot water: its boilers, storage tank, recirc pump
+     far front  the Commons Raypak, a loop of its own with its own building
+   Which boilers hang on which loop is the HW_UNITS list below and nothing
+   else: add, drop or rename one there and the drawing, its pipes and its
+   label follow. From the Compass pages of Nov 14: the Heating Hot Water page
+   lists Boilers 3 and 4, the Domestic Hot Water page Boilers 1 and 2.
+   Reads: k is the prefix of its readings (b1_fire, b1_status, b1_alarm). */
+const HW_UNITS={
+  heat:[{n:'Boiler 3',k:'b1'},{n:'Boiler 4',k:'b2'}],
+  dhw:[{n:'Boiler 1',k:'b1'},{n:'Boiler 2',k:'b2'}]
+};
+/* A boiler's state from its readings. Firing needs a firing rate or a status;
+   nothing at all reads as "no reading". Old readings never fire. */
+function burner(x,k,live){
+  const f=num(x[k+'_fire']), st=num(x[k+'_status']), al=num(x[k+'_alarm']), none=f==null&&st==null&&al==null;
+  return {none:none||!live, f:!live?0:f!=null?f:st!=null&&st>=1?60:0, rate:f!=null, lock:live&&al!=null&&al>=1, old:!none&&!live};
 }
-
-/* ----- central plant ----- */
+function burnerText(b){ return b.old?'Not live':b.none?'No reading':b.lock?'ALARM':b.f>2?'Firing'+(b.rate?' '+Math.round(b.f)+'%':''):'Standby'; }
+/* Lane floor: a dark pad with a colored edge and its name on the floor. */
+function lane(p,x0,x1,z0,z1,col,name){
+  const w=x1-x0, d=z1-z0, x=(x0+x1)/2, z=(z0+z1)/2, MT=mats();
+  nofit(add(p,box(w,.1,d,MT.pad),x,-.05,z));
+  const m=new THREE.MeshBasicMaterial({color:col,toneMapped:false}), e=(a,b,X,Z)=>nofit(add(p,new THREE.Mesh(new THREE.BoxGeometry(a,.02,b),m),X,.012,Z)); e(w-.1,.05,x,z1-.07); e(w-.1,.05,x,z0+.07); e(.05,d-.1,x0+.07,z); e(.05,d-.1,x1-.07,z);
+  const t=ctex(1024,96,(g,W,H)=>{ g.clearRect(0,0,W,H); g.font='700 62px Figtree,system-ui,sans-serif'; g.textBaseline='middle'; g.fillStyle='#'+new THREE.Color(col).lerp(new THREE.Color(0xffffff),.45).getHexString(); g.fillText(name,8,H/2); });
+  const pl=nofit(add(p,new THREE.Mesh(new THREE.PlaneGeometry(7.4,.69),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,toneMapped:false,opacity:.9})),x0+4.0,.02,z1-.5)); pl.rotation.x=-Math.PI/2;
+}
+function pumpMat(c){ return new THREE.MeshStandardMaterial({color:c,metalness:.45,roughness:.32}); }
 function mountPlant(host){
-  const v=new View(host,{key:'plant',big:true,state:S.plant,az:-.36,el:.6,fov:30,fps:HQ?60:40,margin:.98});
-  const MT=mats(), sc=v.root;
-  // grounds
-  const gr=add(sc,new THREE.Mesh(new THREE.PlaneGeometry(36,20),MT.grass),1.5,-.06,0); gr.rotation.x=-Math.PI/2; gr.userData.nofit=true;
-  add(sc,box(14.2,.12,7.8,MT.floor),1.4,-.06,-.4);
-  add(sc,box(5.6,.2,4.8,MT.concrete),-9.6,-.02,-1.0);
-  add(sc,box(14.2,1.5,.22,MT.block),1.4,.75,-4.3); add(sc,box(.22,1.5,7.8,MT.block),-5.7,.75,-.4); add(sc,box(.22,1.5,7.8,MT.block),8.5,.75,-.4);
-  add(sc,box(14.4,.08,.3,MT.concrete),1.4,1.54,-4.3); add(sc,box(.3,.08,7.8,MT.concrete),-5.7,1.54,-.4); add(sc,box(.3,.08,7.8,MT.concrete),8.5,1.54,-.4);
-  // ---- York YK chiller ----
-  const {CH,evapM,condM,mot,bub,drops,chLed,beacon,bglow,ov,refr}=chillerUnit(v,sc,0,-1.2);
-  // ---- cooling tower (crossflow) ----
-  const {TW,twFan,rainF,airF,plume,basin}=towerUnit(v,sc,-9.6,-1.0);
-  // ---- walk-in (outside, front left) ----
-  const {WK,wkf,wscr}=walkinUnit(v,sc,-9.0,3.2);
-  // ---- walk-in freezer, cook line reach-in, bar cooler (front row) ----
-  const CB=coldBoxUnits(v,sc,-10.2,6.0);
-  // ---- pumps ----
-  const cwp=pump(sc,{col:new THREE.MeshStandardMaterial({color:0x2f8c94,metalness:.4,roughness:.4})}); cwp.g.position.set(-3.6,0,1.9);
-  const chp=pump(sc,{col:new THREE.MeshStandardMaterial({color:0x2f6fb0,metalness:.4,roughness:.4})}); chp.g.position.set(3.8,0,2.3);
-  const hwp=pump(sc,{col:new THREE.MeshStandardMaterial({color:0xc0552f,metalness:.4,roughness:.4})}); hwp.g.position.set(5.4,0,.7);
-  // ---- PHX-1 ----
-  const {PX,plates}=phxUnit(v,sc,-3.3,-3.4);
-  // ---- boilers ----
-  const B1=boilerUnit(v,sc,{x:5.2,z:-3.3,flueH:1.6}), B2=boilerUnit(v,sc,{x:6.8,z:-3.3,flueH:1.6});
-  const xt=grp(sc,7.9,0,-1.3); add(xt,cyl(.28,.28,.9,new THREE.MeshStandardMaterial({color:0x2d6fb5,metalness:.4,roughness:.4}),'y',24),0,.6,0); [-1,1].forEach(s=>add(xt,sph(.28,MT.paint,1,.4,1),0,.6+s*.45,0));
-  // ---- clubhouse ----
-  const {BL,winMat,winGl}=clubhouseUnit(v,sc,13.2,0);
-  const RPK=raypakPlantUnit(v,sc,-2.5,6.4,()=>typeof plMapTap==='function'?plMapTap('rpk'):null);
-  // trees around the clubhouse
-  [[10.0,3.6,1.0],[16.4,3.0,1.15],[16.6,-2.6,1.25],[10.2,-3.4,.9],[-12.6,3.6,1.0],[-13.0,-3.2,1.2]].forEach(([x,z,s])=>{ const t=grp(sc,x,0,z); add(t,cyl(.1*s,.14*s,1.0*s,MT.wood,'y',8),0,.5*s,0);
-    [[0,1.25,1.0],[0,1.85,.78],[0,2.35,.5]].forEach(([a,b,c])=>add(t,new THREE.Mesh(new THREE.ConeGeometry(c*s,1.0*s,10),new THREE.MeshStandardMaterial({color:0x2f5a34,roughness:.9})),a,b*s,0)); });
-  // ---- piping ----
-  const svc={cw:0x2fb0a8,cwr:0xd08a55,chs:0x3d8fd6,chr:0x7fb2e6,hws:0xe2603a,hwr:0xc98a6a,px:0x7fd8a6};
-  const P={
-    cws:pipeRun(sc,[[-8.0,.35,-2.6],[-5.0,.35,-2.6],[-5.0,.35,1.9],[-4.62,.62,1.9]],.14,svc.cw),
-    cws2:pipeRun(sc,[[-4.18,1.3,1.95],[-4.18,1.7,1.95],[-4.18,1.7,-.2],[-3.0,1.7,-.2],[-3.0,.62,-.2],[-3.0,.62,-1.95],[-2.25,.62,-1.95]],.14,svc.cw),
-    cwr:pipeRun(sc,[[-2.25,1.02,-1.95],[-2.6,1.02,-1.95],[-2.6,2.7,-1.95],[-7.4,2.7,-1.95],[-7.4,2.7,-2.55],[-8.5,4.15,-2.55]],.14,svc.cwr,{hang:3.2}),
-    chs:pipeRun(sc,[[2.25,.55,-.7],[2.7,.55,-.7],[2.7,.62,2.3],[3.18,.62,2.3]],.14,svc.chs),
-    chs2:pipeRun(sc,[[3.22,1.3,2.35],[3.22,2.2,2.35],[8.5,2.2,2.35],[10.4,2.2,1.6],[10.7,2.2,1.6]],.14,svc.chs,{hang:3.0}),
-    chr:pipeRun(sc,[[10.7,2.6,-1.6],[3.0,2.6,-1.6],[3.0,1.02,-1.6],[3.0,1.02,-.7],[2.25,1.02,-.7]],.14,svc.chr,{hang:3.2}),
-    hws:pipeRun(sc,[[5.0,2.25,-3.5],[5.0,2.5,-3.5],[6.6,2.5,-3.5],[7.4,2.5,-3.5],[7.4,.62,-3.5],[7.4,.62,-.5],[4.1,.62,-.5],[4.1,.62,.7],[4.38,.62,.7]],.1,svc.hws),
-    hws2:pipeRun(sc,[[4.82,1.3,.75],[4.82,1.85,.75],[10.7,1.85,.75]],.1,svc.hws),
-    hwr:pipeRun(sc,[[10.7,1.2,-.9],[8.1,1.2,-.9],[8.1,.32,-.9],[8.1,.32,-2.55],[4.4,.32,-2.55]],.1,svc.hwr),
-    px1:pipeRun(sc,[[-5.0,.35,-3.0],[-4.6,.35,-3.0],[-4.6,.4,-3.1],[-4.2,.4,-3.1]],.09,svc.px),
-    px2:pipeRun(sc,[[-4.2,1.4,-3.7],[-2.0,1.4,-3.7],[-2.0,2.6,-3.7],[3.0,2.6,-3.7],[3.0,2.6,-1.7]],.09,svc.px,{hang:3.2}),
-    wk:pipeRun(sc,[[-5.0,.35,1.2],[-7.4,.35,1.2],[-7.4,.35,3.2],[-7.8,.35,3.2]],.07,svc.cw)
-  };
-  [[6.6,2.5,-3.5]].forEach(([x])=>pipeRun(sc,[[x,2.25,-3.5],[x,2.5,-3.5]],.1,svc.hws));
-  [5.2,6.8].forEach(x=>pipeRun(sc,[[x,.32,-2.55],[x,.32,-2.85]],.1,svc.hwr,{noFlange:true}));
-  // valves: isolation butterflies with handwheels, motorized on PHX-1 and tower bypass
-  const VV=v.tick.bind(v);
-  const vS=[VV(valveOn(sc,P.cws,.85,'bfly')),VV(valveOn(sc,P.cws2,.12,'bfly')),VV(valveOn(sc,P.cwr,.12,'bfly')),VV(valveOn(sc,P.chs,.85,'bfly')),VV(valveOn(sc,P.chs2,.08,'bfly')),VV(valveOn(sc,P.chr,.92,'bfly')),VV(valveOn(sc,P.hws2,.12,'bfly')),VV(valveOn(sc,P.hwr,.5,'bfly'))];
-  const vPx1=VV(valveOn(sc,P.px1,.45,'bfly',{act:'elec',init:0})), vPx2=VV(valveOn(sc,P.px2,.08,'bfly',{act:'elec',init:0}));
-  const vWk=VV(valveOn(sc,P.wk,.5,'globe'));
-  // flows
-  const F={}; Object.entries(P).forEach(([k,p])=>{ F[k]=v.water([p]); });
-  // labels
-  const LB=(html,pos,cls)=>v.label(html,pos,cls);
-  const L={ch:LB('',[0,3.0,-.6]),tw:LB('',[-9.6,5.0,-1.0]),cwp:LB('',[-3.6,1.7,1.9],'sm'),chp:LB('',[4.2,1.4,2.5],'sm'),hwp:LB('',[5.6,1.4,.9],'sm'),
-    px:LB('',[-3.0,2.0,-3.4],'sm'),b1:LB('',[5.2,4.0,-3.3],'sm'),b2:LB('',[6.8,4.0,-3.3],'sm'),bl:LB('',[13.2,4.6,0]),walk:LB('',[-9.0,3.1,3.2],'sm'),
-    oa:LB('',[-1.8,4.4,-4.3],'sm'),chs:LB('',[9.4,2.5,2.35],'sm cold'),cw:LB('',[-6.4,3.05,-1.95],'sm')};
-  const tap=(obj,k)=>v.tap(obj,()=>typeof plxOpen==='function'?plxOpen(k):null);
-  tap(CH,'chiller'); tap(TW,'tower'); tap(WK,'walk'); tap(PX,'phx'); tap(BL,'bld'); tap(B1.g,'boil'); tap(B2.g,'boil'); tap(cwp.g,'cwp'); tap(chp.g,'chp'); tap(hwp.g,'hwp');
-  v.finish();
-  const tmp=new THREE.Color(); let spCh=0, spTw=0;
-  v.update=(V,dt,t)=>{
-    const run=!!V.run, fault=!!V.fault, cw=!!V.cwp, chwOn=!!V.chwp, chw=chwOn&&(V.flow==null||V.flow>50), hz=V.hz||0, hwOn=V.hwp!=null?!!V.hwp:false, hwFlow=hwOn&&!(V.hwFlow!=null&&V.hwFlow<5);
-    const fla=V.fla==null?(run?60:0):V.fla, k=clamp(fla/100,0,1);
-    spCh+=((run&&!fault?1:0)-spCh)*(dt?Math.min(1,dt*.6):1);
-    // chiller
-    evapM.emissiveIntensity=run?.2+.5*k:0; condM.emissiveIntensity=run?.15+.4*k:0; mot.material.emissiveIntensity=spCh*(.18+Math.sin(t*5)*.05);
-    bub.on=run&&!fault; drops.on=run&&!fault; refr(run&&!fault,k,dt);
-    chLed.set(fault?0xff5a47:run?0x4ee08f:0x8592a3,true);
-    beacon.material.color.set(fault&&Math.sin(t*8)>0?0xff3b2a:0x4a1410); bglow.material.color.set(fault&&Math.sin(t*8)>0?0xff3b2a:0x000000);
-    ov.draw((fault?'F':run?'R':'S')+f1(V.lchw)+f0(fla),(g,w,h)=>lcd(g,w,h,[fault?['SAFETY SHUTDOWN','#ff8a7a']:run?'SYSTEM RUN':'SYSTEM STOP','LCHW  '+f1(V.lchw)+' F','CHWR  '+f1(V.chwr)+' F','MOTOR '+(run?Math.round(fla):0)+' %FLA']));
-    v.setLabel(L.ch,'York YK chiller · '+(fault?'TRIPPED':run?'RUNNING':'OFF')+'<b>'+f1(V.lchw)+'° leaving</b>'+(run&&V.fla!=null?Math.round(V.fla)+'% FLA':''),fault?'bad':run?'ok':'');
-    // tower
-    spTw+=((hz>1?hz/60:0)-spTw)*(dt?Math.min(1,dt*.6):1);
-    twFan.rotation.y+=dt*spTw*14; rainF.on=cw; rainF.speed=4; rainF.color=(a,b,u,c)=>tcol(V.lcwt!=null?V.lcwt-(V.lcwt-(V.ecwt||V.lcwt))*u:null,c).lerp(tmp.set(0xffffff),.25);
-    airF.on=spTw>.05; airF.speed=1+3*spTw; airF.color=(a,b,u,c)=>tcol(V.oaDb,c).lerp(tmp.set(0xe8f0fa),u);
-    plume.on=cw&&spTw>.05; basin.material.emissiveIntensity=.35+.15*Math.sin(t*1.6);
-    v.setLabel(L.tw,'Cooling tower<b>'+f1(V.ecwt)+'° to chiller</b>'+(hz>1?Math.round(hz)+' Hz':'fan off')+(V.oaWb!=null?' · WB '+f0(V.oaWb)+'°':''),'cold');
-    // pumps
-    [[cwp,cw,L.cwp,'CW pump',0x4ee08f],[chp,chwOn,L.chp,'CHW pump',0x4ee08f],[hwp,hwOn,L.hwp,'HW pump',0x4ee08f]].forEach(([p,on,l,n,c])=>{ p.spin.rotation.x+=on?dt*30:0; p.led.set(c,on); v.setLabel(l,n+'<b>'+(on?'ON':'OFF')+'</b>','sm '+(on?'ok':'')); });
-    // PHX-1
-    plates.forEach((m,i)=>m.emissiveIntensity=V.phx?.25+.2*Math.sin(t*2+i*.4):0); vPx1.set(V.phx?100:0); vPx2.set(V.phx?100:0);
-    v.setLabel(L.px,'PHX-1<b>'+(V.phx?'FREE COOLING':'OFF')+'</b>','sm '+(V.phx?'ok':''));
-    // boilers
-    B1.set(V.b1,PLMODE==='demo'?V.bLock:V.bLock1,'B-1',t); B2.set(V.b2,PLMODE==='demo'?V.bLock&&(V.b2||0)>0:V.bLock2,'B-2',t);
-    const bl=(f,lk)=>lk?'LOCKOUT':f!=null&&f>2?Math.round(f)+'%':'IDLE';
-    v.setLabel(L.b1,'B-1<b>'+bl(V.b1,PLMODE==='demo'?V.bLock:V.bLock1)+'</b>','sm '+((V.b1||0)>2?'hot':'')); v.setLabel(L.b2,'B-2<b>'+bl(V.b2,V.bLock2)+'</b>','sm '+((V.b2||0)>2?'hot':''));
-    // loops
-    const set=(key,on,tt,sp)=>{ const p=P[key], f=F[key]; p.set(tcol(tt,tmp),on); f.on=on; f.speed=sp; f.color=(a,b,u,c)=>tcol(tt,c); };
-    set('cws',cw,V.ecwt,3); set('cws2',cw,V.ecwt,3); set('cwr',cw,V.lcwt,3); set('wk',cw,V.ecwt,1.4);
-    const chSp=clamp((V.flow||400)/130,1.2,5); set('chs',chw,V.chws!=null?V.chws:V.lchw,chSp); set('chs2',chw,V.chws!=null?V.chws:V.lchw,chSp); set('chr',chw,V.chwr,chSp);
-    set('hws',hwFlow,V.hws,2.4); set('hws2',hwFlow,V.hws,2.4); set('hwr',hwFlow,V.hwr,2.4);
-    set('px1',!!V.phx,V.ecwt,1.8); set('px2',!!V.phx,V.phxOut,1.8);
-    vS.forEach(x=>x.set(100)); vWk.set(cw?60:0); vWk.led.set(0x5fb4ff,cw);
-    v.setLabel(L.chs,'Chilled water<b>'+f1(V.chws!=null?V.chws:V.lchw)+'° / '+f1(V.chwr)+'°</b>'+(V.flow!=null?Math.round(V.flow)+' gpm':'supply / return'),'sm cold');
-    v.setLabel(L.cw,'Condenser water<b>'+f1(V.ecwt)+'° / '+f1(V.lcwt)+'°</b>in / out','sm');
-    // walk-in
-    wkf.rotation.y+=dt*(cw?14:0); const wt=V.walk;
-    wscr.draw(f1(wt),(g,w,h)=>{ g.fillStyle='#071226'; g.fillRect(0,0,w,h); g.font='800 '+Math.round(h*.6)+'px Figtree,system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillStyle=wt>41?'#ff6b5a':'#7fd8ff'; g.fillText(f1(wt)+'°F',w/2,h/2+4); });
-    v.setLabel(L.walk,'Walk-in<b>'+f1(wt)+'°</b>','sm '+(wt>41?'bad':'cold')); L.walk.hide=wt==null;
-    CB.update(V,dt);
-    // clubhouse, time of day
-    const h=V.hour==null?12:V.hour, night=h<6||h>=19.5?1:h<7.5?(7.5-h)/1.5:h>18?(h-18)/1.5:0;
-    winMat.opacity=.3+.65*night; winMat.color.set(V.chws>50?0xffb070:0xffd58a); winGl.forEach(g=>g.material.color.setRGB(.5*night,.36*night,.15*night));
-    v.rig.hemi.intensity=.5-.18*night; v.rig.key.intensity=1.55-.7*night;
-    v.setLabel(L.bl,'Clubhouse<b>'+f1(V.chws!=null?V.chws:V.lchw)+'° CHW · '+f0(V.hws)+'° HW</b>'+(V.hwFlow!=null?'heating '+Math.round(V.hwFlow)+' gpm':''),'');
-    v.setLabel(L.oa,'Outside<b>'+f0(V.oaDb)+'°</b>wet bulb '+f0(V.oaWb)+'°','sm');
-    RPK.update(dt,t);
-  };
-  return v;
-}
-
-
-/* ----- plant map (12/5): the Plant > Overview centerpiece -----
-   The same equipment models as the full drawing, laid out like a schematic so
-   it reads at a glance: tower, CW pump, chiller, CHW pump and clubhouse in one
-   line, PHX-1 behind the chiller, walk-in by the tower, and the heating line
-   (boilers, HW pump) in front. Straight pipe runs with glowing water colored
-   by its real temperature, moving at real flow. Wide screens see it from the
-   front; tall phone screens turn it so the plant runs top to bottom. */
-function mountPmap(host){
-  const v=new View(host,{key:'pmap',big:true,state:S.plant,az:-.14,el:.8,fov:28,fps:HQ?60:40,margin:1.0});
-  const MT=mats(), sc=v.root;
-  const gr=add(sc,new THREE.Mesh(new THREE.PlaneGeometry(40,32),MT.grass),.5,-.07,3.5); gr.rotation.x=-Math.PI/2; nofit(gr);
-  nofit(add(sc,box(16.0,.12,11.6,MT.floor),.3,-.06,1.4));
-  add(sc,box(5.0,.2,5.0,MT.concrete),-11,-.02,-1.2);
-  add(sc,box(16.0,1.1,.22,MT.block),.3,.55,-4.4); add(sc,box(16.2,.08,.3,MT.concrete),.3,1.14,-4.4);
-  // equipment
-  const {CH,evapM,condM,mot,bub,drops,chLed,beacon,bglow,ov,refr}=chillerUnit(v,sc,0,-1.2);
-  const {TW,twFan,rainF,airF,plume,basin}=towerUnit(v,sc,-11,-1.2);
-  const {WK,wkf,wscr}=walkinUnit(v,sc,-11,5.2);
-  const {PX,plates}=phxUnit(v,sc,-4.9,-3.7);
-  const {BL,winMat,winGl}=clubhouseUnit(v,sc,12.5,1.8);
-  const pm=c=>new THREE.MeshStandardMaterial({color:c,metalness:.4,roughness:.4});
-  const cwp=pump(sc,{col:pm(0x2f8c94)}); cwp.g.position.set(-4.6,0,1.6);
-  const chp=pump(sc,{col:pm(0x2f6fb0)}); chp.g.position.set(5.0,0,1.6);
-  const hwp=pump(sc,{col:pm(0xc0552f)}); hwp.g.position.set(2.6,0,5.0);
-  const B1=boilerUnit(v,sc,{x:-2.2,z:5.8,flueH:1.3}), B2=boilerUnit(v,sc,{x:-.6,z:5.8,flueH:1.3});
-  const RPK=raypakPlantUnit(v,sc,-4.4,9.2,()=>typeof plMapTap==='function'&&plMapTap('rpk'));
-  [[9.0,-2.6,1.0],[16.4,-1.4,1.2],[16.0,5.4,1.1],[-14.2,2.4,1.1],[-14.0,-3.6,1.25],[8.4,7.4,.9]].forEach(([x,z,k])=>{ const t=nofit(grp(sc,x,0,z)); add(t,cyl(.1*k,.14*k,1.0*k,MT.wood,'y',8),0,.5*k,0);
-    [[1.25,1.0],[1.85,.78],[2.35,.5]].forEach(([b,c])=>add(t,new THREE.Mesh(new THREE.ConeGeometry(c*k,1.0*k,10),new THREE.MeshStandardMaterial({color:0x2f5a34,roughness:.9})),0,b*k,0)); });
-  // piping
-  const svc={cw:0x2fb0a8,cwr:0xd08a55,chs:0x3d8fd6,chr:0x7fb2e6,hws:0xe2603a,hwr:0xc98a6a,px:0x7fd8a6};
-  const P={
-    cws:pipeRun(sc,[[-9.45,.35,-.2],[-7,.35,-.2],[-7,.35,1.6],[-5.62,.62,1.6]],.14,svc.cw),
-    cws2:pipeRun(sc,[[-5.18,1.3,1.65],[-5.18,1.7,1.65],[-3.2,1.7,1.65],[-3.2,1.7,-1.95],[-3.2,.62,-1.95],[-2.25,.62,-1.95]],.14,svc.cw),
-    cwr:pipeRun(sc,[[-2.25,1.02,-1.95],[-2.7,1.02,-1.95],[-2.7,2.8,-1.95],[-8.6,2.8,-1.95],[-8.6,2.8,-2.55],[-9.9,4.15,-2.55]],.14,svc.cwr,{hang:3.4}),
-    wk:pipeRun(sc,[[-7,.35,1.6],[-7,.35,5.2],[-9.75,.35,5.2]],.07,svc.cw),
-    px1:pipeRun(sc,[[-7,.35,-.2],[-7,.35,-3.4],[-5.85,.4,-3.4]],.09,svc.px),
-    px2:pipeRun(sc,[[-3.75,1.4,-3.7],[-3.0,1.4,-3.7],[-3.0,3.0,-3.7],[3.3,3.0,-3.7],[3.3,3.0,.4],[3.3,2.75,.4]],.09,svc.px,{hang:3.4}),
-    chs:pipeRun(sc,[[2.25,.55,-.7],[2.9,.55,-.7],[2.9,.62,1.6],[3.98,.62,1.6]],.14,svc.chs),
-    chs2:pipeRun(sc,[[4.42,1.3,1.65],[4.42,2.2,1.65],[9.95,2.2,1.65]],.14,svc.chs,{hang:3.0}),
-    chr:pipeRun(sc,[[9.95,2.6,.4],[3.3,2.6,.4],[3.3,1.02,.4],[3.3,1.02,-.7],[2.25,1.02,-.7]],.14,svc.chr,{hang:3.4}),
-    hws:pipeRun(sc,[[-2.4,2.0,5.6],[-2.4,2.4,5.6],[.6,2.4,5.6],[.6,.62,5.6],[.6,.62,5.0],[1.58,.62,5.0]],.1,svc.hws),
-    hws2:pipeRun(sc,[[2.02,1.3,5.05],[2.02,1.85,5.05],[8.6,1.85,5.05],[8.6,1.85,3.2],[9.95,1.85,3.2]],.1,svc.hws),
-    hwr:pipeRun(sc,[[9.95,1.2,2.6],[8.2,1.2,2.6],[8.2,1.2,4.2],[4.2,1.2,4.2],[4.2,.32,4.2],[-2.2,.32,4.2]],.1,svc.hwr)
-  };
-  pipeRun(sc,[[-.8,2.0,5.6],[-.8,2.4,5.6]],.1,svc.hws);
-  [-2.2,-.6].forEach(x=>pipeRun(sc,[[x,.32,4.2],[x,.32,5.3]],.1,svc.hwr,{noFlange:true}));
-  const VV=v.tick.bind(v);
-  const vS=[VV(valveOn(sc,P.cws,.85,'bfly')),VV(valveOn(sc,P.cwr,.1,'bfly')),VV(valveOn(sc,P.chs,.85,'bfly')),VV(valveOn(sc,P.chr,.93,'bfly')),VV(valveOn(sc,P.hws2,.1,'bfly')),VV(valveOn(sc,P.hwr,.55,'bfly'))];
-  const vPx1=VV(valveOn(sc,P.px1,.5,'bfly',{act:'elec',init:0})), vPx2=VV(valveOn(sc,P.px2,.1,'bfly',{act:'elec',init:0}));
-  const vWk=VV(valveOn(sc,P.wk,.6,'globe'));
-  const F={}; Object.entries(P).forEach(([k,p])=>{ F[k]=v.water([p]); });
-  // labels: one per piece of equipment, one per loop
+  const v=new View(host,{key:'plant',name:'Central plant',big:true,state:S.plant,az:-.24,el:.62,fov:26,fps:HQ?60:40,margin:1.0,stage:false});
+  const MT=mats(), sc=v.root, K=SVC;
+  // ground: one large dark disc under everything
+  const gd=nofit(add(sc,new THREE.Mesh(new THREE.CircleGeometry(21,72),new THREE.MeshBasicMaterial({map:texs().disc,transparent:true,depthWrite:false})),0,-.12,.6)); gd.rotation.x=-Math.PI/2; gd.renderOrder=-3;
+  const sm=new THREE.ShadowMaterial({opacity:.42}); sm.depthWrite=false; const sh=nofit(add(sc,new THREE.Mesh(new THREE.PlaneGeometry(36,28),sm),0,-.1,.6)); sh.rotation.x=-Math.PI/2; sh.userData.shade=true; sh.renderOrder=-1;
+  lane(sc,-13.1,5.9,-7.7,-1.8,K.chs,'Chilled water'); lane(sc,-7.0,5.9,-1.5,1.7,K.hws,'Heating hot water'); lane(sc,-7.0,5.9,2.0,5.3,0xe2913a,'Domestic hot water'); lane(sc,-7.0,10.4,5.6,8.6,0xb87a5c,'Commons hot water, separate loop');
+  // ---- chilled water lane
+  const {CH,evapM,condM,mot,bub,drops,chLed,beacon,bglow,ov,refr}=chillerUnit(v,sc,-1.6,-5);
+  const {TW,twFan,rainF,airF,plume,basin}=towerUnit(v,sc,-11.1,-5.6);
+  const {WK,wkf,wscr}=walkinUnit(v,sc,-11.3,-2.75);
+  const {PX,plates}=phxUnit(v,sc,4.1,-6.7);
+  const cwp=pump(sc,{col:pumpMat(0x1e8c72)}); cwp.g.position.set(-6.3,0,-2.75);
+  const chp=pump(sc,{col:pumpMat(0x2468b0)}); chp.g.position.set(3.9,0,-3.1);
+  // ---- heating lane
+  const hz=-.35, hx=i=>-5+i*1.75, heat=HW_UNITS.heat.map((u,i)=>Object.assign({},u,{x:hx(i),B:boilerUnit(v,sc,{x:hx(i),z:hz,flueH:1.0})}));
+  const hwp=pump(sc,{col:pumpMat(0xb84a26)}); hwp.g.position.set(1.5,0,.7);
+  const xt=grp(sc,4.4,0,-.6); add(xt,cyl(.27,.27,.8,MT.york,'y',28),0,.62,0); [-1,1].forEach(q=>add(xt,sph(.27,MT.york,1,.45,1),0,.62+q*.4,0)); [0,1,2].forEach(i=>add(xt,cyl(.02,.02,.26,MT.steel,'y',8),Math.cos(i*2.1)*.2,.13,Math.sin(i*2.1)*.2));
+  // ---- domestic lane
+  const dz=3.15, dom=HW_UNITS.dhw.map((u,i)=>Object.assign({},u,{x:hx(i),B:boilerUnit(v,sc,{x:hx(i),z:dz,w:1.1,h:1.6,flueH:1.0,dom:true})}));
+  const T=tankUnit(v,sc,{x:-.5,z:3.5,r:.72,h:1.9});
+  const rcp=pump(sc,{col:pumpMat(0x9a7a3a)}); rcp.g.position.set(3.2,0,4.5); rcp.g.scale.setScalar(.72); rcp.g.rotation.y=Math.PI;
+  // ---- buildings
+  const {BL,winMat,winGl}=clubhouseUnit(v,sc,10.1,-1.0); BL.scale.setScalar(1.18);
   const go=k=>()=>typeof plMapTap==='function'&&plMapTap(k);
-  const L={tw:v.label('',[-11,5.4,-1.2],'',go('tower')),cw:v.label('',[-6.1,2.3,1.65],'sm'),ch:v.label('',[.6,3.3,-1.6],'',go('chiller')),
-    chw:v.label('',[7.0,2.55,1.65],'sm cold'),bl:v.label('',[12.5,4.7,1.8],'',go('bld')),walk:v.label('',[-11,2.6,5.2],'sm',go('walk')),
-    px:v.label('',[-5.4,2.3,-3.9],'sm',go('phx')),blr:v.label('',[-1.4,4.0,5.8],'',go('boil')),hw:v.label('',[5.6,2.2,5.05],'sm hot')};
-  [[CH,'chiller'],[TW,'tower'],[WK,'walk'],[PX,'phx'],[BL,'bld'],[B1.g,'boil'],[B2.g,'boil']].forEach(([o,k])=>v.tap(o,go(k)));
+  const RPK=raypakPlantUnit(v,sc,-5,6.9,go('rpk'));
+  // ---- piping
+  const last=u=>u[u.length-1].x, P={
+    cws:pipeRun(sc,[[-9.4,.35,-4.8],[-8.1,.35,-4.8],[-8.1,.35,-2.75],[-7.35,.62,-2.75]],.15,K.cws),
+    cws2:pipeRun(sc,[[-6.88,1.3,-2.7],[-6.88,1.8,-2.7],[-5.1,1.8,-2.7],[-5.1,1.8,-5.75],[-5.1,.62,-5.75],[-3.86,.62,-5.75]],.15,K.cws),
+    cwr:pipeRun(sc,[[-3.86,1.02,-5.75],[-4.4,1.02,-5.75],[-4.4,2.75,-5.75],[-8.4,2.75,-5.75],[-8.4,2.75,-6.95],[-8.4,4.15,-6.95],[-9.9,4.15,-6.95]],.15,K.cwr),
+    wk:pipeRun(sc,[[-8.1,.35,-2.75],[-10.05,.35,-2.75]],.07,K.cws),
+    px1:pipeRun(sc,[[-5.1,1.8,-5.75],[-5.1,1.8,-7.2],[2.6,1.8,-7.2],[2.6,1.4,-7.0],[3.15,1.4,-7.0]],.09,K.cws),
+    px2:pipeRun(sc,[[3.15,.4,-6.4],[2.5,.4,-6.4],[2.5,.4,-5.2],[1.9,.5,-4.6]],.09,K.chs),
+    chs:pipeRun(sc,[[.66,.55,-4.5],[1.9,.55,-4.5],[1.9,.62,-3.0],[2.88,.62,-3.0]],.15,K.chs),
+    chs2:pipeRun(sc,[[3.32,1.3,-2.95],[3.32,2.0,-2.95],[7.25,2.0,-2.95]],.15,K.chs),
+    chr:pipeRun(sc,[[7.25,2.55,-2.2],[6.4,2.55,-2.2],[6.4,2.55,-4.9],[1.3,2.55,-4.9],[1.3,1.02,-4.9],[.66,1.02,-4.5]],.15,K.chr),
+    hws:pipeRun(sc,[[heat[0].x,1.85,hz-.3],[heat[0].x,2.3,hz-.3],[-.6,2.3,hz-.3],[-.6,.62,hz-.3],[-.6,.62,.7],[.48,.62,.7]],.12,K.hws),
+    hws2:pipeRun(sc,[[.92,1.3,.75],[.92,1.95,.75],[7.25,1.95,.75]],.12,K.hws),
+    hwr:pipeRun(sc,[[7.25,1.0,.05],[6.3,1.0,.05],[6.3,.34,.05],[6.3,.34,hz-.85],[heat[0].x,.34,hz-.85],[heat[0].x,.34,hz-.48]],.12,K.hwr),
+    dh1:pipeRun(sc,[[dom[0].x,1.7,dz-.3],[dom[0].x,2.1,dz-.3],[-1.9,2.1,dz-.3],[-1.9,1.8,3.5],[-1.18,1.8,3.5]],.1,K.hws),
+    drt:pipeRun(sc,[[-1.18,.5,3.5],[-1.9,.5,3.5],[-1.9,.34,dz-.85],[dom[0].x,.34,dz-.85],[dom[0].x,.34,dz-.48]],.1,K.hwr),
+    dout:pipeRun(sc,[[-.5,2.42,3.5],[-.5,2.85,3.5],[6.6,2.85,3.5],[6.6,2.85,1.0],[7.25,2.85,1.0]],.1,K.hws),
+    rc:pipeRun(sc,[[7.25,.45,1.15],[6.6,.45,1.15],[6.6,.45,4.5],[3.94,.45,4.5]],.07,K.hwr),
+    rc2:pipeRun(sc,[[3.62,.94,4.46],[3.62,1.3,4.46],[1.3,1.3,4.46],[1.3,1.3,3.5],[.24,1.3,3.5]],.07,K.hwr),
+    cold:pipeRun(sc,[[.9,.45,5.2],[.9,.45,3.3],[.15,.45,3.3]],.08,K.cold)
+  };
+  const H2=heat.slice(1).map(u=>pipeRun(sc,[[u.x,1.85,hz-.3],[u.x,2.24,hz-.3]],.11,K.hws,{noFlange:true})), HR2=heat.slice(1).map(u=>pipeRun(sc,[[u.x,.34,hz-.8],[u.x,.34,hz-.48]],.11,K.hwr,{noFlange:true}));
+  const D2=dom.slice(1).map(u=>pipeRun(sc,[[u.x,1.7,dz-.3],[u.x,2.1,dz-.3]],.09,K.hws,{noFlange:true})), DR2=dom.slice(1).map(u=>pipeRun(sc,[[u.x,.34,dz-.8],[u.x,.34,dz-.48]],.09,K.hwr,{noFlange:true}));
+  // valves
+  const VV=v.tick.bind(v), vS=[['cws2',.1],['chs2',.1],['chr',.1],['hws2',.14],['hwr',.35],['dout',.12]].map(([k,u])=>VV(valveOn(sc,P[k],u,'bfly')));
+  const vPx1=VV(valveOn(sc,P.px1,.55,'bfly',{act:'elec',init:0})), vPx2=VV(valveOn(sc,P.px2,.12,'bfly',{act:'elec',init:0})), vWk=VV(valveOn(sc,P.wk,.5,'globe'));
+  const F={}; Object.entries(P).forEach(([k,p])=>{ F[k]=v.water([p]); });
+  const FH=H2.map(p=>v.water([p])), FHR=HR2.map(p=>v.water([p])), FD=D2.map(p=>v.water([p])), FDR=DR2.map(p=>v.water([p]));
+  // ---- labels, most important first when room is short
+  const L={tw:v.label('',[-11.1,4.9,-5.6],'cw',go('tower'),null,5), ch:v.label('',[-1.6,2.7,-5],'',go('chiller'),null,9), bl:v.label('',[10.1,4.6,-1.0],'',go('bld'),null,6),
+    chw:v.label('',[5.3,2.1,-2.95],'cold',go('chp'),null,8), hw:v.label('',[4.6,2.05,.75],'hot',go('hwp'),null,8), px:v.label('',[4.1,1.9,-6.7],'sm',go('phx'),null,2), walk:v.label('',[-11.3,2.6,-2.75],'sm',go('walk'),null,1), tank:v.label('',[-.5,2.3,3.5],'hot',go('dhw'),null,7)};
+  heat.forEach(u=>u.l=v.label('',[u.x-.26,2.9,hz-.2],'sm',go('boil'),null,6)); dom.forEach(u=>u.l=v.label('',[u.x-.24,2.8,dz-.2],'sm',go('dhw'),null,5));
+  [[CH,'chiller'],[TW,'tower'],[WK,'walk'],[PX,'phx'],[BL,'bld'],[cwp.g,'cwp'],[chp.g,'chp'],[hwp.g,'hwp'],[T.g,'dhw']].forEach(([o,k])=>v.tap(o,go(k))); heat.forEach(u=>v.tap(u.B.g,go('boil'))); dom.forEach(u=>v.tap(u.B.g,go('dhw')));
+  // color key
+  const es=window.LANG==='es', ke=v.keyEl=document.createElement('div'); ke.className='h3key'; ke.innerHTML=[['--chws',es?'Agua helada':'Chilled water'],['--hws',es?'Agua caliente':'Hot water'],['--cws',es?'Agua de torre':'Tower water'],['',es?'Tono claro = retorno':'Lighter shade is the return']].map(([c,t])=>'<span>'+(c?'<i style="background:var('+c+')"></i>':'')+t+'</span>').join(''); host.appendChild(ke);
   v.finish();
-  // tall screens: turn the plant so it runs top (tower) to bottom (clubhouse)
-  const fit0=v.fit.bind(v);
-  v.fit=(w,h)=>{ const port=h>w*1.05; if(port!==v.port){ v.port=port; sc.rotation.y=port?-Math.PI/2:0; v.el=port?1.02:.8; v.az=port?.1:-.14; v.margin=port?.96:1.0; v.finish(); v.sz=w+'x'+h; } fit0(w,h); };
+  // a tall phone window looks down the lanes, so the plant fills it top to bottom
+  const fit0=v.fit.bind(v); v.fit=(w,h,snap)=>{ const port=h>w*1.02; if(port!==v.port){ const was=v.off&&v.rs&&!v.rs.hidden; v.port=port; v.az0=port?-1.34:-.24; v.el0=port?.9:.62; if(!was){ v.az=v.az0; v.el=v.el0; } v.dm=null; } fit0(w,h,snap); };
   const tmp=new THREE.Color(); let spCh=0, spTw=0, almT=-9, alm={};
   v.update=(V,dt,t)=>{
-    if(t-almT>.5){ almT=t; alm={}; try{ (typeof plAlarms==='function'?plAlarms():[]).forEach(a=>{ const e=typeof PL_EQ!=='undefined'?PL_EQ[a.rule]:''; if(e) alm[e]=alm[e]==='bad'||a.level==='critical'?'bad':'warn'; }); }catch(e){} }
-    const flag=(k,c)=>alm[k]?'bad':c;
-    const run=!!V.run, fault=!!V.fault, cw=!!V.cwp, chwOn=!!V.chwp, chw=chwOn&&(V.flow==null||V.flow>50), hz=V.hz||0, hwOn=V.hwp!=null?!!V.hwp:(V.hwFlow!=null&&V.hwFlow>5), hwFlow=hwOn&&!(V.hwFlow!=null&&V.hwFlow<5);
+    if(t-almT>.5||t<almT){ almT=t; alm={}; try{ (typeof plAlarms==='function'?plAlarms():[]).forEach(a=>{ const e=typeof PL_EQ!=='undefined'?PL_EQ[a.rule]:''; if(e) alm[e]=alm[e]==='bad'||a.level==='critical'?'bad':'warn'; }); }catch(e){} }
+    const flag=(k,c)=>alm[k]==='bad'?'bad':c, phone=(host.clientWidth||v.host.clientWidth)<520, more=x=>phone?'':x;
+    const run=!!V.run, fault=!!V.fault, cw=!!V.cwp, chwOn=!!V.chwp, chw=chwOn&&(V.flow==null||V.flow>50), hz2=V.hz||0;
     const fla=V.fla==null?(run?60:0):V.fla, k=clamp(fla/100,0,1);
     spCh+=((run&&!fault?1:0)-spCh)*(dt?Math.min(1,dt*.6):1);
-    evapM.emissiveIntensity=run?.2+.5*k:0; condM.emissiveIntensity=run?.15+.4*k:0; mot.material.emissiveIntensity=spCh*(.18+Math.sin(t*5)*.05);
+    evapM.emissiveIntensity=run?.15+.4*k:0; condM.emissiveIntensity=run?.1+.3*k:0; mot.material.emissiveIntensity=spCh*.14;
     bub.on=run&&!fault; drops.on=run&&!fault; refr(run&&!fault,k,dt); chLed.set(fault?0xff5a47:run?0x4ee08f:0x8592a3,true);
     beacon.material.color.set(fault&&Math.sin(t*8)>0?0xff3b2a:0x4a1410); bglow.material.color.set(fault&&Math.sin(t*8)>0?0xff3b2a:0x000000);
     ov.draw((fault?'F':run?'R':'S')+f1(V.lchw)+f0(fla),(g,w,h)=>lcd(g,w,h,[fault?['SAFETY SHUTDOWN','#ff8a7a']:run?'SYSTEM RUN':'SYSTEM STOP','LCHW  '+f1(V.lchw)+' F','CHWR  '+f1(V.chwr)+' F','MOTOR '+(run?Math.round(fla):0)+' %FLA']));
-    const sp=typeof PLMODE!=='undefined'&&PLMODE==='demo'&&typeof PLSIM!=='undefined'&&PLSIM?PLSIM.sp:null;
-    v.setLabel(L.ch,'York YK chiller · '+(fault?'TRIPPED':run?'RUNNING':'OFF')+'<b>'+f1(V.lchw)+'° leaving</b>'+(fault?String(V.fault).slice(0,34):(run?Math.round(fla)+'% FLA':'')+(sp!=null?(run?' · ':'')+'set '+f1(sp)+'°':'')),flag('chiller',fault?'bad':run?'ok':''));
-    spTw+=((hz>1?hz/60:0)-spTw)*(dt?Math.min(1,dt*.6):1);
-    twFan.rotation.y+=dt*spTw*14; rainF.on=cw; rainF.speed=4; rainF.color=(a,b,u,c)=>tcol(V.lcwt!=null?V.lcwt-(V.lcwt-(V.ecwt||V.lcwt))*u:null,c).lerp(tmp.set(0xffffff),.25);
-    airF.on=spTw>.05; airF.speed=1+3*spTw; airF.color=(a,b,u,c)=>tcol(V.oaDb,c).lerp(tmp.set(0xe8f0fa),u);
-    plume.on=cw&&spTw>.05; basin.material.emissiveIntensity=.35+.15*Math.sin(t*1.6);
-    v.setLabel(L.tw,'Cooling tower<b>'+(hz>1?Math.round(hz)+' Hz':'Fan off')+'</b>'+(V.oaWb!=null?'wet bulb '+f0(V.oaWb)+'°':''),flag('tower','cold'));
-    [[cwp,cw],[chp,chwOn],[hwp,hwOn]].forEach(([p,on])=>{ p.spin.rotation.x+=on?dt*30:0; p.led.set(0x4ee08f,on); });
+    v.setLabel(L.ch,'York chiller, '+(fault?'tripped':run?'running':'off')+'<b>'+f1(V.lchw)+'° leaving</b>'+more(fault?esc3(String(V.fault)).slice(0,34):run&&V.fla!=null?Math.round(V.fla)+'% motor load':''),flag('chiller',fault?'bad':run?'ok':''));
+    spTw+=((hz2>1?hz2/60:0)-spTw)*(dt?Math.min(1,dt*.6):1);
+    twFan.rotation.y+=dt*spTw*14; rainF.on=cw; rainF.speed=4; rainF.color=(a,b,u,c)=>wcol('cwr',null,c);
+    airF.on=spTw>.05; airF.speed=1+3*spTw; airF.color=(a,b,u,c)=>c.set(0x9db2cb).multiplyScalar(.8);
+    plume.on=cw&&spTw>.05; basin.material.emissiveIntensity=.35;
+    v.setLabel(L.tw,'Cooling tower, '+(hz2>1?'fan '+Math.round(hz2)+' Hz':'fan off')+'<b>'+(phone?f0(V.ecwt)+'° / '+f0(V.lcwt)+'°':f1(V.ecwt)+'° out, '+f1(V.lcwt)+'° back')+'</b>'+more(V.oaDb!=null?f0(V.oaDb)+'° outside'+(V.oaWb!=null?', wet bulb '+f0(V.oaWb)+'°':''):''),flag('tower','cw'));
     plates.forEach((m,i)=>m.emissiveIntensity=V.phx?.25+.2*Math.sin(t*2+i*.4):0); vPx1.set(V.phx?100:0); vPx2.set(V.phx?100:0);
-    v.setLabel(L.px,'PHX-1 free cooling<b>'+(V.phx?'ON':'OFF')+'</b>',flag('phx',V.phx?'ok':''));
-    const lk1=typeof PLMODE!=='undefined'&&PLMODE==='demo'?V.bLock:V.bLock1, lk2=typeof PLMODE!=='undefined'&&PLMODE==='demo'?V.bLock&&(V.b2||0)>0:V.bLock2;
-    B1.set(V.b1,lk1,'B-1',t); B2.set(V.b2,lk2,'B-2',t);
-    const bl=(f,lk)=>lk?'LOCKOUT':f!=null&&f>2?Math.round(f)+'%':'idle';
-    v.setLabel(L.blr,'Boilers<b>B-1 '+bl(V.b1,lk1)+' · B-2 '+bl(V.b2,lk2)+'</b>',flag('boil',lk1||lk2?'bad':(V.b1||0)>2||(V.b2||0)>2?'hot':''));
-    const set=(key,on,tt,s)=>{ const p=P[key], f=F[key]; p.set(tcol(tt,tmp),on); f.on=on; f.speed=s; f.color=(a,b,u,c)=>tcol(tt,c); };
-    set('cws',cw,V.ecwt,3); set('cws2',cw,V.ecwt,3); set('cwr',cw,V.lcwt,3); set('wk',cw,V.ecwt,1.4);
-    const chSp=clamp((V.flow||400)/130,1.2,5), chs=V.chws!=null?V.chws:V.lchw; set('chs',chw,chs,chSp); set('chs2',chw,chs,chSp); set('chr',chw,V.chwr,chSp);
-    set('hws',hwFlow,V.hws,2.4); set('hws2',hwFlow,V.hws,2.4); set('hwr',hwFlow,V.hwr,2.4);
-    set('px1',!!V.phx,V.ecwt,1.8); set('px2',!!V.phx,V.phxOut,1.8);
-    vS.forEach(x=>x.set(100)); vWk.set(cw?60:0); vWk.led.set(0x5fb4ff,cw);
-    v.setLabel(L.cw,'Condenser water<b>'+f1(V.ecwt)+'° / '+f1(V.lcwt)+'°</b>'+(cw?'to chiller / to tower':'CW pump off'),'sm');
-    v.setLabel(L.chw,'Chilled water<b>'+f1(chs)+'° / '+f1(V.chwr)+'°</b>'+(chwOn?(V.flow!=null?Math.round(V.flow)+' gpm':'supply / return'):'CHW pump off'),'sm cold');
-    v.setLabel(L.hw,'Hot water<b>'+f0(V.hws)+'° / '+f0(V.hwr)+'°</b>'+(hwOn?(V.hwFlow!=null?Math.round(V.hwFlow)+' gpm':'supply / return'):'HW pump off'),'sm hot');
-    wkf.rotation.y+=dt*(cw?14:0); const wt=V.walk;
-    wscr.draw(f1(wt),(g,w,h)=>{ g.fillStyle='#071226'; g.fillRect(0,0,w,h); g.font='800 '+Math.round(h*.6)+'px Figtree,system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillStyle=wt>41?'#ff6b5a':'#7fd8ff'; g.fillText(f1(wt)+'°F',w/2,h/2+4); });
-    v.setLabel(L.walk,'Walk-in<b>'+f1(wt)+'°</b>',flag('walk',wt>41?'bad':'cold')); L.walk.hide=wt==null;
+    v.setLabel(L.px,'PHX-1 free cooling<b>'+(V.phx?'On':'Off')+'</b>','sm '+flag('phx',V.phx?'ok':''));
+    // pumps: the coupler turns only on a pump that reads on
+    const H=typeof blrVals==='function'?blrVals('blr.heat'):{v:{}}, hx2=H.v||{}, hLive=!H.stale, D=typeof blrVals==='function'?blrVals('dhw'):{v:{}}, dx=D.v||{}, dLive=!D.stale;
+    const hwOn=V.hwp!=null?!!V.hwp:(V.hwFlow!=null&&V.hwFlow>5), hwFlow=hLive&&hwOn&&!(V.hwFlow!=null&&V.hwFlow<5), rcOn=dLive&&num(dx.recirc)>=1;
+    [[cwp,cw],[chp,chwOn],[hwp,hwOn&&hLive],[rcp,rcOn]].forEach(([p,on])=>{ p.spin.rotation.x+=on?dt*30:0; p.led.set(0x4ee08f,on); });
+    // burners
+    const demo=typeof PLMODE!=='undefined'&&PLMODE==='demo', hv=Object.assign({},hx2); ['b1','b2'].forEach(q=>{ if(V[q]!=null) hv[q+'_fire']=V[q]; }); const lk={b1:demo?V.bLock:V.bLock1,b2:demo?V.bLock&&(V.b2||0)>0:V.bLock2};
+    const draw=(u,x,live,extra)=>{ const b=burner(x,u.k,live); if(extra){ b.lock=true; b.none=false; } u.b=b; u.B.set(b.f,b.lock,u.n.toUpperCase(),t,b.none); v.setLabel(u.l,u.n+'<b>'+burnerText(b)+'</b>','sm '+(b.lock?'bad':b.f>2&&!b.none?'hot':'')); };
+    heat.forEach(u=>draw(u,hv,hLive,lk[u.k])); dom.forEach(u=>draw(u,dx,dLive));
+    // loops
+    const set=(key,on,svc,tt,s2)=>{ const p=P[key], f=F[key]; p.set(wcol(svc,tt,tmp),on); f.on=on; f.speed=s2; f.color=(a,b,u,c)=>wcol(svc,tt,c); }, one=(p,f,on,svc,tt,s2)=>{ p.set(wcol(svc,tt,tmp),on); f.on=on; f.speed=s2; f.color=(a,b,u,c)=>wcol(svc,tt,c); };
+    set('cws',cw,'cws',null,2.2); set('cws2',cw,'cws',null,2.2); set('cwr',cw,'cwr',null,2.2); set('wk',cw,'cws',null,1.2);
+    const cs=clamp((V.flow||400)/180,1,4), chs=V.chws!=null?V.chws:V.lchw; set('chs',chw,'chs',V.lchw,cs); set('chs2',chw,'chs',chs,cs); set('chr',chw,'chr',V.chwr,cs);
+    set('px1',!!V.phx,'cws',null,1.6); set('px2',!!V.phx,'chs',V.phxOut,1.6);
+    const hs=V.hwFlow!=null?clamp(V.hwFlow/32,1,3.2):1.9; set('hws',hwFlow,'hws',V.hws,hs); set('hws2',hwFlow,'hws',V.hws,hs); set('hwr',hwFlow,'hwr',V.hwr,hs); H2.forEach((p,i)=>one(p,FH[i],hwFlow,'hws',V.hws,hs)); HR2.forEach((p,i)=>one(p,FHR[i],hwFlow,'hwr',V.hwr,hs));
+    // domestic: boiler water moves while a boiler fires; the recirc line when its pump reads on. Use at the taps isn't metered, so that pipe holds its color and stays still unless the recirc pump is moving it.
+    const tk=num(dx.tank), any=dom.some(u=>u.b.f>2&&!u.b.none&&!u.b.lock); set('dh1',any,'hws',tk,1.6); set('drt',any,'hwr',tk!=null?tk-10:null,1.6); D2.forEach((p,i)=>{ const q=dom[i+1].b, on=q.f>2&&!q.none&&!q.lock; one(p,FD[i],on,'hws',tk,1.6); one(DR2[i],FDR[i],on,'hwr',tk,1.6); });
+    set('dout',rcOn,'hws',tk,1.1); set('rc',rcOn,'hwr',tk,1.1); set('rc2',rcOn,'hwr',tk,1.1); set('cold',false,'cold',null,1);
+    T.set(tk,tk!=null?tk-14:null,any); vS.forEach(x=>x.set(100)); vWk.set(cw?60:0); vWk.led.set(0x5fb4ff,cw);
+    v.setLabel(L.tank,(phone?'Domestic':'Domestic hot water')+'<b>'+(tk==null?'No reading':f0(tk)+'° tank')+'</b>'+more((dx.tank_sp!=null?'Set '+f0(num(dx.tank_sp))+'°, ':'')+'recirc '+(dx.recirc==null?'not read':rcOn?'on':'off')),tk==null?'':tk<110&&dLive?'bad':'hot');
+    v.setLabel(L.chw,'Chilled water<b>'+(phone?f0(chs)+'° / '+f0(V.chwr)+'°':f1(chs)+'° out, '+f1(V.chwr)+'° back')+'</b>'+more('Pump '+(chwOn?'on'+(V.flow!=null?', '+Math.round(V.flow)+' gpm':''):'off')),'cold');
+    v.setLabel(L.hw,(phone?'Heating':'Heating hot water')+'<b>'+(V.hws==null&&V.hwr==null?'No reading':phone?f0(V.hws)+'° / '+f0(V.hwr)+'°':f0(V.hws)+'° out, '+f0(V.hwr)+'° back')+'</b>'+more('Pump '+(V.hwp==null&&V.hwFlow==null?'not read':hwOn&&hLive?'on'+(V.hwFlow!=null?', '+Math.round(V.hwFlow)+' gpm':''):'off')),flag('boil',V.hws==null?'':'hot'));
+    wkf.rotation.y+=dt*(cw?14:0); const wt=V.walk; wscr.draw(f1(wt),(g,w,h)=>{ g.fillStyle='#071226'; g.fillRect(0,0,w,h); g.font='800 '+Math.round(h*.6)+'px Figtree,system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillStyle=wt>41?'#ff6b5a':'#7fd8ff'; g.fillText(f1(wt)+'°F',w/2,h/2+4); });
+    v.setLabel(L.walk,'Walk-in<b>'+f1(wt)+'°</b>','sm '+flag('walk',wt>41?'bad':'cold')); L.walk.hide=wt==null;
     const dT=V.chwr!=null&&chs!=null?V.chwr-chs:null, tons=dT!=null&&V.flow!=null&&chw?Math.max(0,Math.round(V.flow*dT/24)):null;
-    const h=V.hour==null?12:V.hour, night=h<6||h>=19.5?1:h<7.5?(7.5-h)/1.5:h>18?(h-18)/1.5:0;
-    winMat.opacity=.3+.65*night; winMat.color.set(chs>50?0xffb070:0xffd58a); winGl.forEach(g=>g.material.color.setRGB(.5*night,.36*night,.15*night));
-    v.rig.hemi.intensity=.5-.18*night; v.rig.key.intensity=1.55-.7*night;
-    v.setLabel(L.bl,'Clubhouse<b>'+(tons!=null?'≈ '+tons+' tons cooling':'No cooling load')+'</b>'+(dT!=null?'CHW delta T '+f1(dT)+'°':''),flag('bld',''));
-    RPK.update(dt,t);
+    const h=V.hour==null?12:V.hour, night=h<6||h>=19.5?1:h<7.5?(7.5-h)/1.5:h>18?(h-18)/1.5:0; winMat.opacity=.35+.6*night; winGl.forEach(g=>g.material.color.setRGB(.34*night,.22*night,.08*night));
+    v.setLabel(L.bl,'Clubhouse<b>'+(tons!=null?'About '+tons+' tons'+(phone?'':' of cooling'):chwOn?'Cooling':'No cooling')+'</b>',flag('bld',''));
+    RPK.update(dt,t,phone);
   };
   return v;
 }
+/* Commons Raypak (Mech 101): its boiler, boiler pump and the Commons building. */
+function raypakPlantUnit(v,sc,x,z,go){ const MT=mats(), K=SVC, G=grp(sc,x,0,z);
+  const B=boilerUnit(v,G,{x:0,z:0,w:1.15,h:1.45,d:.95,flueH:.9});
+  const pp=pump(G,{col:pumpMat(0x24674a)}); pp.g.position.set(3.0,0,.75); pp.g.scale.setScalar(.7); pp.g.rotation.y=Math.PI;
+  const cb=grp(G,13.2,0,-.1); add(cb,box(3.2,2.0,2.3,MT.stone),0,1.0,0); add(cb,box(3.35,.13,2.45,MT.cream),0,2.03,0); add(cb,box(3.3,.18,2.4,MT.cream),0,.09,0);
+  const rf=add(cb,new THREE.Mesh(new THREE.ConeGeometry(2.5,1.0,4),MT.roof),0,2.58,0); rf.rotation.y=Math.PI/4; rf.scale.z=.74;
+  const wm=new THREE.MeshBasicMaterial({color:0xffd58a,toneMapped:false,transparent:true,opacity:.3}); [-1.1,-.37,.37,1.1].forEach(q=>{ add(cb,box(.42,.66,.04,MT.white),q,1.15,1.15); add(cb,new THREE.Mesh(new THREE.BoxGeometry(.34,.56,.03),wm),q,1.15,1.17); });
+  const sup=pipeRun(G,[[.3,1.6,-.25],[.3,2.05,-.25],[10.9,2.05,-.25],[10.9,1.3,-.25],[11.6,1.3,-.25]],.09,K.hws), ret=pipeRun(G,[[11.6,.44,.75],[3.74,.44,.75]],.09,K.hwr), dis=pipeRun(G,[[3.41,.94,.71],[3.41,1.25,.71],[1.2,1.25,.71],[1.2,.5,.71],[1.2,.5,.1],[.7,.5,.1]],.09,K.hwr);
+  const Fs=v.water([sup]), Fr=v.water([ret]), Fd=v.water([dis]), lab=v.label('',[0,2.6,-.1],'sm',go,G,5), lb=v.label('',[13.2,2.95,-.1],'sm',go,G,4);
+  [B.g,pp.g,cb].forEach(o=>v.tap(o,go)); const tmp=new THREE.Color();
+  return {G,update(dt,t,phone){
+    const r=typeof blrVals==='function'?blrVals('blr.commons'):null, x2=r&&r.found?r.v||{}:{}, live=!!(r&&r.found&&!r.stale), R=rpkState(x2,live);
+    B.set(R.f,R.lock,R.lock?'ERROR '+Math.round(R.err):'RAYPAK',t,R.none);
+    [[sup,Fs,'hws',R.out],[ret,Fr,'hwr',R.back],[dis,Fd,'hwr',R.cold]].forEach(([p,f,s,tt])=>{ p.set(wcol(s,tt,tmp),R.water); f.on=R.water; f.speed=R.speed; f.color=(a,b,u,c)=>wcol(s,tt,c); });
+    pp.spin.rotation.x+=R.pump?dt*30:0; pp.led.set(R.pump&&!R.water?0xff5a47:0x4ee08f,R.pump);
+    const bt=num(x2.bldg_supply)!=null?num(x2.bldg_supply):num(x2.sys_supply); wm.opacity=bt==null?.2:clamp((bt-70)/90,.15,.8);
+    v.setLabel(lab,'Commons Raypak<b>'+R.text+'</b>'+(phone?'':num(x2.flow)!=null?f0(num(x2.flow))+' gpm':''),'sm '+(R.lock?'bad':R.f>2&&!R.none?'hot':''));
+    v.setLabel(lb,'Commons<b>'+(bt==null&&num(x2.bldg_return)==null?'No reading':phone?f0(bt)+'° / '+f0(num(x2.bldg_return))+'°':f0(bt)+'° out, '+f0(num(x2.bldg_return))+'° back')+'</b>','sm hot');
+  }};
+}
+/* One reading of the Commons Raypak for both of its drawings. */
+function rpkState(x,live){
+  const f=num(x.fire), err=num(x.err), flow=num(x.flow), none=!live||(f==null&&err==null&&num(x.sys_supply)==null), lock=live&&err!=null&&err>=1&&!(f>2);
+  const pump=live&&(num(x.pump)!=null?num(x.pump)>=1:flow!=null?flow>1:f>2), water=pump&&!(flow!=null&&flow<=.5);
+  const hot=num(x.blr_hws)!=null?num(x.blr_hws):num(x.sys_supply), cold=num(x.blr_hwr)!=null?num(x.blr_hwr):num(x.bldg_return);
+  return {f:live?f||0:0,err,lock,none,pump,water,hot,cold,out:num(x.sys_supply)!=null?num(x.sys_supply):hot,back:num(x.bldg_return)!=null?num(x.bldg_return):cold,speed:flow!=null&&flow>.5?clamp(flow/10,1,2.8):1.8,
+    text:!live&&(f!=null||num(x.sys_supply)!=null)?'Not live':none?'No reading':lock?'Error '+Math.round(err):f>2?'Firing '+Math.round(f)+'%':'Standby'};
+}
 
-/* ----- boiler rooms ----- */
+/* ----- boiler rooms: heating (Boilers 3 and 4) and domestic (Boilers 1 and 2) ----- */
 function mountBlr(host,id){
-  const v=new View(host,{key:'blr.'+id,big:true,state:S.blr(id),az:-.5,el:.42,fov:30,fps:40,margin:1.0});
-  const MT=mats(), sc=v.root, dhw=id==='dhw';
-  add(sc,box(9.4,.12,5.4,MT.floor),.6,-.06,0); add(sc,box(9.4,1.6,.2,MT.block),.6,.8,-2.7); add(sc,box(.2,1.6,5.4,MT.block),-4.1,.8,0);
-  const B1=boilerUnit(v,sc,{x:-2.6,z:-1.6,label:false}), B2=boilerUnit(v,sc,{x:-1.0,z:-1.6,label:false});
-  const svcH=0xe2603a, svcR=dhw?0x5fa8e6:0xc98a6a;
-  let T=null, P={}, F={}, pp;
+  const dhw=id==='dhw', v=new View(host,{key:'blr.'+id,name:dhw?'Domestic hot water':'Heating boilers',big:true,state:S.blr(id),az:-.42,el:.4,fov:28,fps:HQ?60:40,margin:1.0});
+  const MT=mats(), sc=v.root, K=SVC, N=dhw?HW_UNITS.dhw:HW_UNITS.heat, x0=-3.3, gap=1.8, us=N.map((u,i)=>Object.assign({},u,{x:x0+i*gap,B:boilerUnit(v,sc,{x:x0+i*gap,z:-1.0,w:1.25,h:1.8,d:1.05,flueH:.9,dom:dhw})})), xe=x0+(N.length-1)*gap;
+  add(sc,box(10.6,.1,4.6,MT.pad),.9,-.05,0);
+  let T=null, P={}, pp;
   if(dhw){
-    T=tankUnit(v,sc,{x:1.6,z:-.8,r:.7,h:2.1});
-    pp=pump(sc,{col:MT.green}); pp.g.position.set(3.6,0,1.2); pp.g.scale.setScalar(.7);
-    P.h1=pipeRun(sc,[[-2.6,1.95,-1.9],[-2.6,2.35,-1.9],[1.6,2.35,-1.9],[1.6,2.35,-.8],[1.6,2.75,-.8]],.08,svcH);
-    P.h2=pipeRun(sc,[[-1.0,1.95,-1.9],[-1.0,2.35,-1.9]],.08,svcH);
-    P.ret=pipeRun(sc,[[1.0,.45,-.8],[.2,.45,-.8],[.2,.35,-.8],[.2,.35,-1.0],[-2.6,.35,-1.0],[-2.6,.35,-1.6]],.08,0x7fb2e6);
-    P.out=pipeRun(sc,[[1.6,2.95,-.8],[1.6,3.1,-.8],[5.3,3.1,-.8]],.08,svcH,{hang:3.6});
-    P.rc=pipeRun(sc,[[5.3,.43,1.2],[3.55,.43,1.2]],.06,0xffa070);
-    P.rc2=pipeRun(sc,[[3.2,.9,1.24],[3.2,1.3,1.24],[2.2,1.3,1.24],[2.2,1.3,-.2],[2.2,.8,-.4]],.06,0xffa070);
-    P.cold=pipeRun(sc,[[-4.0,.6,1.6],[.9,.6,1.6],[.9,.6,-.4],[1.1,.6,-.6]],.07,0x3d8fd6);
+    T=tankUnit(v,sc,{x:1.3,z:-.7,r:.8,h:2.2}); pp=pump(sc,{col:pumpMat(0x9a7a3a)}); pp.g.position.set(4.2,0,1.25); pp.g.scale.setScalar(.8); pp.g.rotation.y=Math.PI;
+    P.h1=pipeRun(sc,[[x0,1.9,-1.3],[x0,2.45,-1.3],[-.1,2.45,-1.3],[-.1,2.05,-.7],[.55,2.05,-.7]],.1,K.hws); P.ret=pipeRun(sc,[[.55,.55,-.7],[-.1,.55,-.7],[-.1,.36,-1.9],[x0,.36,-1.9],[x0,.36,-1.5]],.1,K.hwr);
+    P.out=pipeRun(sc,[[1.3,2.75,-.7],[1.3,3.2,-.7],[6.1,3.2,-.7]],.1,K.hws); P.rc=pipeRun(sc,[[6.1,.5,1.25],[5.02,.5,1.25]],.07,K.hwr); P.rc2=pipeRun(sc,[[4.66,1.05,1.2],[4.66,1.5,1.2],[3.0,1.5,1.2],[3.0,1.5,-.7],[2.12,1.5,-.7]],.07,K.hwr); P.cold=pipeRun(sc,[[-.9,.45,2.2],[-.9,.45,.9],[1.3,.45,.9],[1.3,.45,.1]],.08,K.cold);
   }else{
-    pp=pump(sc,{col:new THREE.MeshStandardMaterial({color:0xc0552f,metalness:.4,roughness:.4})}); pp.g.position.set(2.0,0,1.0);
-    const xt=grp(sc,3.6,0,-1.8); add(xt,cyl(.32,.32,1.0,new THREE.MeshStandardMaterial({color:0x2d6fb5,metalness:.4,roughness:.4}),'y',24),0,.65,0); [-1,1].forEach(s=>add(xt,sph(.32,MT.paint,1,.4,1),0,.65+s*.5,0));
-    const as=grp(sc,.6,2.4,-1.9); add(as,cyl(.22,.22,.8,MT.steel,'y',20)); [-1,1].forEach(s=>add(as,sph(.22,MT.steel,1,.5,1),0,s*.4,0)); add(as,cyl(.04,.04,.2,MT.brass,'y',8),0,.55,0);
-    P.h1=pipeRun(sc,[[-2.6,1.95,-1.9],[-2.6,2.4,-1.9],[1.2,2.4,-1.9],[1.2,.62,-1.9],[1.2,.62,1.0],[.98,.62,1.0]],.1,svcH);
-    P.h2=pipeRun(sc,[[-1.0,1.95,-1.9],[-1.0,2.4,-1.9]],.1,svcH);
-    P.out=pipeRun(sc,[[1.42,1.3,1.05],[1.42,2.0,1.05],[5.3,2.0,1.05]],.1,svcH);
-    P.ret=pipeRun(sc,[[5.3,.35,-.6],[-2.6,.35,-.6],[-2.6,.35,-1.1]],.1,svcR);
-    pipeRun(sc,[[-1.0,.35,-.6],[-1.0,.35,-1.1]],.1,svcR,{noFlange:true});
-    pipeRun(sc,[[3.6,.3,-1.4],[3.6,.3,-.6]],.04,svcR,{noFlange:true});
+    pp=pump(sc,{col:pumpMat(0xb84a26)}); pp.g.position.set(2.6,0,.9);
+    const xt=grp(sc,4.6,0,-1.3); add(xt,cyl(.34,.34,1.1,MT.york,'y',28),0,.75,0); [-1,1].forEach(q=>add(xt,sph(.34,MT.york,1,.45,1),0,.75+q*.55,0)); [0,1,2].forEach(i=>add(xt,cyl(.025,.025,.26,MT.steel,'y',8),Math.cos(i*2.1)*.26,.13,Math.sin(i*2.1)*.26));
+    const as=grp(sc,.6,2.45,-1.3); add(as,cyl(.22,.22,.7,MT.galv,'y',24)); [-1,1].forEach(q=>add(as,sph(.22,MT.galv,1,.5,1),0,q*.35,0)); add(as,cyl(.04,.04,.2,MT.brass,'y',10),0,.52,0);
+    P.h1=pipeRun(sc,[[x0,1.9,-1.3],[x0,2.45,-1.3],[1.0,2.45,-1.3],[1.0,.62,-1.3],[1.0,.62,.9],[1.58,.62,.9]],.12,K.hws); P.out=pipeRun(sc,[[2.02,1.3,.95],[2.02,2.1,.95],[6.1,2.1,.95]],.12,K.hws);
+    P.ret=pipeRun(sc,[[6.1,.38,-.6],[1.9,.38,-.6],[1.9,.38,-1.95],[x0,.38,-1.95],[x0,.38,-1.5]],.12,K.hwr); pipeRun(sc,[[4.6,.24,-1.3],[4.6,.38,-.72]],.04,K.hwr,{noFlange:true});
   }
-  Object.entries(P).forEach(([k,p])=>{ F[k]=v.water([p]); });
-  const vv=[]; Object.values(P).forEach(p=>{ if(p.len>2.5) vv.push(v.tick(valveOn(sc,p,.2,'bfly'))); });
-  const lab={b1:v.label('',[-2.6,3.7,-1.6],'sm'),b2:v.label('',[-1.0,3.7,-1.6],'sm'),out:v.label('',[4.2,dhw?3.5:2.45,dhw?-.8:1.05],'sm hot'),ret:v.label('',[4.2,.85,dhw?1.2:-.6],'sm'),pump:v.label('',[dhw?3.6:2.0,dhw?1.3:1.75,dhw?1.2:1.0],'sm')};
-  if(dhw) lab.tank=v.label('',[1.6,3.4,-.8]);
-  v.finish();
-  const tmp=new THREE.Color();
+  const r=dhw?.1:.12, U=us.slice(1).map(u=>pipeRun(sc,[[u.x,1.9,-1.3],[u.x,2.4,-1.3]],r,K.hws,{noFlange:true})), UR=us.slice(1).map(u=>pipeRun(sc,[[u.x,dhw?.36:.38,-1.9],[u.x,dhw?.36:.38,-1.5]],r,K.hwr,{noFlange:true})), F={};
+  Object.entries(P).forEach(([k,p])=>F[k]=v.water([p])); const FU=U.map(p=>v.water([p])), FR=UR.map(p=>v.water([p]));
+  const vv=[['out',.25],['ret',.3]].map(([k,u])=>v.tick(valveOn(sc,P[k],u,'bfly')));
+  us.forEach(u=>u.l=v.label('',[u.x,3.0,-1.1],'sm',null,null,6));
+  const lab={out:v.label('',[5.2,dhw?3.25:2.15,dhw?-.7:.95],'hot',null,null,7),ret:v.label('',[5.5,dhw?.5:.4,dhw?1.25:-.6],'sm',null,null,3),pump:v.label('',[dhw?3.7:3.3,dhw?.95:1.1,dhw?1.25:.9],'sm',null,null,4)}; if(dhw) lab.tank=v.label('',[1.3,2.7,-.7],'hot',null,null,8);
+  v.finish(); const tmp=new THREE.Color();
   v.update=(s,dt,t)=>{
     // old readings (BAS not reporting): show the last values, but nothing moves
-    const x=s.x, live=!s.stale, fr=n=>{ const f=num(x['b'+n+'_fire']), st=num(x['b'+n+'_status']); return f!=null?f:(st>=1?60:0); }, lk=n=>num(x['b'+n+'_alarm'])>=1;
-    const f1v=fr(1), f2v=fr(2), lead=num(x.lead);
-    B1.set(live?f1v:0,lk(1),dhw?'BLR 1':'B-1',t); B2.set(live?f2v:0,lk(2),dhw?'BLR 2':'B-2',t);
-    const b=(n,f)=>'<b>'+(live?'':'LAST: ')+(lk(n)?'ALARM':f>2?'FIRING '+Math.round(f)+'%':'IDLE')+'</b>';
-    v.setLabel(lab.b1,(dhw?'Boiler 1':'B-1')+(lead===1?' · lead':'')+b(1,f1v),'sm '+(lk(1)?'bad':f1v>2?'hot':''));
-    v.setLabel(lab.b2,(dhw?'Boiler 2':'B-2')+(lead===2?' · lead':'')+b(2,f2v),'sm '+(lk(2)?'bad':f2v>2?'hot':''));
-    const any=live&&(f1v>2||f2v>2);
-    vv.forEach(q=>q.set(100));
+    const x=s.x, live=!s.stale, lead=num(x.lead); us.forEach((u,i)=>{ const b=u.b=burner(x,u.k,live); b.on=b.f>2&&!b.none&&!b.lock; u.B.set(b.f,b.lock,u.n.toUpperCase(),t,b.none); v.setLabel(u.l,u.n+(lead===i+1?', lead':'')+'<b>'+burnerText(b)+'</b>','sm '+(b.lock?'bad':b.on?'hot':'')); });
+    const any=us.some(u=>u.b.on); vv.forEach(q=>q.set(100));
+    const one=(p,f,on,svc,tt,sp)=>{ p.set(wcol(svc,tt,tmp),on); f.on=on; f.speed=sp; f.color=(a,b2,u,c)=>wcol(svc,tt,c); }, go=(k,...a)=>one(P[k],F[k],...a);
     if(dhw){
-      const tk=num(x.tank), rc=live&&num(x.recirc)>=1;
-      T.set(tk,tk!=null?tk-22:null,any);
-      const go=(k,on,tt,sp)=>{ P[k].set(tcol(tt,tmp),on); F[k].on=on; F[k].speed=sp; F[k].color=(a,b2,u,c)=>tcol(tt,c); };
-      go('h1',any,tk!=null?tk+20:150,2); go('h2',live&&f2v>2,tk!=null?tk+20:150,2); go('ret',any,tk!=null?tk-15:110,1.6);
-      go('out',live,tk,1.4); go('rc',rc,tk!=null?tk-8:115,1.4); go('rc2',rc,tk!=null?tk-8:115,1.4); go('cold',live,58,1.0);
+      const tk=num(x.tank), rc=live&&num(x.recirc)>=1; T.set(tk,tk!=null?tk-14:null,any);
+      go('h1',any,'hws',tk,1.8); go('ret',any,'hwr',tk,1.6); U.forEach((p,i)=>{ one(p,FU[i],us[i+1].b.on,'hws',tk,1.8); one(UR[i],FR[i],us[i+1].b.on,'hwr',tk,1.6); });
+      go('out',rc,'hws',tk,1.1); go('rc',rc,'hwr',tk,1.1); go('rc2',rc,'hwr',tk,1.1); go('cold',false,'cold',null,1);
       pp.spin.rotation.x+=rc?dt*30:0; pp.led.set(0x4ee08f,rc);
-      v.setLabel(lab.tank,'Storage tank<b>'+(tk==null?'--':Math.round(tk)+'°')+'</b>'+(x.tank_sp!=null?'setpoint '+Math.round(x.tank_sp)+'°':''),tk!=null&&tk<110?'bad':'hot');
-      v.setLabel(lab.out,'To kitchens and lockers<b>'+f0(tk)+'°</b>','sm hot'); v.setLabel(lab.ret,'Recirc return','sm');
-      v.setLabel(lab.pump,'Recirc pump<b>'+(x.recirc==null?'--':rc?'ON':'OFF')+'</b>','sm '+(rc?'ok':''));
+      v.setLabel(lab.tank,'Storage tank<b>'+(tk==null?'No reading':f0(tk)+'°')+'</b>'+(x.tank_sp!=null?'setpoint '+f0(num(x.tank_sp))+'°':''),tk==null?'':tk<110&&live?'bad':'hot');
+      v.setLabel(lab.out,'To kitchens and lockers<b>'+(tk==null?'No reading':f0(tk)+'°')+'</b>',tk==null?'':'hot'); v.setLabel(lab.ret,'Recirc return','sm');
+      v.setLabel(lab.pump,'Recirc pump<b>'+(x.recirc==null?'No reading':rc?'On':'Off')+'</b>','sm '+(rc?'ok':''));
     }else{
       const hws=num(x.hws), hwr=num(x.hwr), on=live&&(num(x.hw_pump)>=1||(x.hw_pump==null&&any));
-      const go=(k,f,tt)=>{ P[k].set(tcol(tt,tmp),f); F[k].on=f; F[k].speed=2.2; F[k].color=(a,b2,u,c)=>tcol(tt,c); };
-      go('h1',on&&(f1v>2||f2v>2),hws); go('h2',on&&f2v>2,hws); go('out',on,hws); go('ret',on,hwr);
+      go('h1',on,'hws',hws,2); go('out',on,'hws',hws,2); go('ret',on,'hwr',hwr,2); U.forEach((p,i)=>{ one(p,FU[i],on,'hws',hws,2); one(UR[i],FR[i],on,'hwr',hwr,2); });
       pp.spin.rotation.x+=on?dt*30:0; pp.led.set(0x4ee08f,on);
-      v.setLabel(lab.out,'Supply to building<b>'+f1(hws)+'°</b>'+(x.hws_sp!=null?'setpoint '+f0(x.hws_sp)+'°':''),'sm hot');
-      v.setLabel(lab.ret,'Return<b>'+f1(hwr)+'°</b>','sm');
-      v.setLabel(lab.pump,'HW pump<b>'+(x.hw_pump==null?'--':on?'ON':'OFF')+'</b>','sm '+(on?'ok':''));
+      v.setLabel(lab.out,'Supply to building<b>'+(hws==null?'No reading':f1(hws)+'°')+'</b>'+(x.hws_sp!=null?'setpoint '+f0(num(x.hws_sp))+'°':''),hws==null?'':'hot');
+      v.setLabel(lab.ret,'Return<b>'+(hwr==null?'No reading':f1(hwr)+'°')+'</b>','sm'); v.setLabel(lab.pump,'Hot water pump<b>'+(x.hw_pump==null?'No reading':on?'On':'Off')+'</b>','sm '+(on?'ok':''));
     }
   };
   return v;
 }
 
 /* ---------- mounting ---------- */
-function keyOf(el){ const kind=el.dataset.h3, id=el.dataset.id, big=el.dataset.big==='1'; return kind==='plant'?'plant':kind==='pmap'?'pmap':kind==='blr'?'blr.'+id:kind==='ahu'?'ahu.'+id+(big?'.b':''):'eq.'+id+(big?'.b':''); }
+function keyOf(el){ const kind=el.dataset.h3, id=el.dataset.id, big=el.dataset.big==='1'; return kind==='plant'?'plant':kind==='blr'?'blr.'+id:kind==='ahu'?'ahu.'+id+(big?'.b':''):'eq.'+id+(big?'.b':''); }
 function mountOne(el){
   if(el.dataset.h3done) return; el.dataset.h3done='1';
   const kind=el.dataset.h3;
-  if(kind==='pmap'?false:kind==='plant'?!plant3d:!mode3d) return;
+  if(kind==='plant'?!plant3d:!mode3d) return;
   load().then(()=>{
     if(!el.isConnected) return;
     const id=el.dataset.id, big=el.dataset.big==='1', key=keyOf(el);
     let v=views.get(key);
     if(v&&!v.host.isConnected){ v.mount(el); }
     else{ if(v){ v.dispose(); views.delete(key); }
-      try{ v=kind==='plant'?mountPlant(el):kind==='pmap'?mountPmap(el):kind==='blr'?mountBlr(el,id):kind==='ahu'?mountAhu(el,id,big):mountEq(el,id,big); }catch(e){ console.warn('3D build',e); v=null; } }
-    if(!v) return; views.set(key,v);
+      try{ v=kind==='plant'?mountPlant(el):kind==='blr'?mountBlr(el,id):kind==='ahu'?mountAhu(el,id,big):mountEq(el,id,big); }catch(e){ console.warn('3D build',e); v=null; } }
+    if(!v){ const p=el.parentElement; el.innerHTML=''; if(p) p.classList.remove('h3on','pl3on'); return; } views.set(key,v);
     if(!raf){ last=0; raf=requestAnimationFrame(loop); }
   }).catch(()=>{ const f=el.closest('.pl3on'); if(f){ f.classList.remove('pl3on'); } });
 }
@@ -1682,7 +1611,7 @@ window.H3={
   plantOn:()=>plant3d&&!failed&&webglOk(),
   webgl:()=>webglOk()&&!failed,
   set(on){ mode3d=!!on; try{ localStorage.setItem('ciq_3d_eq',on?'1':'0'); }catch(e){}
-    if(!on){ drop(k=>k!=='plant'&&k!=='pmap'); document.querySelectorAll('[data-h3done]:not([data-h3="plant"]):not([data-h3="pmap"])').forEach(e=>{ delete e.dataset.h3done; e.innerHTML=''; }); }
+    if(!on){ drop(k=>k!=='plant'); document.querySelectorAll('[data-h3done]:not([data-h3="plant"])').forEach(e=>{ delete e.dataset.h3done; e.innerHTML=''; }); }
     else scan(); },
   setPlant(on){ plant3d=!!on; try{ localStorage.setItem('ciq_3d_plant',on?'1':'0'); }catch(e){} if(!on) drop(k=>k==='plant');
     if(typeof drawPlant==='function'&&typeof PL!=='undefined'&&PL){ if(typeof plBuilt!=='undefined') plBuilt=''; drawPlant(); } },
