@@ -132,6 +132,7 @@ function buildings() {
    PROPERTY MAP
    A schematic, not a survey. Managers drag buildings to match the grounds.
    Canvas is 1000 x 1300 so it reads well on a phone held upright.
+   The map on screen now is the real-scale one (public/map3d.js, mapPlaces below).
    ================================================================= */
 const DEFAULT_LAYOUT = {
   'Clubhouse':            { x: 330, y: 470, w: 340, h: 230 },
@@ -156,6 +157,20 @@ function layout() {
   });
   return out;
 }
+
+/* Where a manager has put each building on the real-scale map: metres east (x)
+   and north (y) of the point named in public/grounds.json, plus size and turn. */
+function cleanPlaces(b) {
+  const out = {}, n = (v, lo, hi, d) => { const k = Number(v); return Number.isFinite(k) ? Math.max(lo, Math.min(hi, Math.round(k * 10) / 10)) : d; };
+  Object.keys(b && typeof b === 'object' ? b : {}).slice(0, 80).forEach(k => {
+    const r = b[k]; if (!r || typeof r !== 'object') return;
+    const x = n(r.x, -3000, 3000, null), y = n(r.y, -3000, 3000, null); if (x == null || y == null) return;
+    const name = clip(k, 80); if (!name || name === '__proto__') return;
+    out[name] = { x, y, w: n(r.w, 4, 120, 18), d: n(r.d, 4, 120, 12), rot: n(r.rot, -360, 360, 0) };
+  });
+  return out;
+}
+function mapPlaces() { try { return cleanPlaces(JSON.parse(getSetting('map_places', '{}') || '{}')); } catch (e) { return {}; } }
 
 function buildingStatus() {
   const t = today();
@@ -575,8 +590,19 @@ function mount(app, auth) {
   const mgr = u => u.role === 'admin' || u.role === 'manager';
 
   /* ----- map ----- */
-  app.get('/api/map', auth, (req, res) => res.json({ layout: layout(), buildings: buildingStatus(), canvas: { w: 1000, h: 1300 } }));
+  app.get('/api/map', auth, (req, res) => res.json({ layout: layout(), places: mapPlaces(), buildings: buildingStatus(), canvas: { w: 1000, h: 1300 } }));
   app.get('/api/map/building', auth, (req, res) => res.json(buildingDetail(clip(req.query.name, 80))));
+  app.put('/api/map/places', auth, (req, res) => {
+    if (!mgr(req.user)) return res.status(403).json({ error: 'Only a manager can move buildings on the map' });
+    const clean = cleanPlaces((req.body || {}).places);
+    setSetting('map_places', JSON.stringify(clean));
+    res.json({ places: clean });
+  });
+  app.delete('/api/map/places', auth, (req, res) => {
+    if (!mgr(req.user)) return res.status(403).json({ error: 'Only a manager can reset the map' });
+    setSetting('map_places', '{}'); res.json({ places: {} });
+  });
+  // The first map's drawing-board positions. Kept for phones still on the old screen.
   app.put('/api/map/layout', auth, (req, res) => {
     if (!mgr(req.user)) return res.status(403).json({ error: 'Only a manager can move buildings on the map' });
     const b = (req.body || {}).layout || {};

@@ -48,11 +48,12 @@ Repository: github.com/swharris82-dev/CClubLR
 - **Filters** lists every unit's filter change by building (OK, due soon, overdue), totals the filters to have on hand for the next 30 days, and logs a change in two taps, which closes the filter PM.
 
 ### Property map
-- 3D model of the grounds: Clubhouse, Central Plant (with a running cooling tower fan, tower plume and boiler stack), Tennis Dome, Indoor Tennis Center, Fitness Center, Pool Pavilion, Family & Teen Center, Golf Shop, Cart Barn, Maintenance Shop, and the course
-- Buildings rise into place when the map opens. Drag sideways to turn the grounds, pinch to zoom, two fingers to move, or use the buttons to turn, zoom, switch to a top view, or slowly orbit
-- Each building carries a floating status pin: **emergency** (pulsing), **needs attention**, **open work**, or **all clear**, with the open work order count. A dashed ring on the ground marks any building that needs work, and one button colors whole buildings by status
-- Tap a building and the camera flies to it, highlights it, and opens its equipment, open work, PM, and events
-- Managers arrange buildings on the 2D plan, and the 3D model follows it
+- Real-scale 3D model of the grounds. The course, cart paths, drives, parking, courts, ponds and pool come from OpenStreetMap outlines in `public/grounds.json` (ODbL; the credit on the map must stay). Building shapes are simplified. Trees and cars are only drawn, and so are the fairways marked `drawn` and the line of hole 7. Ground height is not shown.
+- Opens on the buildings; **Whole club** pulls back to all 18 holes. Drag sideways to turn, pinch to zoom, two fingers to move; or the buttons for top view, full screen, zoom, names, color by status and a slow turn.
+- Each building has a pin: **emergency** (pulsing), **needs attention**, **open work** or **all clear**, with the open work order count, and a soft glow on the ground when it isn't clear. Names move out of each other's way.
+- Tap a building or its name and the camera flies to it and opens its equipment, open work, PM and events.
+- Managers use **Arrange buildings** to drag a pin to the right spot. A dashed outline means the app is guessing. A pin put on open ground gets its own building that can be turned and resized. Saved as `map_places` (meters), apart from the old drawing's `map_layout`, which is kept.
+- Phones without 3D get the same map drawn flat, with the same pins. Works offline after the first visit. No map service, key or cost.
 
 ### Equipment registry
 - Club-specific equipment types: boilers, cooling tower, pumps, plate heat exchanger, water treatment, air handling units, rooftop units, walk-in coolers, ice machines, commercial kitchen equipment, pool equipment
