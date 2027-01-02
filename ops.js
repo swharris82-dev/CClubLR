@@ -801,7 +801,7 @@ async function tick() {
     // Monthly report for last month, on the 1st.
     const month = addDays(t.slice(0, 7) + '-01', -1).slice(0, 7);
     // While "Monthly report waits for your OK" is on (simple.js), it is made ready instead of sent.
-    if (!require('./simple').on('monthly') && t.slice(8) === '01' && hour >= digestHour && getSetting('last_monthly') !== month) {
+    if (!require('./simple').holdMonthly() && t.slice(8) === '01' && hour >= digestHour && getSetting('last_monthly') !== month) {
       setSetting('last_monthly', month);
       await emailMonthly(month);
     }

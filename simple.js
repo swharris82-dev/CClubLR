@@ -45,6 +45,8 @@ const JOBS = [
 ];
 const row = j => one('SELECT * FROM bg_jobs WHERE job=?', j) || { job: j, off: 0 };
 const on = j => !row(j).off;
+// With nobody on the simple view there is no one to ask, so the monthly report keeps emailing itself.
+const holdMonthly = () => on('monthly') && !!one('SELECT 1 x FROM simple_users WHERE active=1');
 function ran(j, ok, note, data) {
   db.prepare(`INSERT INTO bg_jobs (job, last_at, ok, note, data) VALUES (?,?,?,?,?)
     ON CONFLICT(job) DO UPDATE SET last_at=excluded.last_at, ok=excluded.ok, note=excluded.note, data=COALESCE(excluded.data, bg_jobs.data)`)
@@ -214,7 +216,7 @@ function handled(days) {
 function tick() {
   if (on('check')) try { const bad = checks().filter(c => c.state === 'late'); ran('check', true, bad.length ? bad.map(c => c.name).join(', ') : 'All good'); } catch (e) { ran('check', false, e.message); }
   if (on('morning') && hour() >= 6) try { morning(); } catch (e) { ran('morning', false, e.message); }
-  if (on('monthly')) try {
+  if (holdMonthly()) try {
     const t = day(), m = plus(t.slice(0, 7) + '-01', -1).slice(0, 7), get = k => (one('SELECT value FROM settings WHERE key=?', k) || {}).value;
     if (+t.slice(8) <= 5 && hour() >= 6 && get('monthly_asked') !== m) {
       const set = (k, v) => db.prepare('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(k, v);
@@ -265,4 +267,4 @@ function mount(app, auth) {
   setInterval(tick, 10 * 60000).unref();
 }
 
-module.exports = { mount, on, now, home, checks, phone, handled, buildMorning, tick, jobs };
+module.exports = { mount, on, holdMonthly, now, home, checks, phone, handled, buildMorning, tick, jobs };
