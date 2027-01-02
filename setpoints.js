@@ -26,6 +26,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS bas_sched_read (
 CREATE TABLE IF NOT EXISTS bas_sched_units (
   sched TEXT NOT NULL, eid TEXT NOT NULL, by TEXT, at TEXT, PRIMARY KEY (sched, eid));`);
 
+const ED = require('./schededit'); // changing the hours, off until it is tested
 const L = PLAN.LIM;
 const HT = '(htg|heat(ing)?)', CL = '(clg|cool(ing)?)', UN = '(unocc(upied)?|un-occ\\w*|unoc|night|setback|nsb)', SPW = '(set\\s*-?\\s*point|stpt|\\bsp\\b|setpt)';
 const JUNK = /limit|alarm|attained|bias|differential|dehum|humid|valve|vlv|signal|demand|request|enable|status|mode|output|\bcmd\b|command|offset|supply|discharge|\bsat\b|\bsa\b|\bda\b|deck|water|max|min|delay|timer/i;
@@ -230,19 +231,21 @@ function hours(days) {
   return HIST.out;
 }
 
-/* ---------- Alerton's own schedules, read only ----------
-   The controllers run them. The HVAC PC reads them (read_bas_schedules) and the
-   app shows each one with every unit that shares it. */
+/* ---------- Alerton's own schedules ----------
+   The controllers run them. The HVAC PC reads them (ciq_bas_schedules.py) and the
+   app shows each one with every unit that shares it. schededit.js changes hours. */
 const DAYS = 7;
+const cleanWeek = w => Array.from({ length: DAYS }, (_, d) => (Array.isArray(w) && Array.isArray(w[d]) ? w[d] : []).slice(0, 12).map(x => [String(x[0]), x[1] == null ? null : Number(x[1])]).filter(x => /^([01]\d|2[0-4]):[0-5]\d$/.test(x[0]) && (x[1] == null || isFinite(x[1]))));
+const saveWeek = (id, w) => db.prepare('UPDATE bas_sched_read SET week=?, ts=? WHERE id=?').run(JSON.stringify(cleanWeek(w)), new Date().toISOString(), id);
 function saveSchedules(list) {
-  const up = db.prepare(`INSERT INTO bas_sched_read (id, dev, obj, name, descr, week, exceptions, value, refs, ts) VALUES (?,?,?,?,?,?,?,?,?,?)
-    ON CONFLICT(id) DO UPDATE SET name=excluded.name, descr=excluded.descr, week=excluded.week, exceptions=excluded.exceptions, value=excluded.value, refs=excluded.refs, ts=excluded.ts`);
+  const up = db.prepare(`INSERT INTO bas_sched_read (id, dev, obj, name, descr, week, exceptions, value, refs, ts, def) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(id) DO UPDATE SET name=excluded.name, descr=excluded.descr, week=excluded.week, exceptions=excluded.exceptions, value=excluded.value, refs=excluded.refs, ts=excluded.ts, def=excluded.def`);
   let n = 0;
   for (const s of (Array.isArray(list) ? list : []).slice(0, 300)) {
     const dev = parseInt(s.dev, 10), k = parseInt(s.instance, 10); if (!(dev >= 0) || !(k >= 0)) continue;
-    const week = Array.from({ length: DAYS }, (_, d) => (Array.isArray(s.week) && Array.isArray(s.week[d]) ? s.week[d] : []).slice(0, 12).map(x => [String(x[0]), x[1] == null ? null : Number(x[1])]).filter(x => /^([01]\d|2[0-4]):[0-5]\d$/.test(x[0]) && (x[1] == null || isFinite(x[1]))));
+    const week = cleanWeek(s.week);
     const refs = (Array.isArray(s.refs) ? s.refs : []).slice(0, 60).map(r => [parseInt(r[0], 10), String(r[1])]).filter(r => r[0] >= 0 && /^[A-Z]{2,3} \d+$/.test(r[1]));
-    up.run(`${dev}:${k}`, dev, 'SCH ' + k, String(s.name || '').slice(0, 80), String(s.description || '').slice(0, 80), JSON.stringify(week), parseInt(s.exceptions, 10) || 0, s.value == null || !isFinite(s.value) ? null : +s.value, JSON.stringify(refs), new Date().toISOString()); n++;
+    up.run(`${dev}:${k}`, dev, 'SCH ' + k, String(s.name || '').slice(0, 80), String(s.description || '').slice(0, 80), JSON.stringify(week), parseInt(s.exceptions, 10) || 0, s.value == null || !isFinite(s.value) ? null : +s.value, JSON.stringify(refs), new Date().toISOString(), s.default == null || !isFinite(s.default) ? null : +s.default); n++;
   }
   return n;
 }
@@ -257,10 +260,17 @@ function schedUnits(s, all) {
   const ahu = g.find(u => u.kind === 'ahu' && u.mz); if (ahu) g = g.concat(all.filter(z => z.ahu === ahu.dev && !z.slave));
   return { eids: g.map(u => u.eid), how: g.length ? 'name' : '' };
 }
+const schedRows = id => db.prepare('SELECT * FROM bas_sched_read' + (id ? ' WHERE id=?' : ' ORDER BY dev, CAST(substr(obj,5) AS INTEGER)')).all(...(id ? [id] : [])).map(s => Object.assign(s, { name: s.name || s.obj, week: JSON.parse(s.week || '[]') }));
+/* Things it writes to that aren't one of the app's units, exhaust fans for one. */
+function others(s, all) {
+  const dev = new Set(all.map(u => u.dev)), q = db.prepare('SELECT name FROM bas_points WHERE dev=? AND obj=?');
+  return JSON.parse(s.refs || '[]').filter(r => !dev.has(r[0])).map(r => { const p = q.get(r[0], r[1]); return `${p && p.name ? p.name : r[1]} (${r[0]})`; }).slice(0, 20);
+}
 function schedules(user) {
   const all = units(), D = load(); D.values = values();
-  const sch = db.prepare('SELECT * FROM bas_sched_read ORDER BY dev, CAST(substr(obj,5) AS INTEGER)').all().map(s => Object.assign({ id: s.id, dev: s.dev, obj: s.obj, name: s.name || s.obj, descr: s.descr, week: JSON.parse(s.week || '[]'), exceptions: s.exceptions, value: s.value, ts: s.ts }, schedUnits(s, all)));
-  return { units: all.filter(u => !u.slave).map(u => unitView(u, D, true)), hours: hours(7), schedules: sch, gate: gate(user) };
+  ED.expire();
+  const st = ED.state(), eg = ED.gate(user), sch = schedRows().map(s => { const u = Object.assign(schedUnits(s, all), { others: others(s, all) }); return Object.assign({ id: s.id, dev: s.dev, obj: s.obj, name: s.name, descr: s.descr, week: s.week, exceptions: s.exceptions, value: s.value, ts: s.ts }, u, ED.extra(s, u, st, eg)); });
+  return { units: all.filter(u => !u.slave).map(u => unitView(u, D, true)), hours: hours(7), schedules: sch, gate: gate(user), editing: Object.assign(st, eg) };
 }
 
 function mount(app, auth, keyOk) {
@@ -305,6 +315,17 @@ function mount(app, auth, keyOk) {
     db.transaction(() => { db.prepare('DELETE FROM bas_sched_units WHERE sched=?').run(id); if (b.auto) return; const l = (Array.isArray(b.eids) ? b.eids : []).map(String).filter(e => ok.has(e)); (l.length ? l : ['-']).forEach(e => db.prepare('INSERT OR IGNORE INTO bas_sched_units (sched, eid, by, at) VALUES (?,?,?,?)').run(id, e, req.user.name || '', new Date().toISOString())); })();
     res.json(schedules(req.user));
   }));
+  const sched1 = id => { const s = schedRows(String(id))[0]; if (!s) throw bad(404, 'Not found'); const all = units(); return [s, Object.assign(schedUnits(s, all), { others: others(s, all) })]; };
+  app.post('/api/plant/schedules/mode', auth, (req, res) => safe(res, () => { ED.setMode(req.body || {}, req.user, schedules(req.user).schedules); res.json(schedules(req.user)); }));
+  app.post('/api/plant/schedules/read', auth, (req, res) => safe(res, () => {
+    if (!['admin', 'manager'].includes(req.user.role)) throw bad(403, 'Only an admin or manager can do this');
+    const g = ED.gate(req.user); if (!g.pc) throw bad(400, 'The HVAC PC needs its update first. Run update_2027_01_02.bat on it once.'); if (!g.online) throw bad(400, 'The HVAC PC is not connected right now.');
+    require('./controls').setS('sched_read_req', '1'); res.json({ ok: true });
+  }));
+  /* b: { id, week: 7 x [[start, stop]] in minutes, expect, note, preview } */
+  app.post('/api/plant/schedules/hours', auth, (req, res) => safe(res, () => { const b = req.body || {}, [s, u] = sched1(b.id), r = ED.request(s, u, b, req.user); res.json(b.preview ? r : schedules(req.user)); }));
+  app.post('/api/plant/schedules/back', auth, (req, res) => safe(res, () => { const b = req.body || {}, [s, u] = sched1(b.id), r = ED.putBack(s, u, b, req.user); res.json(b.preview ? r : schedules(req.user)); }));
+  app.post('/api/plant/schedules/cancel', auth, (req, res) => safe(res, () => { ED.cancel((req.body || {}).edit, req.user); res.json(schedules(req.user)); }));
   app.post('/api/plant/bas/schedules', (req, res) => { if (!keyOk(req)) return res.status(401).json({ error: 'Bad or missing plant key' }); res.json({ ok: true, saved: saveSchedules((req.body || {}).schedules) }); });
 }
-module.exports = { mount, ahuRooms, controls, controlFor, check, units, points, load, one, schedules, ROLE };
+module.exports = { mount, saveWeek, ahuRooms, controls, controlFor, check, units, points, load, one, schedules, ROLE };

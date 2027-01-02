@@ -1,11 +1,11 @@
 @echo off
 REM Clubhouse IQ HVAC PC update, 1/2/2027
-REM 1. BAS control program ctl-2026-12-27, which the app needs to change heating,
-REM    cooling and unoccupied setpoints. It is the same program as the 12/27
-REM    update, so running this after that one does no harm.
+REM 1. BAS control program ctl-2027-01-02. The app needs it to change heating,
+REM    cooling and unoccupied setpoints, and schedule hours. Schedule hours stay
+REM    off in the app until they are tested and turned on there.
 REM 2. Reads the building controls' own schedules once and sends them to the app
-REM    (ciq_bas_schedules.py). Read only. Run this file again after hours are
-REM    changed in Compass.
+REM    (ciq_bas_schedules.py). This run changes nothing in the controls. After
+REM    that the app has its own Read from controls button.
 REM The plant gateway, the BAS scanner and bas_control.json are not touched.
 REM Needs in this folder: ciq_bas_control.py and ciq_bas_schedules.py.
 REM To undo: copy ciq_bas_control.prev.py over ciq_bas_control.py and restart
@@ -35,6 +35,7 @@ timeout /t 2 /nobreak 1>NUL
 
 copy /y "%GW%\ciq_bas_control.py" "%GW%\ciq_bas_control.prev.py" 1>NUL
 copy /y "%SRC%ciq_bas_control.py" "%GW%\ciq_bas_control.py" >> "%OUT%" 2>&1
+if exist "%SRC%ciq_bas_schedules.py" copy /y "%SRC%ciq_bas_schedules.py" "%GW%\ciq_bas_schedules.py" >> "%OUT%" 2>&1
 echo copied >> "%OUT%"
 
 echo  Checking the control program (reads only, writes nothing)...
@@ -52,7 +53,6 @@ echo.
 echo The control program is running again.
 
 if exist "%SRC%ciq_bas_schedules.py" (
-  copy /y "%SRC%ciq_bas_schedules.py" "%GW%\ciq_bas_schedules.py" 1>NUL
   echo  Reading the schedules from the building controls. This takes a few minutes...
   pushd "%GW%"
   "%PY%" -I ciq_bas_schedules.py --send > "%RES%\bas_schedules.txt" 2>&1
