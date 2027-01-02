@@ -80,9 +80,9 @@ const row=(ic,tone,b,t)=>'<div class="dx-note '+tone+'">'+I(ic)+'<div><b>'+b+'</
 function headHtml(t){
   const top=(t.causes||[])[0];
   let h='<div class="dx-hd"><div>'+pri(t)+(text(t.priority_reason)?'<span class="dim" data-noi18n>'+esc(t.priority_reason)+'</span>':'')+'</div>'+
-    (top?'<h2><small>Most likely</small><span data-noi18n>'+esc(top.cause)+'</span></h2>':'')+'</div>';
+    (top?'<h2><small>'+(t.found?'Cause found':'Most likely')+'</small><span data-noi18n>'+esc(top.cause)+'</span></h2>':'')+'</div>';
   list(t.safety).forEach(s=>h+=row('alert','late','Safety',s));
-  if(text(t.first_move)) h+='<div class="dx-first">'+I('right')+'<div><b>Do this first</b><span data-noi18n>'+esc(t.first_move)+'</span></div></div>';
+  if(text(t.first_move)&&!t.found) h+='<div class="dx-first">'+I('right')+'<div><b>Do this first</b><span data-noi18n>'+esc(t.first_move)+'</span></div></div>';
   if(text(t.systemic_flag)) h+=row('building','info','Bigger than this unit',t.systemic_flag);
   if(text(t.code_meaning)) h+=row('tag','info','What the code means',t.code_meaning);
   if(text(t.photo_notes)) h+=row('search','info','Seen in your photos',t.photo_notes);
@@ -207,7 +207,7 @@ function diagText(){ if(S.conf) return S.conf+' (confirmed)'; const c=open()[0];
 
 function resHtml(){
   const n=nextCheck();
-  return '<div class="panel dx-res">'+sumHtml()+headHtml(Object.assign({},S.t,{causes:S.conf?[{cause:S.conf}]:open().length?open():S.t.causes}))+'</div>'+
+  return '<div class="panel dx-res">'+sumHtml()+headHtml(Object.assign({},S.t,{found:!!S.conf,causes:S.conf?[{cause:S.conf}]:open().length?open():S.t.causes}))+'</div>'+
     (S.conf?fixHtml():n?checkHtml(n):noneHtml())+
     '<div class="panel dx-list"><h3>'+(S.conf?'What was considered':'All causes')+'</h3>'+(BUSY==='next'?'<div class="dx-wait"><span class="spin"></span>Ranking again with what you found</div>':S.changed?'<div class="dx-chg">'+I('trend')+'<span data-noi18n>'+esc(S.changed)+'</span></div>':'')+
       (S.nextErr?'<div class="note n-warn"><b>Ranked from your answers only</b><span data-noi18n>'+esc(S.nextErr)+'</span> <button class="td-lnk" data-act="next">Try again</button></div>':'')+S.causes.map(causeRow).join('')+'</div>'+
