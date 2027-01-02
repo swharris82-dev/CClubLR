@@ -233,6 +233,7 @@ table{font-size:14.5px}th{color:var(--dim);font-size:13px;border-bottom:1px soli
 
 @media(max-width:460px){.flt .go{padding:0 12px}.flt .go .ic{display:none}.kt-top{gap:12px}}
 @media(min-width:760px){.kt-g{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}.act3{grid-template-columns:repeat(3,minmax(0,1fr))}.act3 button{flex-direction:row;min-height:48px}}
+@media(min-width:1100px){#vPane{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:start}#vPane>:not(.woc){grid-column:1/-1}#vPane>.btn.full{justify-self:start;width:auto;min-width:220px}}
 @media(min-width:980px){
   .nav{background:linear-gradient(180deg,#10223F,#0B1830);box-shadow:none}
   .area-b{min-height:46px;color:#C3D0E2}.area.on .area-b{background:rgba(255,255,255,.11)}
